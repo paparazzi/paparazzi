@@ -203,6 +203,7 @@ class InstallWindow(QWidget):
             self.execute('sudo curl https://packages.osrfoundation.org/gazebo.gpg --output /usr/share/keyrings/pkgs-osrf-archive-keyring.gpg')
             self.execute('echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/pkgs-osrf-archive-keyring.gpg] https://packages.osrfoundation.org/gazebo/ubuntu-stable $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/gazebo-stable.list > /dev/null')
             self.execute('sudo apt update')
+            self.execute('sudo -E apt-get -f -y install libfmt-dev')  # linked by the NPS gz FDM
             if distro_version >= 26.04:
                 self.execute('sudo -E apt-get -f -y install gz-jetty')
                 # gz-sim.pc of gz-sim10 requires exactly Qt6QuickControls2 6.4 (Ubuntu 26.04 has 6.10):
