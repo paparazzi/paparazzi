@@ -70,7 +70,7 @@ if __name__ == "__main__":
             errors.append(str(e))
 
     messages = [msg for m in modules for msg in m.messages]
-    T.plan(3 + len(messages))
+    T.plan(5 + len(messages))
 
     T.ok(not errors, "module messages are valid")
     for e in errors:
@@ -91,6 +91,28 @@ if __name__ == "__main__":
     except mm.ModuleMsgsError as e:
         T.ok(False, "module ids of %s are up to date" % messages_xml)
         T.diag(str(e))
+
+    # the fields of var/messages.xml are the ones of the module XML files
+    try:
+        mm.set_ids([mm.parse_module(m.filename) for m in modules], messages_xml)
+        T.ok(True, "module messages of %s are up to date" % messages_xml)
+    except mm.ModuleMsgsError as e:
+        T.ok(False, "module messages of %s are up to date" % messages_xml)
+        T.diag(str(e))
+
+    # a changed field type is detected
+    changed = next((m for m in modules if m.downlink is not None and m.downlink.fields), None)
+    if changed is None:
+        T.ok(True, "changed field detected", skip="no downlink message to change")
+    else:
+        m = mm.parse_module(changed.filename)
+        f = m.downlink.fields[0]
+        f.type_str = 'uint8' if f.type_str != 'uint8' else 'uint16'
+        try:
+            mm.set_ids([m], messages_xml)
+            T.ok(False, "changed field of %s detected" % m.name)
+        except mm.ModuleMsgsError:
+            T.ok(True, "changed field of %s detected" % m.name)
 
     try:
         codec = mm.ModuleMsgs(messages_xml)
