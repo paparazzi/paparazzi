@@ -137,6 +137,8 @@ class InstallWindow(QWidget):
         self.execute('sudo -E apt-get -f -y install paparazzi-dev')
         if distro_version >= 20.04:
             self.execute('sudo -E apt-get install -y python-is-python3 gcc-arm-none-eabi gdb-multiarch')
+            # Bebop/Disco (arm-linux): only Recommends of paparazzi-dev, so install them explicitly
+            self.execute('sudo -E apt-get install -y gcc-arm-linux-gnueabi g++-arm-linux-gnueabi')
             # python3-serial?
         else:
             self.execute('sudo -E add-apt-repository -y ppa:team-gcc-arm-embedded/ppa')
