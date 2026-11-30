@@ -36,7 +36,7 @@ void rtos_mon_init_arch(void) {}
 void rtos_mon_periodic_arch(void)
 {
   char line[20];
-  FILE *cmd = popen("ps -C simsitl -o %CPU", "r");
+  FILE *cmd = popen("ps -C simsitl -o %C", "r");
 
   char *ret;
   ret = fgets(line, sizeof(line), cmd);
