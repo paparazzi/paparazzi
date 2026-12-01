@@ -299,6 +299,9 @@ class PprzCenter(QMainWindow, Ui_SupervisionWindow):
                 return
             self.conf.save(False)
 
+        if action == "Flash" and not self.confirm_persistent_settings(selected):
+            return
+
         if action == "Clean":
             self.aircraft_list.clear_build_statuses(selected)
         elif action == "Build":
@@ -321,6 +324,28 @@ class PprzCenter(QMainWindow, Ui_SupervisionWindow):
                 ),
                 ac
             )
+
+    @staticmethod
+    def uses_persistent_settings(ac: Aircraft) -> bool:
+        """True if the airframe file enables USE_PERSISTENT_SETTINGS (comments are ignored)"""
+        try:
+            airframe = ET.parse(os.path.join(utils.CONF_DIR, ac.airframe))
+        except (OSError, ET.XMLSyntaxError):
+            return False
+        return any(d.get("value", "").upper() in ("TRUE", "1")
+                   for d in airframe.iter("define") if d.get("name") == "USE_PERSISTENT_SETTINGS")
+
+    def confirm_persistent_settings(self, selected) -> bool:
+        """Before flashing: the values stored on board are lost if they are not in the airframe file"""
+        names = [ac.name for ac in selected if self.uses_persistent_settings(ac)]
+        if not names:
+            return True
+        answer = QMessageBox.question(
+            self, "Persistent settings",
+            "Warning: you are about to overwrite persistent settings ({}): "
+            "did you import them in your airframe file?".format(", ".join(names)),
+            QMessageBox.Yes | QMessageBox.Cancel, QMessageBox.Cancel)
+        return answer == QMessageBox.Yes
 
     def get_make_target(self, action: str):
         if action == "Clean":
