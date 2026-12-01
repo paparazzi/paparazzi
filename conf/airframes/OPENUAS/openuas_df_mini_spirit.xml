@@ -44,7 +44,7 @@
     <target name="ap" board="lisa_mxs_1.0_chibios">
       <define name="REMAP_UART3" value="TRUE"/>
       <!--<configure name="FLASH_MODE" value="SWD"/>--> <!--Enable when flashing with black magic probe HWv1.0-->
-      <!--<define name="USE_PERSISTENT_SETTINGS" value="TRUE"/>-->
+      <define name="USE_PERSISTENT_SETTINGS" value="TRUE"/>
 
       <!--<define name="AHRS_ALIGNER_SAMPLES_NB" value="600"/>-->
       <!--<define name="LOW_NOISE_THRESHOLD" value="30000"/>-->
