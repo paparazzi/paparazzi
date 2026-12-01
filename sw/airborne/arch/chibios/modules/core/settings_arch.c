@@ -26,10 +26,13 @@
  * records, each one appended after the previous one:
  *
  *   | record | record | ... | erased (0xFF) |
- *   record: | header: magic, hash, size, crc | data | padding to 32 bytes |
+ *   record: | header: magic, md5, size, crc | data | padding to 32 bytes |
  *
- * - Read: the newest record with a valid crc and with the size and settings
- *   hash of this firmware is loaded. Otherwise the airframe defaults stay.
+ * - Read: the newest record with a valid crc and with the size and MD5SUM of
+ *   this firmware is loaded. Otherwise the airframe defaults stay. MD5SUM is
+ *   the signature of the aircraft configuration (airframe, flight plan,
+ *   settings, ...), so stored values last until a firmware with another
+ *   configuration is flashed: the airframe file is the reference again.
  * - Write: a new record is appended. A sector erase stalls the CPU for up to
  *   a few seconds, so it is never done while the motors are on or in flight:
  *   when the sector is full, the write fails and the erase is done by the next
@@ -44,6 +47,7 @@
 
 #include "modules/core/settings.h"
 #include "generated/settings.h"
+#include "generated/airframe.h"
 #include "autopilot.h"
 #include <hal.h>
 #include <string.h>
@@ -55,12 +59,12 @@
 #define PERSISTENT_SETTINGS_SECTOR (flashGetDescriptor(&EFLD1)->sectors_count - 1)
 #endif
 
-#define RECORD_MAGIC 0x50505331UL   ///< "PPS1"
+#define RECORD_MAGIC 0x50505332UL   ///< "PPS2"
 #define RECORD_ALIGN 32             ///< record size multiple, >= flash programming unit
 
 struct RecordHeader {
   uint32_t magic;
-  uint32_t hash;    ///< PERSISTENT_SETTINGS_HASH of the firmware that wrote it
+  uint8_t md5[16];  ///< MD5SUM of the firmware that wrote it
   uint32_t size;    ///< data size in bytes
   uint32_t crc;     ///< crc32 of the data
 };
@@ -158,7 +162,7 @@ static uint32_t scan_records(const struct SettingsSector *s, uint32_t size, int3
         crc32(s->address + offset + sizeof(h), h.size) != h.crc) {
       break;  // erased space or a broken record: the list ends here
     }
-    if (h.hash == PERSISTENT_SETTINGS_HASH && h.size == size) {
+    if (memcmp(h.md5, MD5SUM, sizeof(h.md5)) == 0 && h.size == size) {
       *newest = (int32_t)offset;
     }
     offset += record_length(h.size);
@@ -182,7 +186,7 @@ static bool write_record(const struct SettingsSector *s, uint32_t offset, const 
 
   memset(record.bytes, 0xFF, sizeof(record.bytes));
   record.header.magic = RECORD_MAGIC;
-  record.header.hash = PERSISTENT_SETTINGS_HASH;
+  memcpy(record.header.md5, MD5SUM, sizeof(record.header.md5));
   record.header.size = size;
   record.header.crc = crc32(data, size);
   memcpy(record.bytes + sizeof(struct RecordHeader), data, size);
