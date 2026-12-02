@@ -111,7 +111,7 @@ void stereocam_droplet_periodic(void)
   avoid_navigation_data.timeout --;
 
   // Results
-  DOWNLINK_SEND_PAYLOAD(DefaultChannel, DefaultDevice, 1, avoid_navigation_data.stereo_bin);
+  DOWNLINK_SEND_STEREOCAM_DROPLET(DefaultChannel, DefaultDevice, &avoid_navigation_data.stereo_bin[0]);
 
   volatile bool once = true;
   // Move waypoint with constant speed in current direction

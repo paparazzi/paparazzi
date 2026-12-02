@@ -82,6 +82,19 @@
 
    <init fun = "gvf_ik_init()"/>
 
+  <messages>
+    <message name="GVF_IK">
+      <description>
+      Information about the trajectory followed by the Inverse Kinematics Guidance
+      Vector Field (IK-GVF) algorithm and its control-related variables.
+      </description>
+      <field name="error" type="float"> GVF-IK error (phi - gamma(t)) </field>
+      <field name="gamma" type="float"> Value of gamma(t)</field>
+      <field name="gamma_dot" type="float"> Time variation of gamma(t) </field>
+      <field name="gamma_A" type="float"> Amplitude of gamma(t) </field>
+      <field name="gamma_omega" type="float"> Angular speed of gamma(t) </field>
+    </message>
+  </messages>
    <makefile firmware="fixedwing">
      <file name="gvf_ik.c"/>
      <file name="nav/nav_line.c"/>

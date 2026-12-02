@@ -12,6 +12,13 @@
   </header>
   <init fun="humid_hih_init()"/>
   <periodic fun="humid_hih_periodic()" freq="4"/>
+  <messages>
+    <message name="HIH_STATUS">
+      <field name="humid" type="uint16"/>
+      <field name="fhumid" type="float" unit="rel_hum" format="%.2f"/>
+      <field name="ftemp" type="float" unit="deg_celsius" format="%.2f"/>
+    </message>
+  </messages>
   <makefile target="ap">
     <file name="humid_hih.c"/>
     <define name="ADC_CHANNEL_HUMID_HIH" value="ADC_3"/>

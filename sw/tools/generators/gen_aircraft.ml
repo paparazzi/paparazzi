@@ -229,6 +229,19 @@ let () =
      *  Expands the configuration of the A/C into one single file
      *)
 
+    (* the messages of the modules of the aircraft in var/messages.xml, before it is read *)
+    if !gen_all || !gen_conf then begin
+      Printf.printf "Checking modules messages...%!";
+      let changed = try Module_msgs.update (Module_msgs.aircraft_modules ac)
+        with Module_msgs.Error e -> failwith ("Modules messages: " ^ e) in
+      if changed then begin
+        Printf.printf " updated, other aircraft using module messages may need a rebuild...%!";
+        let cmd = sprintf "make -s -C %s module_messages_install" (Filename.quote Env.paparazzi_home) in
+        if Sys.command cmd <> 0 then failwith "Error while installing the modules messages"
+      end;
+      Printf.printf " done\n%!"
+    end;
+
     let configuration =
       make_element
         "configuration" []

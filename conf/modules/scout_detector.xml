@@ -20,6 +20,12 @@
   <init fun="scout_detector_init()"/>
   <periodic fun="scout_detector_report()" freq="2.0" autorun="TRUE"/>
   <periodic fun="scout_detector_sim()" freq="3.0" autorun="TRUE"/>
+  <messages>
+    <message name="SCOUT_DETECTOR">
+      <field name="snr" type="float">Signal to noise ratio</field>
+      <field name="lit" type="float">Lit value, in [0,1]</field>
+    </message>
+  </messages>
   <makefile>
     <file name="scout_detector.c"/>
 

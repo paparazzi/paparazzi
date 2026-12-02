@@ -126,6 +126,31 @@
   <init fun="ekf_aw_wrapper_init()"/>
   <periodic fun="ekf_aw_wrapper_periodic()" freq="25"/>
   <periodic fun="ekf_aw_wrapper_fetch()" freq="100"/>
+  <messages>
+    <message name="AIRSPEED_WIND_ESTIMATOR_EKF">
+      <field name="u_est"     type="float" unit="m/s"/>
+      <field name="v_est"     type="float" unit="m/s"/>
+      <field name="w_est"     type="float" unit="m/s"/>
+      <field name="mu_N"      type="float" unit="m/s"/>
+      <field name="mu_E"      type="float" unit="m/s"/>
+      <field name="mu_D"      type="float" unit="m/s"/>
+      <field name="offset_x"  type="float" unit="-"/>
+      <field name="offset_y"  type="float" unit="-"/>
+      <field name="offset_z"  type="float" unit="-"/>
+      <field name="healthy"   type="uint8" unit="bool"/>
+      <field name="crashes_n"  type="uint16" unit="-"/>
+      <field name="innov_V_gnd_x"  type="float" unit="-"/>
+      <field name="innov_V_gnd_y"  type="float" unit="-"/>
+      <field name="innov_V_gnd_z"  type="float" unit="-"/>
+      <field name="innov_acc_x"  type="float" unit="-"/>
+      <field name="innov_acc_y"  type="float" unit="-"/>
+      <field name="innov_acc_z"  type="float" unit="-"/>
+      <field name="innov_V_pitot"  type="float" unit="-"/>
+      <field name="debug_1"  type="float" unit="-"/>
+      <field name="debug_2"  type="float" unit="-"/>
+      <field name="debug_3"  type="float" unit="-"/>
+    </message>
+  </messages>
   <makefile target="ap|nps">
     <file name="ekf_aw.cpp"/>
     <file name="ekf_aw_wrapper.c"/>

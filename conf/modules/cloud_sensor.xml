@@ -30,6 +30,19 @@
   <periodic fun="cloud_sensor_report()" freq="2." autorun="TRUE"/>
   <datalink message="PAYLOAD_COMMAND" fun="LWC_callback(buf)"/>
   <datalink message="PAYLOAD_FLOAT" fun="cloud_sensor_callback(buf)"/>
+  <messages>
+    <message name="CLOUD_SENSOR">
+      <description>
+        Geolocalized and timestamped data from the meteo cloud sensor module
+      </description>
+      <field name="lat"   type="int32"  unit="1e7deg" alt_unit="deg" alt_unit_coef="0.0000001"/>
+      <field name="lon"   type="int32"  unit="1e7deg" alt_unit="deg" alt_unit_coef="0.0000001"/>
+      <field name="hmsl"  type="int32"  unit="mm" alt_unit="m">Height above Mean Sea Level (geoid)</field>
+      <field name="itow"  type="uint32" unit="ms">GPS time of week</field>
+      <field name="coef"  type="float">Angstrom coefficient computed on board</field>
+      <field name="raw"   type="float[]">Raw values and extra measurements data</field>
+    </message>
+  </messages>
   <makefile>
     <file name="cloud_sensor.c"/>
   </makefile>
