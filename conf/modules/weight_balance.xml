@@ -24,6 +24,7 @@
       <define name="WHEEL_Y" value="{0., 0., 0.}" unit="m" description="Wheel contact point in body frame, right"/>
       <define name="WHEEL_OFFSET" value="{0., 0., 0.}" description="Load cell reading without load per wheel [counts]"/>
       <define name="WHEEL_SCALE" value="{0., 0., 0.}" description="Load cell scale per wheel [N/count]"/>
+      <define name="WHEEL_QUAD" value="{0., 0., 0.}" description="Quadratic calibration term per wheel [N/count^2], optional: force = d*scale + d^2*quad with d = raw - offset (e.g. a load cell behind a suspension linkage)"/>
       <define name="CG_HEIGHT" value="0." unit="m" description="Height of the CG above the wheel contact plane, for attitude correction"/>
       <define name="TIMEOUT" value="0.5" unit="s" description="Maximum age of a load cell reading"/>
       <define name="MIN_FORCE" value="5." unit="N" description="Minimum total force to compute the CG"/>

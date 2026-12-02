@@ -36,6 +36,7 @@ struct weight_balance_wheel_t {
   float y;                  ///< Wheel contact point in body frame, right [m]
   float offset;             ///< Load cell reading without load [counts]
   float scale;              ///< Load cell scale [N/count]
+  float quad;               ///< Quadratic term of the calibration [N/count^2], e.g. for a changing lever ratio
   float raw;                ///< Last filtered load cell reading [counts]
   float force;              ///< Calibrated vertical force [N]
   float last_time;          ///< Time of the last reading [s]

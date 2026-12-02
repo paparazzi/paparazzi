@@ -57,12 +57,17 @@
 #define WEIGHT_BALANCE_WHEEL_Y {0, 0, 0}
 #endif
 
-/** Load cell calibration per wheel: force = (raw - offset) * scale */
+/** Load cell calibration per wheel: force = d * scale + d^2 * quad, with d = raw - offset */
 #ifndef WEIGHT_BALANCE_WHEEL_OFFSET
 #define WEIGHT_BALANCE_WHEEL_OFFSET {0, 0, 0}
 #endif
 #ifndef WEIGHT_BALANCE_WHEEL_SCALE
 #define WEIGHT_BALANCE_WHEEL_SCALE {0, 0, 0}
+#endif
+/** Quadratic term per wheel (optional, 0 for a linear calibration), e.g. for a load cell behind a suspension
+ * linkage whose lever ratio changes with the load */
+#ifndef WEIGHT_BALANCE_WHEEL_QUAD
+#define WEIGHT_BALANCE_WHEEL_QUAD {0, 0, 0}
 #endif
 
 /** Height of the CG above the wheel contact plane, for attitude correction [m] */
@@ -92,7 +97,8 @@ static void weight_balance_set_raw(uint8_t cell_id, float raw)
     struct weight_balance_wheel_t *wheel = &weight_balance.wheels[i];
     if (wheel->cell_id == cell_id) {
       wheel->raw = raw;
-      wheel->force = (raw - wheel->offset) * wheel->scale;
+      float d = raw - wheel->offset;
+      wheel->force = d * wheel->scale + d * d * wheel->quad;
       wheel->last_time = now;
     }
   }
@@ -297,6 +303,7 @@ void weight_balance_init(void)
   const float y[] = WEIGHT_BALANCE_WHEEL_Y;
   const float offset[] = WEIGHT_BALANCE_WHEEL_OFFSET;
   const float scale[] = WEIGHT_BALANCE_WHEEL_SCALE;
+  const float quad[] = WEIGHT_BALANCE_WHEEL_QUAD;
 
   weight_balance.nb_wheels = WEIGHT_BALANCE_NB_WHEELS;
   for (uint8_t i = 0; i < WEIGHT_BALANCE_NB_WHEELS; i++) {
@@ -306,6 +313,7 @@ void weight_balance_init(void)
     wheel->y = y[i];
     wheel->offset = offset[i];
     wheel->scale = scale[i];
+    wheel->quad = quad[i];
     wheel->raw = 0;
     wheel->force = 0;
     wheel->last_time = -1.f;
@@ -403,6 +411,7 @@ void weight_balance_calibrate(float mass)
   struct weight_balance_wheel_t *wheel = &weight_balance.wheels[weight_balance.cal_wheel];
   float delta = wheel->raw - wheel->offset;
   if (fabsf(delta) > 1.f) {
-    wheel->scale = mass * 9.81f / delta;
+    // keep the quadratic term, fit the linear one through this point
+    wheel->scale = (mass * 9.81f - delta * delta * wheel->quad) / delta;
   }
 }
