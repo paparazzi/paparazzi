@@ -34,7 +34,6 @@
 #include "modules/core/abi.h"
 #include <math.h>
 #include "modules/datalink/downlink.h"
-#include "generated/modules_msgs.h"
 
 #include "generated/flight_plan.h"
 
@@ -473,8 +472,9 @@ void tag_tracking_report()
       continue;
     }
 #if TAG_TRACKING_DEBUG
-    DOWNLINK_SEND_MODULE_MSG_TAG_TRACKING(DefaultChannel, DefaultDevice,
-        tag_infos[i].tag_track_private.id, tag_infos[i].kalman.state, tag_infos[i].tag_tracking.status);
+    int16_t tag_id = tag_infos[i].tag_track_private.id;
+    uint8_t status = tag_infos[i].tag_tracking.status;
+    DOWNLINK_SEND_TAG_TRACKING(DefaultChannel, DefaultDevice, &tag_id, tag_infos[i].kalman.state, &status);
 #endif
 
     if (tag_infos[i].tag_tracking.status == TAG_TRACKING_RUNNING || tag_infos[i].tag_track_private.updated) {

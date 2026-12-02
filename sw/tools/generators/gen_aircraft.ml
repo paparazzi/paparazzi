@@ -45,7 +45,6 @@ let flight_plan_xml = "flight_plan.xml"
 let radio_h = "radio.h"
 let periodic_h = "periodic_telemetry.h"
 let modules_h = "modules.h"
-let modules_msgs_h = "modules_msgs.h"
 let settings_h = "settings.h"
 let settings_xml = "settings.xml"
 
@@ -230,6 +229,19 @@ let () =
      *  Expands the configuration of the A/C into one single file
      *)
 
+    (* the messages of the modules of the aircraft in var/messages.xml, before it is read *)
+    if !gen_all || !gen_conf then begin
+      Printf.printf "Checking modules messages...%!";
+      let changed = try Module_msgs.update (Module_msgs.aircraft_modules ac)
+        with Module_msgs.Error e -> failwith ("Modules messages: " ^ e) in
+      if changed then begin
+        Printf.printf " updated, other aircraft using module messages may need a rebuild...%!";
+        let cmd = sprintf "make -s -C %s module_messages_install" (Filename.quote Env.paparazzi_home) in
+        if Sys.command cmd <> 0 then failwith "Error while installing the modules messages"
+      end;
+      Printf.printf " done\n%!"
+    end;
+
     let configuration =
       make_element
         "configuration" []
@@ -370,21 +382,6 @@ let () =
     generate_config_element loaded_modules
       (fun e -> Gen_modules.generate e "" abs_modules_h)
       [ abs_modules_h, List.map (fun m -> m.Module.xml_filename) loaded_modules ];
-    Printf.printf " done\n%!";
-
-    (* module specific messages header, with the module ids from var/messages.xml
-     * always called since the list of modules can change, the file is only written if changed *)
-    Printf.printf "Dumping modules messages header...%!";
-    let abs_modules_msgs_h = aircraft_gen_dir // modules_msgs_h in
-    let msgs_files = List.map (fun m -> m.Module.xml_filename)
-        (List.filter Module.has_messages loaded_modules) in
-    let gen_msgs = Env.paparazzi_src // "sw" // "tools" // "generators" // "gen_module_msgs.py" in
-    (* var/messages.xml, also in the aircraft configuration, so the aircraft MD5 covers the module ids *)
-    let messages_xml = Env.paparazzi_home // "var" // "messages.xml" in
-    let cmd = sprintf "python3 %s --messages %s -o %s %s" (Filename.quote gen_msgs)
-        (Filename.quote messages_xml) (Filename.quote abs_modules_msgs_h)
-        (String.concat " " (List.map Filename.quote msgs_files)) in
-    if Sys.command cmd <> 0 then failwith "Error while generating the modules messages header";
     Printf.printf " done\n%!";
     
 

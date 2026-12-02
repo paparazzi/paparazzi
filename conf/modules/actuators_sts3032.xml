@@ -36,10 +36,10 @@
   <periodic fun="actuators_sts3032_periodic()" freq="20" autorun="TRUE"/>
   <event fun="actuators_sts3032_event()"/>
   <messages>
-    <downlink>
+    <message name="ACTUATORS_STS3032">
       <field name="nb_failed_checksum" type="uint16">Number of failed checksums</field>
       <field name="pos" type="uint16[]">Servo positions</field>
-    </downlink>
+    </message>
   </messages>
   <makefile>
     <configure name="STS3032_UART" case="upper|lower"/>

@@ -29,7 +29,6 @@
 #include "mcu_periph/uart.h"
 #include "pprzlink/messages.h"
 #include "modules/datalink/downlink.h"
-#include "generated/modules_msgs.h"
 #include "modules/core/abi.h"
 #include "modules/decawave/trilateration.h"
 #include "modules/gps/gps.h"
@@ -566,7 +565,7 @@ void uwb_positioning_report(void)
   float raw_dist[3] = { uwb_positioning.raw_dist[0], uwb_positioning.raw_dist[1], uwb_positioning.raw_dist[2] };
   float pos[3] = { uwb_positioning.pos.x, uwb_positioning.pos.y, uwb_positioning.pos.z };
   float speed[3] = { uwb_positioning.speed.x, uwb_positioning.speed.y, uwb_positioning.speed.z };
-  DOWNLINK_SEND_MODULE_MSG_UWB_POSITIONING(DefaultChannel, DefaultDevice, distance, raw_dist, pos, speed);
+  DOWNLINK_SEND_UWB_POSITIONING(DefaultChannel, DefaultDevice, distance, raw_dist, pos, speed);
 }
 
 

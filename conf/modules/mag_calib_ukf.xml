@@ -34,10 +34,10 @@
   <init fun="mag_calib_ukf_init()"/>
   <periodic fun="mag_calib_hotstart_write()" freq="0.25"/>
   <messages>
-    <downlink>
+    <message name="MAG_CALIB_UKF">
       <field name="bias" type="float[3]">Magnetometer bias</field>
       <field name="scale" type="float[9]">Magnetometer scale matrix</field>
-    </downlink>
+    </message>
   </messages>
   <makefile>
     <file name="mag_calib_ukf.c"/>

@@ -31,7 +31,7 @@
 #include "mcu_periph/sys_time.h"
 #include <stdint.h>
 #include "peripherals/sts3032_regs.h"
-#include "generated/modules_msgs.h"
+#include "modules/datalink/downlink.h"
 
 #ifndef STS3032_IDS
 #error "STS3032_IDS must be defined"
@@ -111,8 +111,8 @@ void actuators_sts3032_periodic(void)
   }
 
 #if STS3032_DEBUG
-  DOWNLINK_SEND_MODULE_MSG_ACTUATORS_STS3032(DefaultChannel, DefaultDevice,
-      sts.nb_failed_checksum, SERVOS_STS3032_NB, sts.pos);
+  DOWNLINK_SEND_ACTUATORS_STS3032(DefaultChannel, DefaultDevice,
+      &sts.nb_failed_checksum, SERVOS_STS3032_NB, sts.pos);
 #endif
 
 }

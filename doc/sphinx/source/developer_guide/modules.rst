@@ -280,7 +280,7 @@ Here is an overview of all possible Module XML nodes:
 | | (0 or more) +---------------+-------------------------------------------------------------------------+
 |               | fun           | Name of the function called when a message arrived                      |
 +---------------+---------------+-------------------------------------------------------------------------+
-| | messages    |               | Module specific messages, see `Module specific messages`_               |
+| | messages    |               | pprzlink messages of the module, see `Module messages`_                 |
 | | (0 or 1)    |               |                                                                         |
 +---------------+---------------+-------------------------------------------------------------------------+
 | | makefile    | target        | A list of build targets separated with pipes                            |
@@ -368,71 +368,53 @@ collision.
 
 .. _label-module-messages:
 
-Module specific messages
-------------------------
+Module messages
+---------------
 
-A module can send and receive its own structured data without adding a new pprzlink message, with the generic
-``MODULE_SPECIFIC`` (telemetry) and ``MODULE_SPECIFIC_UP`` (datalink) messages.
-Each module can have one message to the ground and one from the ground, described in the module XML with the same
-fields as a pprzlink message:
+A module can define its own pprzlink messages in its XML, instead of adding them to pprzlink.
+They are written like pprzlink messages, without id, with the class ``telemetry`` (to the ground, default) or
+``datalink`` (from the ground). A module can have several messages.
 
 .. code-block:: xml
 
     <messages>
-      <downlink>
+      <message name="FOO">
         <field name="position" type="uint16">Raw encoder position</field>
         <field name="cg" type="float[3]" unit="m"/>
         <field name="values" type="int16[]"/>
-      </downlink>
-      <uplink fun="foo_parse_uplink">
+      </message>
+      <message name="FOO_SET_MASS" class="datalink" link="forwarded">
+        <field name="ac_id" type="uint8"/>
         <field name="mass" type="float" unit="kg"/>
-      </uplink>
+      </message>
     </messages>
 
-- At the top level ``make``, the messages of all the modules are added to ``var/messages.xml``, as the classes
-  ``module_telemetry`` (downlink) and ``module_datalink`` (uplink), with the module name in upper case as message
-  name. The module id, sent in the ``module_id`` field, is the message id: it is assigned automatically, the modules
-  with messages sorted by name from 1. ``var/messages.xml`` is part of the aircraft configuration, so the aircraft MD5
-  changes with the module ids, and a log keeps the ``messages.xml`` it was recorded with.
-- ``make test_modules`` (``tests/modules/test_module_msgs.py``) checks the messages of all the modules,
-  ``sw/tools/generators/gen_module_msgs.py --check`` checks them without building.
-- ``field`` has the attributes of a pprzlink field (``unit``, ``alt_unit``, ``values``, ``format``, ...).
-  The types are ``int8`` to ``uint32``, ``float``, ``double``, ``char``, fixed arrays (``float[3]``) and a variable
-  array (``int16[]``) as last field only.
-- ``data`` holds the fields encoded as a pprzlink payload (a variable array has its length first),
-  ``reserved`` is 0.
+- The messages are added to their class in ``var/messages.xml`` with a free id, only for the modules used by the
+  aircraft of the configuration:
 
-The header ``generated/modules_msgs.h`` provides, for a module ``<mod>``:
+  - the top level ``make`` adds the messages of the modules of all the aircraft of ``conf/conf.xml``
+    (``CONF_XML`` to use another one);
+  - an aircraft build adds the messages of its modules that are missing or changed, the ids of the other messages are
+    kept. When ``var/messages.xml`` changes, the other aircraft using module messages may need a rebuild
+    (MD5 check of the ground tools) and the running ground tools a restart.
 
-- ``DOWNLINK_SEND_MODULE_MSG_<MOD>(DefaultChannel, DefaultDevice, ...)`` and
-  ``module_msg_send_<mod>(trans, dev, ...)`` to send the downlink message, with scalars by value, arrays as pointers,
-  and a ``uint8_t nb_<field>`` before a variable array;
-- ``PPRZ_MSG_ID_<MOD>`` to send the downlink message as periodic telemetry, see below;
-- for the uplink message, a packed ``struct module_msg_up_<mod>`` (``nb_<field>`` before a variable array) and the
-  callback ``void fun(const struct module_msg_up_<mod> *msg)`` called when a ``MODULE_SPECIFIC_UP`` for this aircraft
-  and module arrives with a consistent length.
+- ``var/messages.xml`` is part of the aircraft configuration (MD5), and a log keeps the ``messages.xml`` it was
+  recorded with, so the ids don't need to be the same on every computer or over time.
+- A message name must be unique: the build fails if it is already a pprzlink message or another module message.
+- ``make test_modules`` adds the messages of all the modules before building them.
+- The files are in ``var/build/messages``: ``base.xml`` (pprzlink messages), ``modules.xml`` (module messages with their
+  id) and ``messages.xml`` (installed as ``var/messages.xml``), see ``sw/lib/ocaml/module_msgs.ml``.
 
-.. code-block:: c
-
-    #include "generated/modules_msgs.h"
-
-    DOWNLINK_SEND_MODULE_MSG_FOO(DefaultChannel, DefaultDevice, position, cg, nb_values, values);
-
-    void foo_parse_uplink(const struct module_msg_up_foo *msg) {
-      foo_mass = msg->mass;
-    }
-
-Like a pprzlink message, the downlink message is usually sent as periodic telemetry: the module registers a callback
-with ``PPRZ_MSG_ID_<MOD>`` and the period is set per telemetry mode in the telemetry XML of the aircraft, with the
-module name in upper case as message name. ``PPRZ_MSG_ID_<MOD>`` is the module id plus 256, so it is different from
-the pprzlink message ids, and a module with messages can't have the name of a pprzlink message.
+The messages are then normal pprzlink messages: ``DOWNLINK_SEND_FOO(...)``, ``pprz_msg_send_FOO(...)`` and
+``PPRZ_MSG_ID_FOO`` for the periodic telemetry, a ``<datalink message="FOO_SET_MASS" fun="..."/>`` node for the
+messages from the ground, and the ground tools (server, plotters, logs, PprzGCS, python) handle them like the others.
 
 .. code-block:: c
 
     #if PERIODIC_TELEMETRY
     #include "modules/datalink/telemetry.h"
     static void send_foo(struct transport_tx *trans, struct link_device *dev) {
-      module_msg_send_foo(trans, dev, position, cg, nb_values, values);
+      pprz_msg_send_FOO(trans, dev, AC_ID, &position, cg, nb_values, values);
     }
     #endif
 
@@ -442,16 +424,9 @@ the pprzlink message ids, and a module with messages can't have the name of a pp
     #endif
     }
 
-.. code-block:: xml
-
-    <message name="FOO" period="0.5"/>
-
-On the ground, ``link`` also sends the decoded downlink message on the Ivy bus, as a message of the
-``module_telemetry`` class with the module name, so it can be shown in the real-time plotter. The logs keep the
-``MODULE_SPECIFIC`` messages, the logplotter decodes them with the ``messages.xml`` of the log. The Messages tool
-shows the decoded messages in the ``module_telemetry`` and ``module_datalink`` classes.
-``MODULE_SPECIFIC_UP`` messages sent on the Ivy bus are forwarded to the aircraft by ``link``.
-``sw/lib/python/module_msgs.py`` (``ModuleMsgs``) decodes and encodes them with the pprzlink python lib.
+The period is set in the telemetry XML (``<message name="FOO" period="0.5"/>``). A telemetry XML is shared by several
+aircraft: a message of the telemetry XML that is not in ``var/messages.xml`` (module not used in the configuration)
+is not sent, with a warning at build.
 
 .. _label-module-source-file:
 

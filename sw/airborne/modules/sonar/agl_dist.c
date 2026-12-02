@@ -30,7 +30,6 @@
 #include "modules/core/abi.h"
 #include "generated/airframe.h"
 #include "modules/datalink/downlink.h"
-#include "generated/modules_msgs.h"
 
 float agl_dist_valid;
 float agl_dist_value;
@@ -115,5 +114,5 @@ void agl_dist_timeout(void) {
 
 void agl_dist_report(void) {
   uint8_t valid = agl_dist_valid;
-  DOWNLINK_SEND_MODULE_MSG_AGL_DIST(DefaultChannel, DefaultDevice, agl_dist_value, agl_dist_value_filtered, valid);
+  DOWNLINK_SEND_AGL_DIST(DefaultChannel, DefaultDevice, &agl_dist_value, &agl_dist_value_filtered, &valid);
 }

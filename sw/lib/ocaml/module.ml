@@ -334,7 +334,7 @@ let rec parse_xml m = function
     and c = ExtXml.attrib_opt xml "cond" in
     { m with datalinks = make_datalink func  message dl_class c :: m.datalinks }
   | Xml.Element ("messages", _, _) as xml ->
-    (* module specific messages, parsed by sw/tools/generators/gen_module_msgs.py *)
+    (* pprzlink messages of the module, see module_msgs.ml *)
     { m with messages = Some xml }
   | Xml.Element ("makefile", _, _) as xml ->
     { m with makefiles = parse_makefile empty_makefile xml :: m.makefiles }
@@ -376,15 +376,6 @@ let from_module_name = fun mtype name ->
   let m = from_xml (ExtXml.parse_file name) in
   let settings = List.map (fun s -> { s with Settings.filename = name }) m.settings in
   { m with xml_filename = name; settings }
-
-(** true if the module declares module specific messages *)
-let has_messages = fun m -> m.messages <> None
-
-(** true if the module declares a module specific message from the ground *)
-let has_uplink_messages = fun m ->
-  match m.messages with
-  | None -> false
-  | Some xml -> List.exists (fun c -> Xml.tag c = "uplink") (Xml.children xml)
 
 (** check if a makefile node is compatible with a target and a firmware
  * TODO add 'board' type filter ? *)

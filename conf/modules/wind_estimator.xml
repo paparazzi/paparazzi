@@ -36,12 +36,12 @@
   <periodic fun="wind_estimator_periodic()" freq="10."  autorun="TRUE"/>
   <event fun="wind_estimator_event()"/>
   <messages>
-    <downlink>
+    <message name="WIND_ESTIMATOR">
       <field name="accel_meas" type="float[3]" unit="m/s2">Measured body acceleration</field>
       <field name="gravity_body" type="float[3]" unit="m/s2">Gravity in body frame</field>
       <field name="accel_body" type="float[3]" unit="m/s2">Body acceleration with gravity removed</field>
       <field name="accel_ned" type="float[3]" unit="m/s2">NED acceleration</field>
-    </downlink>
+    </message>
   </messages>
   <makefile target="ap|nps">
     <file name="wind_estimator.c"/>

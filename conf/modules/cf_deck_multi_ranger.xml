@@ -15,13 +15,13 @@
   <periodic fun="multi_ranger_report()" freq="5.0" autorun="TRUE"/>
   <event fun="multi_ranger_event()"/>
   <messages>
-    <downlink>
+    <message name="CF_DECK_MULTI_RANGER">
       <field name="front" type="float" unit="m">Front distance</field>
       <field name="back" type="float" unit="m">Back distance</field>
       <field name="right" type="float" unit="m">Right distance</field>
       <field name="left" type="float" unit="m">Left distance</field>
       <field name="up" type="float" unit="m">Up distance</field>
-    </downlink>
+    </message>
   </messages>
   <makefile target="ap">
     <configure name="MULTI_RANGER_I2C_DEV" default="i2c1" case="lower|upper"/>

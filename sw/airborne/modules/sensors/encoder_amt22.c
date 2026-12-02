@@ -25,7 +25,7 @@
 
 #include "modules/sensors/encoder_amt22.h"
 #include "peripherals/amt22.h"
-#include "generated/modules_msgs.h"
+#include "modules/datalink/downlink.h"
 
 static amt22_t amt22;
 static amt22_config_t amt22_conf = {
@@ -40,7 +40,9 @@ static amt22_config_t amt22_conf = {
 /* ENCODER_AMT22 module message, its period is set in the telemetry XML */
 static void send_encoder_amt22(struct transport_tx *trans, struct link_device *dev)
 {
-  module_msg_send_encoder_amt22(trans, dev, amt22_get_position(&amt22), amt22_get_turns(&amt22));
+  uint16_t position = amt22_get_position(&amt22);
+  int16_t turns = amt22_get_turns(&amt22);
+  pprz_msg_send_ENCODER_AMT22(trans, dev, AC_ID, &position, &turns);
 }
 #endif
 

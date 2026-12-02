@@ -32,7 +32,6 @@
 #include "generated/modules.h"
 #include "state.h"
 #include "modules/core/abi.h"
-#include "generated/modules_msgs.h"
 #include <string.h>
 #ifndef SITL // no chibios threads in sim
 #if !USE_CHIBIOS_RTOS
@@ -356,7 +355,7 @@ void wind_estimator_periodic(void)
     float gravity[3] = { gravity_body.x, gravity_body.y, gravity_body.z };
     float accel_b[3] = { accel_body.x, accel_body.y, accel_body.z };
     float accel_n[3] = { accel_ned.x, accel_ned.y, accel_ned.z };
-    DOWNLINK_SEND_MODULE_MSG_WIND_ESTIMATOR(DefaultChannel, DefaultDevice, accel_meas, gravity, accel_b, accel_n);
+    DOWNLINK_SEND_WIND_ESTIMATOR(DefaultChannel, DefaultDevice, accel_meas, gravity, accel_b, accel_n);
 
     // compute DT and set input vector
     if (time_step_before == 0) {

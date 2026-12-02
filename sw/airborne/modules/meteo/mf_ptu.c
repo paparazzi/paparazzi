@@ -71,7 +71,6 @@ bool log_ptu_started;
 #include "pprzlink/messages.h"
 #include "modules/datalink/downlink.h"
 #include "modules/gps/gps.h"
-#include "generated/modules_msgs.h"
 #endif
 
 void mf_ptu_init(void)
@@ -123,7 +122,7 @@ void mf_ptu_periodic(void)
   float pressure = (float)(PTU_PRESSURE_SCALE * ((int16_t)pressure_adc - PTU_PRESSURE_OFFSET));
   float temperature = (float)(PTU_TEMPERATURE_SCALE * ((int16_t)temp_adc - PTU_TEMPERATURE_OFFSET));
   float humidity = (float)(PTU_HUMIDTY_SCALE * ((int16_t)humid_period - PTU_HUMIDTY_OFFSET));
-  DOWNLINK_SEND_MODULE_MSG_MF_PTU(DefaultChannel, DefaultDevice, pressure, temperature, humidity);
+  DOWNLINK_SEND_MF_PTU(DefaultChannel, DefaultDevice, &pressure, &temperature, &humidity);
 #endif
 }
 

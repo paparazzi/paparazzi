@@ -40,11 +40,11 @@
   <init fun="mf_ptu_init()"/>
   <periodic fun="mf_ptu_periodic()" freq="10" autorun="TRUE"/>
   <messages>
-    <downlink>
+    <message name="MF_PTU">
       <field name="pressure" type="float">Pressure</field>
       <field name="temperature" type="float">Temperature</field>
       <field name="humidity" type="float">Humidity</field>
-    </downlink>
+    </message>
   </messages>
   <makefile target="ap">
     <file name="mf_ptu.c"/>
