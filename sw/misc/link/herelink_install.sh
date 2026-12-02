@@ -5,6 +5,8 @@
 #  - Ground unit (handheld): the pprzlink router app (herelink_app), started at once.
 # The router and the app are (re)built when their sources changed. Both routers log all frames
 # (air: /data/pprzlink_log, 500 MB; ground: the app's folder, 1 GB): --logs copies them to the laptop.
+# --versions compares the Herelink firmware of the units with CubePilot's latest release, --firmware flashes
+# that release over USB (as CubePilot's flasher does, with fastboot) instead of the slow update over the radio.
 set -e
 DIR="$(cd "$(dirname "$0")" && pwd)"
 APK="$DIR/herelink_app/pprzlink_router.apk"
@@ -12,7 +14,13 @@ PKG=org.paparazziuav.pprzlinkrouter
 AIR_LOG=/data/pprzlink_log
 AIR_LOG_MB=500
 GROUND_LOG=/sdcard/Android/data/$PKG/files/log
-UART= BAUD= ONLY= SERIAL= BUILD=1 LOGS=
+FW_URL=https://herelinkfw.cubepilot.org
+FW_DIR="$(cd "$DIR/../../.." && pwd)/var/herelink_firmware"
+# the partitions in the order of CubePilot's flasher, with their image
+FW_PARTS="partition:partition.txt persist:persist.img oem:oem.img boot:boot.img system:system.img
+  userdata:userdata.img recovery:recovery.img cache:cache.img misc:misc.img firstboot:firstboot.img
+  trustzone:trustzone.img secondboot:secondboot.img"
+UART= BAUD= ONLY= SERIAL= BUILD=1 LOGS= VERSIONS=0 FIRMWARE=0 YES=0 NAME=
 
 usage() {
   cat <<EOF
@@ -23,9 +31,17 @@ usage: $(basename "$0") [options]
   -s SERIAL         only this adb device
   -u DEVICE         air unit UART (default: from the installed init.sh, else /dev/ttyS2)
   -b BAUD           air unit UART baud rate (default: from the installed init.sh, else 460800)
+  --name NAME       ground unit: name of the handheld and of its Wi-Fi hotspot (password kept), e.g. MyDrone-GCS.
+                    Without it the name is asked, prefilled with the unit's current one (Enter keeps it)
   --no-build        use the router and app as they are built
   --logs [DIR]      do not update: copy the logs of the routers to DIR
                     (default: var/logs/herelink/DATE), convert them with sw/logalizer/sd2log
+  --versions        do not update: show the Herelink firmware of the units and CubePilot's latest release
+  --firmware        flash CubePilot's latest Herelink firmware over USB, then install the router.
+                    It writes every partition (as CubePilot's flasher): settings, pairing and activation
+                    are reset. Air unit: 7-12 V and one antenna, on adb. Ground unit: on adb, or in fastboot
+                    (hold Power + D while switching on). Downloads go to var/herelink_firmware.
+  -y, --yes         do not ask before flashing
   -h, --help        show this help
 EOF
 }
@@ -37,9 +53,15 @@ while [ $# -gt 0 ]; do
     -s) SERIAL=$2; shift ;;
     -u) UART=$2; shift ;;
     -b) BAUD=$2; shift ;;
+    --name) NAME=$2; shift
+            [ -n "$NAME" ] && [ "$(printf %s "$NAME" | wc -c)" -le 32 ] \
+              || { echo "--name: 1 to 32 characters" >&2; exit 1; } ;;
     --no-build) BUILD=0 ;;
     --logs) LOGS="$(cd "$DIR/../../.." && pwd)/var/logs/herelink/$(date +%Y%m%d_%H%M%S)"
             if [ -n "$2" ] && [ "${2#-}" = "$2" ]; then LOGS=$2; shift; fi ;;
+    --versions) VERSIONS=1 ;;
+    --firmware) FIRMWARE=1 ;;
+    -y|--yes) YES=1 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "unknown argument: $1" >&2; usage; exit 1 ;;
   esac
@@ -52,8 +74,15 @@ fail() { echo "  [FAIL] $*"; }
 # Find the Herelink units: "serial device ... product:telepathy-air" (air) or "product:optimus" (ground)
 command -v adb >/dev/null || { echo "adb not found: sudo apt install adb" >&2; exit 1; }
 AIR=() GROUND=()
+declare -A SEEN=()
+# USB before network (adb connect IP:5555): a unit on both is only taken once, over USB
 while read -r serial state rest; do
   [ -n "$SERIAL" ] && [ "$serial" != "$SERIAL" ] && continue
+  if [ "$state" = device ]; then
+    id=$(adb -s "$serial" shell getprop ro.serialno 2>/dev/null | tr -d '\r')
+    [ -n "$id" ] && [ -n "${SEEN[$id]}" ] && continue
+    [ -n "$id" ] && SEEN[$id]=1
+  fi
   case $rest in
     *product:telepathy-air*) kind=air ;;
     *product:optimus*) kind=ground ;;
@@ -65,13 +94,62 @@ while read -r serial state rest; do
   fi
   [ -n "$ONLY" ] && [ "$ONLY" != "$kind" ] && continue
   if [ $kind = air ]; then AIR+=("$serial"); else GROUND+=("$serial"); fi
-done < <(adb devices -l | tail -n +2)
+done < <(adb devices -l | tail -n +2 | awk 'NF { print ($1 ~ /:[0-9]+$/ ? 1 : 0), $0 }' | sort -s -k1,1n | cut -d' ' -f2-)
 
-if [ ${#AIR[@]} -eq 0 ] && [ ${#GROUND[@]} -eq 0 ]; then
-  echo "No Herelink unit found over adb (adb devices -l)" >&2
+# Units already in fastboot (only to flash the firmware): the product says which unit it is
+FB_AIR=() FB_GROUND=()
+fb_kind() {
+  case $(fastboot -s "$1" getvar product 2>&1 | awk '/^product:/ {print $2; exit}') in
+    telepathy-air|fishlink-air) echo air ;;
+    optimus|telepathy-gnd|fishlink-gnd) echo ground ;;
+  esac
+}
+if [ $FIRMWARE -eq 1 ]; then
+  command -v fastboot >/dev/null || { echo "fastboot not found: sudo apt install fastboot" >&2; exit 1; }
+  while read -r serial state; do
+    [ "$state" = fastboot ] || continue
+    [ -n "$SERIAL" ] && [ "$serial" != "$SERIAL" ] && continue
+    kind=$(fb_kind "$serial")
+    [ -z "$kind" ] && continue
+    [ -n "$ONLY" ] && [ "$ONLY" != "$kind" ] && continue
+    if [ $kind = air ]; then FB_AIR+=("$serial"); else FB_GROUND+=("$serial"); fi
+  done < <(fastboot devices)
+fi
+
+if [ ${#AIR[@]} -eq 0 ] && [ ${#GROUND[@]} -eq 0 ] && [ ${#FB_AIR[@]} -eq 0 ] && [ ${#FB_GROUND[@]} -eq 0 ]; then
+  echo "No Herelink unit found over adb (adb devices -l)$([ $FIRMWARE -eq 1 ] && echo " or fastboot")" >&2
   exit 1
 fi
 echo "Found: ${#AIR[@]} air unit(s) ${AIR[*]}, ${#GROUND[@]} ground unit(s) ${GROUND[*]}"
+if [ ${#FB_AIR[@]} -gt 0 ] || [ ${#FB_GROUND[@]} -gt 0 ]; then
+  echo "       in fastboot: ${#FB_AIR[@]} air unit(s) ${FB_AIR[*]}, ${#FB_GROUND[@]} ground unit(s) ${FB_GROUND[*]}"
+fi
+
+# Herelink firmware: the build of a unit (e.g. AU01260317) from its fingerprint, the latest release of CubePilot
+fw_name() { [ "$1" = air ] && echo airunit || echo remoteunit; }
+fw_build() { adb -s "$1" shell getprop ro.build.fingerprint 2>/dev/null | tr -d '\r' | grep -oE '[A-Z]*U[0-9]{8}' | head -1; }
+fw_radio() { adb -s "$1" shell getprop gsm.version.baseband 2>/dev/null | tr -d '\r' | cut -d- -f1; }
+fw_latest() { curl -fsS --max-time 20 "$FW_URL/$(fw_name "$1")_last_release_id" | tr -d '\r\n '; }
+fw_date() { grep -oE '[0-9]{8}$' <<<"$1"; }   # 01YYMMDD, comparable as a number
+
+if [ $VERSIONS -eq 1 ]; then
+  for kind in air ground; do
+    latest=$(fw_latest $kind) || latest=
+    [ $kind = air ] && list=("${AIR[@]}") || list=("${GROUND[@]}")
+    [ $kind = air ] && fbl=("${FB_AIR[@]}") || fbl=("${FB_GROUND[@]}")
+    for s in "${list[@]}"; do
+      build=$(fw_build "$s")
+      state="latest ${latest:-unknown (no internet?)}"
+      if [ -n "$latest" ] && [ -n "$build" ]; then
+        [ "$(fw_date "$build")" -ge "$(fw_date "$latest")" ] && state="up to date ($state)" \
+          || state="UPDATE AVAILABLE: $latest (--firmware)"
+      fi
+      echo "$kind unit $s: firmware ${build:-?}, radio $(fw_radio "$s"), $state"
+    done
+    for s in "${fbl[@]}"; do echo "$kind unit $s: in fastboot, latest ${latest:-unknown}"; done
+  done
+  exit 0
+fi
 
 # Copy the logs of the routers
 if [ -n "$LOGS" ]; then
@@ -91,7 +169,8 @@ fi
 # Build what is needed
 if [ $BUILD -eq 1 ]; then
   make -s -C "$DIR" pprzlink_router_cc
-  if [ ${#GROUND[@]} -gt 0 ]; then
+  # (after a new firmware the ground unit gets the app in a next run, once it is activated)
+  if [ ${#GROUND[@]} -gt 0 ] && [ $FIRMWARE -eq 0 ]; then
     newer=$(find "$DIR/pprzlink_router_cc" "$DIR/herelink_app/src" "$DIR/herelink_app/AndroidManifest.xml" \
       -newer "$APK" 2>/dev/null | head -1)
     if [ ! -f "$APK" ] || [ -n "$newer" ]; then
@@ -198,7 +277,150 @@ update_ground() {
   fi
   if $a shell ps | grep -q "$PKG/files/pprzlink_router"; then ok "router running, log $GROUND_LOG (adb logcat -s pprzlink_router)"
   else fail "router not running: adb -s $s logcat -s pprzlink_router"; fi
+  ground_name "$s"
+  return 0
 }
+
+# Name of the handheld (device name) and of its Wi-Fi hotspot (through the app, the password is kept).
+# Asked when the script runs in a terminal, prefilled with the unit's current hotspot name (Enter keeps it,
+# a name must be entered when none is set); --name sets it without asking.
+hotspot() {   # result data of the app's receiver, $2 the new name (none: only read)
+  local out
+  out=$(adb -s "$1" shell am broadcast -n $PKG/.HotspotNameReceiver ${2:+--es name "$(printf %q "$2")"} 2>&1 | tr -d '\r')
+  sed -n 's/.*data="\(.*\)".*/\1/p' <<<"$out"
+  grep -q 'result=1' <<<"$out"
+}
+ground_name() {
+  local s=$1 cur out name=$NAME
+  cur=$(hotspot "$s") || cur=
+  case $cur in AndroidAP*) cur= ;; esac   # Android's default: no name set yet
+  if [ -z "$name" ] && [ $YES -eq 0 ] && [ -t 0 ]; then
+    # prefilled with the unit's name (edit it, or Enter to keep it); without a name one must be entered
+    while :; do
+      read -r -e -i "$cur" -p "  Name of the handheld and its Wi-Fi hotspot: " name
+      if [ -z "$name" ]; then echo "  enter a name"
+      elif [ "$(printf %s "$name" | wc -c)" -gt 32 ]; then echo "  at most 32 characters"; cur=$name
+      else break; fi
+    done
+  fi
+  if [ -z "$name" ] || [ "$name" = "$cur" ]; then
+    [ -n "$cur" ] && ok "name: $cur (kept)"
+    return 0
+  fi
+  adb -s "$s" shell settings put global device_name "$(printf %q "$name")" && ok "handheld name: $name" \
+    || fail "handheld name not set"
+  if out=$(hotspot "$s" "$name"); then ok "hotspot name: $out"; else fail "hotspot name not set: $out"; fi
+}
+
+# Download CubePilot's latest release of a unit (checked with its md5sum, kept for the next time), print the
+# folder of its images
+fw_download() {
+  local name id tar dir want got
+  name=$(fw_name "$1")
+  id=$(fw_latest "$1") || { echo "  [FAIL] no latest release from $FW_URL (internet?)" >&2; return 1; }
+  tar="$FW_DIR/$name-$id.tar.gz" dir="$FW_DIR/$name-$id"
+  mkdir -p "$FW_DIR"
+  want=$(curl -fsS --max-time 20 "$FW_URL/$name-$id.tar.gz.md5sum" | awk '{print $1}') \
+    || { echo "  [FAIL] no md5sum for $name-$id" >&2; return 1; }
+  got=$([ -f "$tar" ] && md5sum "$tar" | awk '{print $1}')
+  if [ "$got" != "$want" ]; then
+    echo "  downloading $name-$id ($(curl -fsSI "$FW_URL/$name-$id.tar.gz" | awk 'tolower($1) == "content-length:" {printf "%d MB", $2 / 1e6}'))" >&2
+    curl -fL --progress-bar -o "$tar.part" "$FW_URL/$name-$id.tar.gz" >&2 || { echo "  [FAIL] download" >&2; return 1; }
+    got=$(md5sum "$tar.part" | awk '{print $1}')
+    [ "$got" = "$want" ] || { rm -f "$tar.part"; echo "  [FAIL] $name-$id: md5 $got, expected $want" >&2; return 1; }
+    mv "$tar.part" "$tar"
+    rm -rf "$dir"
+  fi
+  if [ ! -d "$dir" ]; then
+    mkdir -p "$dir.part" && tar -xzf "$tar" -C "$dir.part" && mv "$dir.part" "$dir" \
+      || { rm -rf "$dir.part"; echo "  [FAIL] could not extract $tar" >&2; return 1; }
+  fi
+  local img
+  img=$(find "$dir" -name partition.txt -printf '%h\n' | head -1)
+  [ -n "$img" ] || { echo "  [FAIL] no partition.txt in $tar" >&2; return 1; }
+  echo "$img"
+}
+
+# Flash the images of a release on a unit in fastboot, as CubePilot's flasher does, and reboot it
+fw_flash() {
+  local fs=$1 img=$2 p part file
+  for p in $FW_PARTS; do
+    part=${p%%:*} file=${p#*:}
+    [ -f "$img/$file" ] || continue
+    echo "  flashing $part ($file)"
+    fastboot -s "$fs" flash "$part" "$img/$file" 2>&1 | grep -E 'FAILED|error|Finished|OKAY \[' | tail -1 | sed 's/^/    /'
+    [ "${PIPESTATUS[0]}" -eq 0 ] || { echo "  [FAIL] flashing $part: the unit stays in fastboot, run --firmware again" >&2; return 1; }
+  done
+  fastboot -s "$fs" reboot >/dev/null 2>&1
+}
+
+# Wait until a unit (adb serial) is in fastboot, print its fastboot serial (the same USB serial)
+fw_to_fastboot() {
+  adb -s "$1" reboot bootloader >/dev/null 2>&1
+  local i
+  for i in $(seq 60); do
+    fastboot devices | awk '{print $1}' | grep -qx "$1" && { echo "$1"; return 0; }
+    sleep 1
+  done
+  echo "  [FAIL] $1 did not come up in fastboot" >&2
+  return 1
+}
+
+# After a new firmware the air unit's /system has no hook for the router: /system/bin/mass_storage.sh starts
+# /oem/bin/init.sh (verity off so /system can be written)
+fw_air_hook() {
+  local a="adb -s $1" out
+  $a root >/dev/null 2>&1; timeout 60 $a wait-for-device
+  $a shell grep -q /oem/bin/init.sh /system/bin/mass_storage.sh 2>/dev/null && { ok "boot hook present"; return 0; }
+  out=$($a disable-verity 2>&1 || true)
+  if grep -qi "reboot" <<<"$out"; then
+    echo "  verity disabled, rebooting the air unit"
+    $a reboot; sleep 5; timeout 180 $a wait-for-device; sleep 10
+    $a root >/dev/null 2>&1; timeout 60 $a wait-for-device
+  fi
+  if ! $a remount >/dev/null 2>&1; then fail "could not remount /system: no boot hook"; return 1; fi
+  $a shell "grep -q /oem/bin/init.sh /system/bin/mass_storage.sh || \
+    sed -i '1a [ -x /oem/bin/init.sh ] && /oem/bin/init.sh \&' /system/bin/mass_storage.sh; sync"
+  $a shell grep -q /oem/bin/init.sh /system/bin/mass_storage.sh && ok "boot hook added to /system/bin/mass_storage.sh" \
+    || { fail "boot hook not added"; return 1; }
+}
+
+# Flash the latest firmware on the units, after asking; the air units get the router again below
+if [ $FIRMWARE -eq 1 ]; then
+  todo=()
+  for s in "${AIR[@]}"; do todo+=("air adb $s"); done
+  for s in "${FB_AIR[@]}"; do todo+=("air fastboot $s"); done
+  for s in "${GROUND[@]}"; do todo+=("ground adb $s"); done
+  for s in "${FB_GROUND[@]}"; do todo+=("ground fastboot $s"); done
+  AIR=() GROUND=()
+  for t in "${todo[@]}"; do
+    read -r kind how s <<<"$t"
+    echo "Herelink $kind unit $s"
+    if [ $how = adb ] && [ "$s" != "${s%:5555}" ]; then
+      fail "on adb over the network: connect it with its USB cable to flash it"; continue
+    fi
+    img=$(fw_download $kind) || continue
+    latest=$(basename "$(dirname "$img")")
+    [ $how = adb ] && echo "  installed $(fw_build "$s"), radio $(fw_radio "$s"); new ${latest#*-}"
+    if [ $YES -eq 0 ]; then
+      read -r -p "  Flash ${latest#*-} on this $kind unit? It resets its settings, pairing and activation [y/N] " ans
+      [ "$ans" = y ] || [ "$ans" = Y ] || { echo "  skipped"; continue; }
+    fi
+    fs=$s
+    if [ $how = adb ]; then fs=$(fw_to_fastboot "$s") || continue; fi
+    fw_flash "$fs" "$img" || continue
+    ok "flashed ${latest#*-}, rebooting"
+    if [ $kind = air ]; then
+      echo "  waiting for the air unit on adb"
+      if timeout 240 adb -s "$s" wait-for-device && sleep 15 && fw_air_hook "$s"; then AIR+=("$s")
+      else fail "the air unit is not back on adb: run this script again (without --firmware) to install the router"; fi
+    else
+      echo "  On the handheld: activate it (16-digit key, Wi-Fi), pair it with the air unit and enable USB"
+      echo "  debugging again, then run this script again (without --firmware) to install the router app."
+    fi
+  done
+  [ ${#AIR[@]} -gt 0 ] || { echo "Done."; exit 0; }
+fi
 
 for s in "${AIR[@]}"; do update_air "$s"; done
 for s in "${GROUND[@]}"; do update_ground "$s"; done
