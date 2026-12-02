@@ -64,6 +64,11 @@
 #define IMU_RATE_EST_REPORT 30
 #endif
 
+/** Report the measured sample rates (INFO_MSG), debug only (rejected rates are always reported) */
+#ifndef IMU_RATE_EST_INFO
+#define IMU_RATE_EST_INFO false
+#endif
+
 /** By default gyro signs are positive for single IMU with old format or defaults */
 #if defined(IMU_GYRO_CALIB) && (defined(IMU_GYRO_P_SIGN) || defined(IMU_GYRO_Q_SIGN) || defined(IMU_GYRO_R_SIGN))
 #warning "The IMU_GYRO_?_SIGN's aren't compatible with the IMU_GYRO_CALIB define in the airframe"
@@ -528,7 +533,7 @@ static void imu_rate_est_info(const char *name, uint8_t id, float rate, float re
  * The timestamps (us, MCU crystal) jitter with the scheduling, but only the window ends count, so the error
  * is about 2 * jitter / window, further averaged by the low-pass over the windows (consecutive windows share
  * their ends). Windows with a gap (lost samples, e.g. a FIFO overflow) or out of bounds are discarded.
- * The measured rate is reported once after IMU_RATE_EST_REPORT windows, and a warning is sent once
+ * The measured rate is reported once after IMU_RATE_EST_REPORT windows (if IMU_RATE_EST_INFO), and a warning is sent once
  * if a window is rejected for being out of bounds (e.g. a wrong calibrated sample_freq).
  * @param est The rate estimator of the sensor
  * @param name The sensor type for the messages
@@ -567,7 +572,7 @@ static float imu_rate_est_update(struct imu_rate_est_t *est, const char *name, u
       const float window_rate = (float)est->samples * 1e6f / (float)window;
       if(fabsf(window_rate - ref) <= bound) {
         est->rate = (est->rate > 0.f) ? est->rate + IMU_RATE_EST_ALPHA * (window_rate - est->rate) : window_rate;
-        if(est->windows < IMU_RATE_EST_REPORT && ++est->windows == IMU_RATE_EST_REPORT) {
+        if(IMU_RATE_EST_INFO && est->windows < IMU_RATE_EST_REPORT && ++est->windows == IMU_RATE_EST_REPORT) {
           imu_rate_est_info(name, id, est->rate, ref, false);
         }
       } else if(!est->rejected) {
