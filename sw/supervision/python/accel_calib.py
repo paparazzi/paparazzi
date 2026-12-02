@@ -233,7 +233,7 @@ class AccelCalib(QtWidgets.QWidget):
         summary = "\n".join(done + comments + kept_note) if key is not None else \
             "No accelerometer data yet: start listening and hold the aircraft still in several orientations."
         self.calibration_dialog = CalibResultDialog("Accelerometer calibration", summary, xml, self)
-        self.calibration_dialog.open()
+        self.calibration_dialog.show()
 
     def stop(self):
         if self.connect is not None and pg is not None:
