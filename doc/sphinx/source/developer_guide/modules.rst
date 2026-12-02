@@ -280,6 +280,9 @@ Here is an overview of all possible Module XML nodes:
 | | (0 or more) +---------------+-------------------------------------------------------------------------+
 |               | fun           | Name of the function called when a message arrived                      |
 +---------------+---------------+-------------------------------------------------------------------------+
+| | messages    |               | pprzlink messages of the module, see `Module messages`_                 |
+| | (0 or 1)    |               |                                                                         |
++---------------+---------------+-------------------------------------------------------------------------+
 | | makefile    | target        | A list of build targets separated with pipes                            |
 | | (0 or more) |               | (ex: ``<makefile target="tunnel|foo">``)                                |
 |               |               | (default is ``ap|sim|nps``)                                             |
@@ -362,6 +365,61 @@ By convention any variable and function that is defined in a module header, espe
 another module or XML, should be prefixed with the module name or some other unique identifier to help avoid name
 collision.
 
+
+.. _label-module-messages:
+
+Module messages
+---------------
+
+A module can define its own pprzlink messages in its XML, instead of adding them to pprzlink.
+They are written like pprzlink messages, without id, with the class ``telemetry`` (to the ground, default) or
+``datalink`` (from the ground). A module can have several messages.
+
+.. code-block:: xml
+
+    <messages>
+      <message name="FOO">
+        <field name="position" type="uint16">Raw encoder position</field>
+        <field name="cg" type="float[3]" unit="m"/>
+        <field name="values" type="int16[]"/>
+      </message>
+      <message name="FOO_SET_MASS" class="datalink" link="forwarded">
+        <field name="ac_id" type="uint8"/>
+        <field name="mass" type="float" unit="kg"/>
+      </message>
+    </messages>
+
+- The top level ``make``, and each aircraft build, add the messages of all the modules to their class in ``var/messages.xml``, sorted by
+  class and name, each with the lowest free id. The ids only depend on pprzlink and on the module XMLs, so the same
+  tree gives the same ``var/messages.xml`` (and the same aircraft MD5) on every computer.
+- ``var/messages.xml`` is only installed again when a module message was added or changed, the aircraft built
+  before then may need a rebuild (MD5 check of the ground tools) and the running ground tools a restart.
+- A message name must be unique: the build fails if it is already a pprzlink message or another module message.
+- The files are in ``var/build/messages``: ``modules.xml`` (module messages with their id) and ``messages.xml``
+  (installed as ``var/messages.xml``), see ``sw/lib/ocaml/module_msgs.ml``.
+
+The messages are then normal pprzlink messages: ``DOWNLINK_SEND_FOO(...)``, ``pprz_msg_send_FOO(...)`` and
+``PPRZ_MSG_ID_FOO`` for the periodic telemetry, a ``<datalink message="FOO_SET_MASS" fun="..."/>`` node for the
+messages from the ground, and the ground tools (server, plotters, logs, PprzGCS, python) handle them like the others.
+
+.. code-block:: c
+
+    #if PERIODIC_TELEMETRY
+    #include "modules/datalink/telemetry.h"
+    static void send_foo(struct transport_tx *trans, struct link_device *dev) {
+      pprz_msg_send_FOO(trans, dev, AC_ID, &position, cg, nb_values, values);
+    }
+    #endif
+
+    void foo_init(void) {
+    #if PERIODIC_TELEMETRY
+      register_periodic_telemetry(DefaultPeriodic, PPRZ_MSG_ID_FOO, send_foo);
+    #endif
+    }
+
+The period is set in the telemetry XML (``<message name="FOO" period="0.5"/>``). A telemetry XML is shared by several
+aircraft: a message of the telemetry XML that is not in ``var/messages.xml`` (module not used in the configuration)
+is not sent, with a warning at build.
 
 .. _label-module-source-file:
 

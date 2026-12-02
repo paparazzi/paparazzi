@@ -113,6 +113,6 @@ void agl_dist_timeout(void) {
 
 
 void agl_dist_report(void) {
-  float f[3] = {agl_dist_value, agl_dist_value_filtered, agl_dist_valid};
-  DOWNLINK_SEND_PAYLOAD_FLOAT(DefaultChannel, DefaultDevice, 3, f);
+  uint8_t valid = agl_dist_valid;
+  DOWNLINK_SEND_AGL_DIST(DefaultChannel, DefaultDevice, &agl_dist_value, &agl_dist_value_filtered, &valid);
 }

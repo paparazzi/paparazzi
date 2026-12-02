@@ -229,6 +229,12 @@ let () =
      *  Expands the configuration of the A/C into one single file
      *)
 
+    (* the messages of the modules of the aircraft must be in var/messages.xml (top level make) *)
+    if !gen_all || !gen_conf then begin
+      try Module_msgs.check (PprzLink.messages_xml ()) (Module_msgs.aircraft_modules ac)
+      with Module_msgs.Error e -> failwith ("Modules messages: " ^ e)
+    end;
+
     let configuration =
       make_element
         "configuration" []

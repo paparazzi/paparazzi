@@ -13,6 +13,20 @@
   <init fun="charge_sens_init()"/>
   <periodic fun="charge_sens_periodic()" freq="10"/>
   <event fun="charge_sens_event()"/>
+  <messages>
+    <message name="ATMOSPHERE_CHARGE">
+      <field name="t0" type="uint16"/>
+      <field name="t1" type="uint16"/>
+      <field name="t2" type="uint16"/>
+      <field name="t3" type="uint16"/>
+      <field name="t4" type="uint16"/>
+      <field name="t5" type="uint16"/>
+      <field name="t6" type="uint16"/>
+      <field name="t7" type="uint16"/>
+      <field name="t8" type="uint16"/>
+      <field name="t9" type="uint16"/>
+    </message>
+  </messages>
   <makefile target="ap">
     <file name="charge_sens.c"/>
     <test>

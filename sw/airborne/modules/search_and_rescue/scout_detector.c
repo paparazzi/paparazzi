@@ -73,8 +73,7 @@ void scout_detector_init(void)
 
 void scout_detector_report(void) {
   if(scout_data.snr > 0 || scout_data.lit > 0) {
-    float f[2] = {scout_data.snr, scout_data.lit};
-    DOWNLINK_SEND_PAYLOAD_FLOAT(DefaultChannel, DefaultDevice, 2, f);
+    DOWNLINK_SEND_SCOUT_DETECTOR(DefaultChannel, DefaultDevice, &scout_data.snr, &scout_data.lit);
   }
 }
 

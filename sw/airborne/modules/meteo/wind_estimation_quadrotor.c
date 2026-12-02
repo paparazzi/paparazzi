@@ -197,6 +197,8 @@ float wind_estimation_quadrotor_SetR(float R)
 
 void wind_estimation_quadrotor_report(void)
 {
-  DOWNLINK_SEND_PAYLOAD_FLOAT(DefaultChannel, DefaultDevice, WE_QUAD_STATE_SIZE, we_quad.filter.X);
+  DOWNLINK_SEND_WIND_ESTIMATION_QUADROTOR(DefaultChannel, DefaultDevice,
+      &we_quad.filter.X[WE_QUAD_VA_X], &we_quad.filter.X[WE_QUAD_W_X],
+      &we_quad.filter.X[WE_QUAD_VA_Y], &we_quad.filter.X[WE_QUAD_W_Y]);
 }
 

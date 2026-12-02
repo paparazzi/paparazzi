@@ -39,6 +39,16 @@
   </header>
   <init fun="ctrl_windtunnel_init()"/>
 
+  <messages>
+    <message name="WINDTUNNEL_MEAS">
+      <field name="aoa" type="float" unit="deg">Angle of attack</field>
+      <field name="airspeed" type="float" unit="m/s">Airspeed measured</field>
+      <field name="voltage" type="float" unit="V">Voltage measured</field>
+      <field name="current" type="float" unit="A">Current measured</field>
+      <field name="power" type="float" unit="W">Calculated power (Voltage * Current)</field>
+      <field name="commands" type="int32[]">Commands send to actuators</field>
+    </message>
+  </messages>
   <makefile>
     <file name="ctrl_windtunnel.c"/>
     <test>
