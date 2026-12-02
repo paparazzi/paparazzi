@@ -5,8 +5,8 @@
 #  - Ground unit (handheld): the pprzlink router app (herelink_app), started at once.
 # The router and the app are (re)built when their sources changed. Both routers log all frames
 # (air: /data/pprzlink_log, 500 MB; ground: the app's folder, 1 GB): --logs copies them to the laptop.
-# --versions compares the Herelink firmware of the units with CubePilot's latest release, --firmware flashes
-# that release over USB (as CubePilot's flasher does, with fastboot) instead of the slow update over the radio.
+# The Herelink firmware of each unit is compared with CubePilot's latest release: when newer, it asks to flash
+# it over USB (as CubePilot's flasher does, with fastboot) instead of the slow update over the radio.
 set -e
 DIR="$(cd "$(dirname "$0")" && pwd)"
 APK="$DIR/herelink_app/pprzlink_router.apk"
@@ -20,7 +20,7 @@ FW_DIR="$(cd "$DIR/../../.." && pwd)/var/herelink_firmware"
 FW_PARTS="partition:partition.txt persist:persist.img oem:oem.img boot:boot.img system:system.img
   userdata:userdata.img recovery:recovery.img cache:cache.img misc:misc.img firstboot:firstboot.img
   trustzone:trustzone.img secondboot:secondboot.img"
-UART= BAUD= ONLY= SERIAL= BUILD=1 LOGS= VERSIONS=0 FIRMWARE=0 YES=0 NAME=
+UART= BAUD= ONLY= SERIAL= BUILD=1 LOGS= VERSIONS=0 FIRMWARE=1 YES=0 NAME=
 
 usage() {
   cat <<EOF
@@ -37,11 +37,12 @@ usage: $(basename "$0") [options]
   --logs [DIR]      do not update: copy the logs of the routers to DIR
                     (default: var/logs/herelink/DATE), convert them with sw/logalizer/sd2log
   --versions        do not update: show the Herelink firmware of the units and CubePilot's latest release
-  --firmware        flash CubePilot's latest Herelink firmware over USB, then install the router.
-                    It writes every partition (as CubePilot's flasher): settings, pairing and activation
-                    are reset. Air unit: 7-12 V and one antenna, on adb. Ground unit: on adb, or in fastboot
-                    (hold Power + D while switching on). Downloads go to var/herelink_firmware.
-  -y, --yes         do not ask before flashing
+  --no-firmware     do not check the Herelink firmware. By default, when CubePilot has a newer release for a
+                    unit, it asks to flash it over USB first (downloaded to var/herelink_firmware). That
+                    writes every partition (as CubePilot's flasher): settings, pairing and activation are
+                    reset. Air unit: 7-12 V and one antenna. Ground unit: on adb, or in fastboot (hold
+                    Power + D while switching on), then activate and pair it and run this script again.
+  -y, --yes         do not ask: flash a newer firmware and keep the current name
   -h, --help        show this help
 EOF
 }
@@ -60,7 +61,7 @@ while [ $# -gt 0 ]; do
     --logs) LOGS="$(cd "$DIR/../../.." && pwd)/var/logs/herelink/$(date +%Y%m%d_%H%M%S)"
             if [ -n "$2" ] && [ "${2#-}" = "$2" ]; then LOGS=$2; shift; fi ;;
     --versions) VERSIONS=1 ;;
-    --firmware) FIRMWARE=1 ;;
+    --no-firmware) FIRMWARE=0 ;;
     -y|--yes) YES=1 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "unknown argument: $1" >&2; usage; exit 1 ;;
@@ -104,8 +105,7 @@ fb_kind() {
     optimus|telepathy-gnd|fishlink-gnd) echo ground ;;
   esac
 }
-if [ $FIRMWARE -eq 1 ]; then
-  command -v fastboot >/dev/null || { echo "fastboot not found: sudo apt install fastboot" >&2; exit 1; }
+if [ $FIRMWARE -eq 1 ] && command -v fastboot >/dev/null; then
   while read -r serial state; do
     [ "$state" = fastboot ] || continue
     [ -n "$SERIAL" ] && [ "$serial" != "$SERIAL" ] && continue
@@ -142,7 +142,7 @@ if [ $VERSIONS -eq 1 ]; then
       state="latest ${latest:-unknown (no internet?)}"
       if [ -n "$latest" ] && [ -n "$build" ]; then
         [ "$(fw_date "$build")" -ge "$(fw_date "$latest")" ] && state="up to date ($state)" \
-          || state="UPDATE AVAILABLE: $latest (--firmware)"
+          || state="UPDATE AVAILABLE: $latest (run this script with the unit on USB)"
       fi
       echo "$kind unit $s: firmware ${build:-?}, radio $(fw_radio "$s"), $state"
     done
@@ -169,8 +169,7 @@ fi
 # Build what is needed
 if [ $BUILD -eq 1 ]; then
   make -s -C "$DIR" pprzlink_router_cc
-  # (after a new firmware the ground unit gets the app in a next run, once it is activated)
-  if [ ${#GROUND[@]} -gt 0 ] && [ $FIRMWARE -eq 0 ]; then
+  if [ ${#GROUND[@]} -gt 0 ]; then
     newer=$(find "$DIR/pprzlink_router_cc" "$DIR/herelink_app/src" "$DIR/herelink_app/AndroidManifest.xml" \
       -newer "$APK" 2>/dev/null | head -1)
     if [ ! -f "$APK" ] || [ -n "$newer" ]; then
@@ -349,7 +348,7 @@ fw_flash() {
     [ -f "$img/$file" ] || continue
     echo "  flashing $part ($file)"
     fastboot -s "$fs" flash "$part" "$img/$file" 2>&1 | grep -E 'FAILED|error|Finished|OKAY \[' | tail -1 | sed 's/^/    /'
-    [ "${PIPESTATUS[0]}" -eq 0 ] || { echo "  [FAIL] flashing $part: the unit stays in fastboot, run --firmware again" >&2; return 1; }
+    [ "${PIPESTATUS[0]}" -eq 0 ] || { echo "  [FAIL] flashing $part: the unit stays in fastboot, run this script again" >&2; return 1; }
   done
   fastboot -s "$fs" reboot >/dev/null 2>&1
 }
@@ -385,7 +384,9 @@ fw_air_hook() {
     || { fail "boot hook not added"; return 1; }
 }
 
-# Flash the latest firmware on the units, after asking; the air units get the router again below
+# Check the firmware of every unit: when CubePilot has a newer release, ask to flash it (downloaded only then).
+# Flashed air units get the boot hook and the router below; a flashed ground unit is first activated and paired,
+# the app is installed in a next run.
 if [ $FIRMWARE -eq 1 ]; then
   todo=()
   for s in "${AIR[@]}"; do todo+=("air adb $s"); done
@@ -393,33 +394,48 @@ if [ $FIRMWARE -eq 1 ]; then
   for s in "${GROUND[@]}"; do todo+=("ground adb $s"); done
   for s in "${FB_GROUND[@]}"; do todo+=("ground fastboot $s"); done
   AIR=() GROUND=()
+  declare -A LATEST=()
   for t in "${todo[@]}"; do
     read -r kind how s <<<"$t"
-    echo "Herelink $kind unit $s"
-    if [ $how = adb ] && [ "$s" != "${s%:5555}" ]; then
-      fail "on adb over the network: connect it with its USB cable to flash it"; continue
+    keep() { [ $how = adb ] || return 0; if [ $kind = air ]; then AIR+=("$s"); else GROUND+=("$s"); fi; }
+    [ -n "${LATEST[$kind]}" ] || LATEST[$kind]=$(fw_latest $kind) || LATEST[$kind]=
+    latest=${LATEST[$kind]}
+    if [ -z "$latest" ]; then
+      echo "Herelink $kind unit $s: firmware not checked (no internet?)"; keep; continue
     fi
-    img=$(fw_download $kind) || continue
-    latest=$(basename "$(dirname "$img")")
-    [ $how = adb ] && echo "  installed $(fw_build "$s"), radio $(fw_radio "$s"); new ${latest#*-}"
+    if [ $how = adb ]; then
+      build=$(fw_build "$s")
+      if [ -n "$build" ] && [ "$(fw_date "$build")" -ge "$(fw_date "$latest")" ]; then
+        echo "Herelink $kind unit $s: firmware $build, up to date"; keep; continue
+      fi
+      echo "Herelink $kind unit $s: firmware ${build:-?} (radio $(fw_radio "$s")), newer release $latest"
+      if [ "$s" != "${s%:5555}" ]; then
+        echo "  on adb over the network: connect its USB cable to flash it"; keep; continue
+      fi
+    else
+      echo "Herelink $kind unit $s: in fastboot, latest release $latest"
+    fi
     if [ $YES -eq 0 ]; then
-      read -r -p "  Flash ${latest#*-} on this $kind unit? It resets its settings, pairing and activation [y/N] " ans
-      [ "$ans" = y ] || [ "$ans" = Y ] || { echo "  skipped"; continue; }
+      if [ ! -t 0 ]; then echo "  not flashed (no terminal to ask, -y flashes it)"; keep; continue; fi
+      read -r -p "  Flash $latest? It resets the unit's settings, pairing and activation [y/N] " ans
+      [ "$ans" = y ] || [ "$ans" = Y ] || { echo "  firmware kept"; keep; continue; }
     fi
+    command -v fastboot >/dev/null || { fail "fastboot not found: sudo apt install fastboot"; keep; continue; }
+    img=$(fw_download $kind) || { keep; continue; }
     fs=$s
     if [ $how = adb ]; then fs=$(fw_to_fastboot "$s") || continue; fi
     fw_flash "$fs" "$img" || continue
-    ok "flashed ${latest#*-}, rebooting"
+    ok "flashed $latest, rebooting"
     if [ $kind = air ]; then
       echo "  waiting for the air unit on adb"
       if timeout 240 adb -s "$s" wait-for-device && sleep 15 && fw_air_hook "$s"; then AIR+=("$s")
-      else fail "the air unit is not back on adb: run this script again (without --firmware) to install the router"; fi
+      else fail "the air unit is not back on adb: run this script again to install the router"; fi
     else
       echo "  On the handheld: activate it (16-digit key, Wi-Fi), pair it with the air unit and enable USB"
-      echo "  debugging again, then run this script again (without --firmware) to install the router app."
+      echo "  debugging again, then run this script again to install the router app and set its name."
     fi
   done
-  [ ${#AIR[@]} -gt 0 ] || { echo "Done."; exit 0; }
+  if [ ${#AIR[@]} -eq 0 ] && [ ${#GROUND[@]} -eq 0 ]; then echo "Done."; exit 0; fi
 fi
 
 for s in "${AIR[@]}"; do update_air "$s"; done

@@ -213,9 +213,10 @@ copies the logs of both routers to the laptop (default `var/logs/herelink/DATE`)
 app sets it, the password is kept); a hotspot that is on uses the new name once it is switched off and on.
 
 Both units should run the same Herelink release: a weak or lossy uplink can come from an old air unit.
-`--versions` shows the firmware and radio version of each unit next to CubePilot's latest release
-(`herelinkfw.cubepilot.org/{airunit,remoteunit}_last_release_id`). `--firmware` flashes that release over USB
-in a few minutes, instead of the update over the radio, which can take hours with a poor link. It does what
+The script compares the firmware of each unit with CubePilot's latest release
+(`herelinkfw.cubepilot.org/{airunit,remoteunit}_last_release_id`) and, when there is a newer one, asks to flash
+it over USB (`-y`: without asking, `--no-firmware`: no check; `--versions` only shows them). That takes a few
+minutes, instead of the update over the radio, which can take hours with a poor link. It does what
 CubePilot's flasher does with `fastboot` (also on ARM laptops, where their flasher does not run): download
 and check the release (kept in `var/herelink_firmware`), reboot the unit into its bootloader and write every
 partition. That resets its settings, pairing and activation, and the air unit's `/oem` and `/system`: the
