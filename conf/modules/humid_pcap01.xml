@@ -14,6 +14,14 @@
   <init fun="pcap01_init()"/>
   <periodic fun="pcap01_periodic()" freq="3"/>
   <event fun="pcap01_event()"/>
+  <messages>
+    <message name="PCAP01_STATUS">
+      <field name="ihumid" type="uint32"/>
+      <field name="itemp"  type="uint32"/>
+      <field name="humid"  type="float" unit="rel_hum" format="%.2f"/>
+      <field name="temp"   type="float" unit="deg_celsius" format="%.2f"/>
+    </message>
+  </messages>
   <makefile target="ap">
     <file name="humid_pcap01.c"/>
   </makefile>

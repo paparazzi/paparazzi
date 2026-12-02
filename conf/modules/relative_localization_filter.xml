@@ -10,6 +10,20 @@
     <file name="relative_localization_filter.h"/>
   </header>
   <init fun="relative_localization_filter_init()"/>
+  <messages>
+    <message name="RLFILTER">
+      <description>Relative localization data for other tracked MAVs in terms of x y and z in the body axis</description>
+      <field name="trackedID"      type="int32"    unit=""/>
+      <field name="rangearray"     type="float" unit="dB"/>
+      <field name="x_tracked"  type="float"    unit="m/s"/>
+      <field name="y_tracked"  type="float"    unit="m/s"/>
+      <field name="vx_own"     type="float"    unit="m/s"/>
+      <field name="vy_own"     type="float"    unit="m/s"/>
+      <field name="vx_tracked" type="float"    unit="m/s"/>
+      <field name="vy_tracked" type="float"    unit="m/s"/>
+      <field name="z_pos"      type="float"    unit="m"/>
+    </message>
+  </messages>
   <makefile>
     <file name="relative_localization_filter.c"/>
     <file name="discrete_ekf.c"/>

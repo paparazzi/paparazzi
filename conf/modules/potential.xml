@@ -10,6 +10,15 @@
     <file name="potential.h"/>
   </header>
   <init fun="potential_init()"/>
+  <messages>
+    <message name="POTENTIAL">
+      <field name="east" type="float"/>
+      <field name="north" type="float"/>
+      <field name="alt" type="float"/>
+      <field name="speed" type="float"/>
+      <field name="climb" type="float"/>
+    </message>
+  </messages>
   <makefile>
     <file name="potential.c"/>
   </makefile>

@@ -9,6 +9,26 @@
   </header>
   <init fun="temp_tcouple_adc_init()"/>
   <periodic fun="temp_tcouple_adc_periodic()" freq="60"/>
+  <messages>
+    <message name="TEMP_TCOUPLE">
+      <field name="fval0" type="float"/>
+      <field name="fval1" type="float"/>
+      <field name="fval2" type="float"/>
+      <field name="fval3" type="float"/>
+      <field name="fref0" type="float"/>
+      <field name="fref1" type="float"/>
+      <field name="fref2" type="float"/>
+      <field name="fref3" type="float"/>
+      <field name="val0"  type="uint16"/>
+      <field name="val1"  type="uint16"/>
+      <field name="val2"  type="uint16"/>
+      <field name="val3"  type="uint16"/>
+      <field name="ref0"  type="uint16"/>
+      <field name="ref1"  type="uint16"/>
+      <field name="ref2"  type="uint16"/>
+      <field name="ref3"  type="uint16"/>
+    </message>
+  </messages>
   <makefile target="ap">
     <file name="temp_tcouple_adc.c"/>
     <define name="ADC_CHANNEL_TEMP_REF" value="ADC_4"/>
