@@ -18,6 +18,7 @@ So are logs recorded during a session of this Paparazzi Center which ran the sim
 Uploaded, skipped, rejected and ignored ("Don't upload") pairs are remembered in
 $PAPARAZZI_HOME/var/log_upload_state.json so they are not hashed or sent again.
 The tab lists the pending logs and why they wait, and uploading can be paused.
+Its Videos view uploads the videos recorded by PprzGCS on request, cut per flight or in full (video_upload.py).
 """
 import hashlib
 import http.client
@@ -478,6 +479,7 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
     recorded = QtCore.pyqtSignal(list)
     blocked = QtCore.pyqtSignal(str)
     done = QtCore.pyqtSignal()
+    videos_done = QtCore.pyqtSignal()
 
     def __init__(self, parent=None):
         QWidget.__init__(self, parent=parent)
@@ -485,11 +487,13 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.timer = QtCore.QTimer(self)
         self.ready_timer = QtCore.QTimer(self)    # run when a waiting log becomes unchanged for QUIET_TIME
         self.ready_timer.setSingleShot(True)
-        for table, stretch in ((self.history_table, 3), (self.pending_table, 4)):
+        for table, stretch in ((self.history_table, 3), (self.pending_table, 4), (self.videos_table, 4)):
             header = table.horizontalHeader()
             for col in range(stretch):
                 header.setSectionResizeMode(col, QHeaderView.ResizeToContents)
         self.thread = None
+        self.video_thread = None
+        self.videos = []
         self.rerun = False
         self.cancel = threading.Event()
         self.session = None
@@ -518,6 +522,11 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.pause_button.toggled.connect(self.set_paused)
         self.pending_button.toggled.connect(self.show_view)
         self.history_button.toggled.connect(self.show_view)
+        self.videos_button.toggled.connect(self.show_view)
+        self.videos_table.itemSelectionChanged.connect(self.update_buttons)
+        self.video_flights_button.clicked.connect(lambda: self.upload_videos("flights"))
+        self.video_full_button.clicked.connect(lambda: self.upload_videos("full"))
+        self.videos_done.connect(self.handle_videos_done)
         self.force_button.clicked.connect(self.force_selected)
         self.ignore_button.clicked.connect(self.ignore_selected)
         self.ignore_all_button.clicked.connect(self.ignore_all)
@@ -528,6 +537,8 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.server_edit.setText(server)
         self.key_edit.setText(key)
         self.pause_button.setChecked(utils.get_settings().value("log_upload/paused", False, bool))
+        self.margin_spin.setValue(utils.get_settings().value("log_upload/video_margin", 30, int))
+        self.margin_spin.valueChanged.connect(self.save_margin)
         with STATE_LOCK:
             history = load_state()["history"]
         for entry in history:
@@ -775,7 +786,7 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.update_buttons()
 
     def selected_names(self, table):
-        return [table.item(i.row(), 0 if table is self.pending_table else 1).text()
+        return [table.item(i.row(), 1 if table is self.history_table else 0).text()
                 for i in table.selectionModel().selectedRows()]
 
     def ignore(self, logs):
@@ -819,20 +830,109 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
                 self.forced[os.path.realpath(p["data"])] = p["sig"]     # also without a flight
         self.start()
 
+    # --- videos
+
+    def save_margin(self, value):
+        settings = utils.get_settings()
+        settings.setValue("log_upload/video_margin", value)
+        settings.sync()
+
+    def refresh_videos(self):
+        import video_upload as vu
+        server, _ = self.settings()
+        done = vu.handled(server) if server else {}
+        self.videos = vu.scan_videos()
+        flights = {}
+        if self.videos:
+            found = vu.find_flights(min(v["start"] for v in self.videos), max(v["end"] for v in self.videos))
+            for v in self.videos:
+                flights[v["name"]] = sum(1 for a, b in found if b >= v["start"] and a <= v["end"])
+        selected = set(self.selected_names(self.videos_table))
+        self.videos_table.setRowCount(0)
+        for v in sorted(self.videos, key=lambda v: v["name"], reverse=True):
+            row = self.videos_table.rowCount()
+            self.videos_table.insertRow(row)
+            minutes, seconds = divmod(int(v["end"] - v["start"]), 60)
+            entry = done.get(v["name"])
+            if v["recording"]:
+                state, why = "Recording", "Still being written by PprzGCS"
+            elif entry and entry["sig"] == v["sig"]:
+                state, why = entry["result"], "See the History for the uploaded clips"
+            else:
+                state, why = "Not uploaded", "Select it and press Upload flights or Upload full"
+            values = (v["name"], human_size(v["size"]), f"{minutes}:{seconds:02d}", str(flights.get(v["name"], 0)), state)
+            for col, value in enumerate(values):
+                item = QTableWidgetItem(value)
+                item.setToolTip(why if col == 4 else value)
+                if col in (1, 2, 3):
+                    item.setTextAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
+                if col == 4:
+                    color = STATE_COLORS["Ready"] if state == "Uploaded" else STATE_GREY
+                    item.setForeground(QBrush(QColor(color)))
+                self.videos_table.setItem(row, col, item)
+            if v["name"] in selected:
+                self.videos_table.selectRow(row)
+        n = len(self.videos)
+        self.videos_button.setText(f"Videos ({n})" if n else "Videos")
+        self.update_buttons()
+
+    def upload_videos(self, mode):
+        """Upload the selected videos, cut per flight (mode "flights") or full, in a background thread."""
+        import video_upload as vu
+        server, key = self.settings()
+        names = set(self.selected_names(self.videos_table))
+        if not server or not key or not names or self.session_running():
+            return
+        try:
+            key = resolve_key(key)
+        except OSError as e:
+            self.status.emit(f"Video upload: cannot read the API key file ({e.strerror})")
+            return
+        margin = self.margin_spin.value()
+
+        def run():
+            try:
+                vu.upload_videos(server, key, names, mode, margin, cancel=self.cancel,
+                                 report=self.status.emit, add_entry=self.recorded.emit)
+            except Exception as e:     # not to lose the thread silently
+                self.status.emit(f"Video upload: failed, {e}")
+            finally:
+                self.videos_done.emit()
+
+        self.cancel.clear()
+        self.video_thread = threading.Thread(target=run, daemon=True)
+        self.video_thread.start()
+        self.update_buttons()
+
+    def handle_videos_done(self):
+        self.refresh_videos()
+
     # --- view
 
     def show_view(self, *_):
-        self.views.setCurrentWidget(self.pending_page if self.pending_button.isChecked() else self.history_page)
+        if self.videos_button.isChecked():
+            self.views.setCurrentWidget(self.videos_page)
+            self.refresh_videos()
+        else:
+            self.views.setCurrentWidget(self.pending_page if self.pending_button.isChecked() else self.history_page)
         self.update_buttons()
 
     def update_buttons(self):
         pending_view = self.pending_button.isChecked()
+        videos_view = self.videos_button.isChecked()
         configured = self.configured()
         self.force_button.setVisible(pending_view)
         self.ignore_button.setVisible(pending_view)
         self.ignore_all_button.setVisible(pending_view)
-        self.requeue_button.setVisible(not pending_view)
-        table = self.pending_table if pending_view else self.history_table
+        self.requeue_button.setVisible(self.history_button.isChecked())
+        for w in (self.margin_label, self.margin_spin, self.video_flights_button, self.video_full_button):
+            w.setVisible(videos_view)
+        videos_selected = bool(self.videos_table.selectionModel().selectedRows())
+        busy = self.video_thread is not None and self.video_thread.is_alive()
+        can_upload = configured and videos_selected and not busy and not self.session_running()
+        self.video_flights_button.setEnabled(can_upload)
+        self.video_full_button.setEnabled(can_upload)
+        table = self.pending_table if pending_view else self.videos_table if videos_view else self.history_table
         n = len(table.selectionModel().selectedRows())
         self.selection_label.setText(f"{n} selected:" if n else "")
         selected = bool(self.pending_table.selectionModel().selectedRows())
