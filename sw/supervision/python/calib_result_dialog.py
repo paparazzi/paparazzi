@@ -21,11 +21,14 @@ def keep_old_calibration(sensor, label, conf, new, comments):
 
 class CalibResultDialog(QtWidgets.QDialog):
     """Calibration result to paste in the IMU section of the airframe file:
-    a text box with the XML and a button to copy it all."""
+    a text box with the XML and a button to copy it all.
+    Not modal (use show()), so the rest of the center stays usable while it is opened."""
 
     def __init__(self, title, summary, xml, parent=None):
         super().__init__(parent)
         self.setWindowTitle(title)
+        self.setModal(False)
+        self.setAttribute(QtCore.Qt.WA_DeleteOnClose)
         self.resize(720, 520)
         layout = QtWidgets.QVBoxLayout(self)
 
