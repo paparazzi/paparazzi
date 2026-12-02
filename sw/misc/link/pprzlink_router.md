@@ -216,7 +216,11 @@ Both units should run the same Herelink release: a weak or lossy uplink can come
 The script compares the firmware of each unit with CubePilot's latest release
 (`herelinkfw.cubepilot.org/{airunit,remoteunit}_last_release_id`) and, when there is a newer one, asks to flash
 it over USB (`-y`: without asking, `--no-firmware`: no check; `--versions` only shows them). That takes a few
-minutes, instead of the update over the radio, which can take hours with a poor link. It does what
+minutes, instead of the update over the radio, which can take hours with a poor link. For the handheld the
+flasher's release (`FRU…`) is only a base image without the Herelink apps: after flashing it shows CubePilot's
+activation/update screen as home screen, which installs the regular release (`RU…`) and the apps. A handheld
+on a regular `RU…` release is left to that System Update (never disable it: it is also that home screen).
+It does what
 CubePilot's flasher does with `fastboot` (also on ARM laptops, where their flasher does not run): download
 and check the release (kept in `var/herelink_firmware`), reboot the unit into its bootloader and write every
 partition. That resets its settings, pairing and activation, and the air unit's `/oem` and `/system`: the

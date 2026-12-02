@@ -131,6 +131,26 @@ fw_build() { adb -s "$1" shell getprop ro.build.fingerprint 2>/dev/null | tr -d 
 fw_radio() { adb -s "$1" shell getprop gsm.version.baseband 2>/dev/null | tr -d '\r' | cut -d- -f1; }
 fw_latest() { curl -fsS --max-time 20 "$FW_URL/$(fw_name "$1")_last_release_id" | tr -d '\r\n '; }
 fw_date() { grep -oE '[0-9]{8}$' <<<"$1"; }   # 01YYMMDD, comparable as a number
+# What to do with a unit's firmware: ok, flash (older than the flasher's release), ota (handheld on a regular
+# RU release: CubePilot's System Update keeps it current, the flasher's FRU image is only a base for it) or
+# base (handheld on that base image: activate it, its System Update then installs the regular release and apps)
+fw_check() {
+  local kind=$1 build=$2 latest=$3
+  if [ $kind = ground ]; then
+    case $build in
+      RU*) echo ota; return ;;
+      FRU*) [ "$(fw_date "$build")" -ge "$(fw_date "$latest")" ] && { echo base; return; } ;;
+    esac
+  fi
+  if [ -n "$build" ] && [ "$(fw_date "$build")" -ge "$(fw_date "$latest")" ]; then echo ok; else echo flash; fi
+}
+fw_note() {
+  case $1 in
+    ok) echo "up to date" ;;
+    ota) echo "regular release, updated by the handheld's own System Update" ;;
+    base) echo "flasher base image: activate the handheld, its System Update then installs the regular release" ;;
+  esac
+}
 
 if [ $VERSIONS -eq 1 ]; then
   for kind in air ground; do
@@ -141,8 +161,9 @@ if [ $VERSIONS -eq 1 ]; then
       build=$(fw_build "$s")
       state="latest ${latest:-unknown (no internet?)}"
       if [ -n "$latest" ] && [ -n "$build" ]; then
-        [ "$(fw_date "$build")" -ge "$(fw_date "$latest")" ] && state="up to date ($state)" \
-          || state="UPDATE AVAILABLE: $latest (run this script with the unit on USB)"
+        st=$(fw_check $kind "$build" "$latest")
+        [ $st = flash ] && state="UPDATE AVAILABLE: $latest (run this script with the unit on USB)" \
+          || state="$(fw_note $st) ($state)"
       fi
       echo "$kind unit $s: firmware ${build:-?}, radio $(fw_radio "$s"), $state"
     done
@@ -405,8 +426,9 @@ if [ $FIRMWARE -eq 1 ]; then
     fi
     if [ $how = adb ]; then
       build=$(fw_build "$s")
-      if [ -n "$build" ] && [ "$(fw_date "$build")" -ge "$(fw_date "$latest")" ]; then
-        echo "Herelink $kind unit $s: firmware $build, up to date"; keep; continue
+      st=$(fw_check $kind "$build" "$latest")
+      if [ $st != flash ]; then
+        echo "Herelink $kind unit $s: firmware $build, $(fw_note $st)"; keep; continue
       fi
       echo "Herelink $kind unit $s: firmware ${build:-?} (radio $(fw_radio "$s")), newer release $latest"
       if [ "$s" != "${s%:5555}" ]; then
