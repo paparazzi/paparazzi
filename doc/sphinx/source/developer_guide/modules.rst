@@ -389,21 +389,14 @@ They are written like pprzlink messages, without id, with the class ``telemetry`
       </message>
     </messages>
 
-- The messages are added to their class in ``var/messages.xml`` with a free id, only for the modules used by the
-  aircraft of the configuration:
-
-  - the top level ``make`` adds the messages of the modules of all the aircraft of ``conf/conf.xml``
-    (``CONF_XML`` to use another one);
-  - an aircraft build adds the messages of its modules that are missing or changed, the ids of the other messages are
-    kept. When ``var/messages.xml`` changes, the other aircraft using module messages may need a rebuild
-    (MD5 check of the ground tools) and the running ground tools a restart.
-
-- ``var/messages.xml`` is part of the aircraft configuration (MD5), and a log keeps the ``messages.xml`` it was
-  recorded with, so the ids don't need to be the same on every computer or over time.
+- The top level ``make``, and each aircraft build, add the messages of all the modules to their class in ``var/messages.xml``, sorted by
+  class and name, each with the lowest free id. The ids only depend on pprzlink and on the module XMLs, so the same
+  tree gives the same ``var/messages.xml`` (and the same aircraft MD5) on every computer.
+- ``var/messages.xml`` is only installed again when a module message was added or changed, the aircraft built
+  before then may need a rebuild (MD5 check of the ground tools) and the running ground tools a restart.
 - A message name must be unique: the build fails if it is already a pprzlink message or another module message.
-- ``make test_modules`` adds the messages of all the modules before building them.
-- The files are in ``var/build/messages``: ``base.xml`` (pprzlink messages), ``modules.xml`` (module messages with their
-  id) and ``messages.xml`` (installed as ``var/messages.xml``), see ``sw/lib/ocaml/module_msgs.ml``.
+- The files are in ``var/build/messages``: ``modules.xml`` (module messages with their id) and ``messages.xml``
+  (installed as ``var/messages.xml``), see ``sw/lib/ocaml/module_msgs.ml``.
 
 The messages are then normal pprzlink messages: ``DOWNLINK_SEND_FOO(...)``, ``pprz_msg_send_FOO(...)`` and
 ``PPRZ_MSG_ID_FOO`` for the periodic telemetry, a ``<datalink message="FOO_SET_MASS" fun="..."/>`` node for the

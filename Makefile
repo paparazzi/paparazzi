@@ -98,10 +98,16 @@ PPRZLINK_DIR=sw/ext/pprzlink
 PPRZLINK_INSTALL=$(PAPARAZZI_HOME)/var/lib
 MESSAGES_INSTALL=$(PAPARAZZI_HOME)/var
 DEFAULT_MESSAGES_XML=$(PPRZLINK_DIR)/message_definitions/v1.0/messages.xml
-# pprzlink messages with the messages of the modules used in the configuration, installed as var/messages.xml
-CONF_XML ?= $(CONF)/conf.xml
+# pprzlink messages with the messages of all the modules, installed as var/messages.xml
 MODULES_MESSAGES_DIR=$(PAPARAZZI_HOME)/var/build/messages
 GEN_MESSAGES=PAPARAZZI_SRC=$(PAPARAZZI_SRC) PAPARAZZI_HOME=$(PAPARAZZI_HOME) $(GENERATORS)/gen_messages.out
+ifeq ("$(wildcard $(CUSTOM_MESSAGES_XML))","")
+MESSAGES_BASE_XML=$(DEFAULT_MESSAGES_XML)
+PPRZLINK_PYMESSAGES=Q=$(Q) MESSAGES_XML=$(MODULES_MESSAGES_DIR)/messages.xml MESSAGES_INSTALL=$(MESSAGES_INSTALL) VALIDATE_XML=FALSE PPRZLINK_LIB_VERSION=${PPRZLINK_LIB_VERSION} $(MAKE) -C $(PPRZLINK_DIR) pymessages
+else
+MESSAGES_BASE_XML=$(CUSTOM_MESSAGES_XML)
+PPRZLINK_PYMESSAGES=Q=$(Q) MESSAGES_XML=$(MODULES_MESSAGES_DIR)/messages.xml MESSAGES_INSTALL=$(MESSAGES_INSTALL) PPRZLINK_LIB_VERSION=${PPRZLINK_LIB_VERSION} $(MAKE) -C $(PPRZLINK_DIR) pymessages
+endif
 UBX_PROTOCOL_H=$(STATICINCLUDE)/ubx_protocol.h
 MTK_PROTOCOL_H=$(STATICINCLUDE)/mtk_protocol.h
 XSENS_PROTOCOL_H=$(STATICINCLUDE)/xsens_protocol.h
@@ -199,24 +205,20 @@ $(LOGALIZER): libpprz
 
 static_h: pprzlink_protocol $(GEN_HEADERS)
 
-# the messages of the modules used by the aircraft of the configuration are added to the pprzlink messages,
-# the aircraft build adds or updates the ones of its modules (sw/lib/ocaml/module_msgs.ml)
-pprzlink_protocol : libpprz generators conf
+# the messages of all the modules are added to the pprzlink messages (sw/lib/ocaml/module_msgs.ml)
+pprzlink_protocol : libpprz generators
 	$(Q)test -d $(STATICINCLUDE) || mkdir -p $(STATICINCLUDE)
 	$(Q)test -d $(STATICLIB) || mkdir -p $(STATICLIB)
-ifeq ("$(wildcard $(CUSTOM_MESSAGES_XML))","")
-	@echo GENERATE $@ with default messages and the module messages of $(CONF_XML)
-	$(Q)$(GEN_MESSAGES) -base $(DEFAULT_MESSAGES_XML) -conf $(CONF_XML) -o $(MODULES_MESSAGES_DIR)
-	$(Q)Q=$(Q) MESSAGES_XML=$(MODULES_MESSAGES_DIR)/messages.xml MESSAGES_INSTALL=$(MESSAGES_INSTALL) VALIDATE_XML=FALSE PPRZLINK_LIB_VERSION=${PPRZLINK_LIB_VERSION} $(MAKE) -C $(PPRZLINK_DIR) pymessages
-else
-	@echo GENERATE $@ with custom messages from $(CUSTOM_MESSAGES_XML) and the module messages of $(CONF_XML)
-	$(Q)$(GEN_MESSAGES) -base $(CUSTOM_MESSAGES_XML) -conf $(CONF_XML) -o $(MODULES_MESSAGES_DIR)
-	$(Q)Q=$(Q) MESSAGES_XML=$(MODULES_MESSAGES_DIR)/messages.xml MESSAGES_INSTALL=$(MESSAGES_INSTALL) PPRZLINK_LIB_VERSION=${PPRZLINK_LIB_VERSION} $(MAKE) -C $(PPRZLINK_DIR) pymessages
-endif
+	@echo GENERATE $@ with messages from $(MESSAGES_BASE_XML) and the module messages
+	$(Q)$(GEN_MESSAGES) -base $(MESSAGES_BASE_XML) -o $(MODULES_MESSAGES_DIR)
+	$(Q)$(PPRZLINK_PYMESSAGES)
 
-# install var/build/messages/messages.xml after an update by an aircraft build (gen_aircraft)
-module_messages_install :
-	$(Q)Q=$(Q) MESSAGES_XML=$(MODULES_MESSAGES_DIR)/messages.xml MESSAGES_INSTALL=$(MESSAGES_INSTALL) VALIDATE_XML=FALSE PPRZLINK_LIB_VERSION=${PPRZLINK_LIB_VERSION} $(MAKE) -C $(PPRZLINK_DIR) pymessages
+# also run by each aircraft build, so a changed module XML doesn't need a top level make:
+# var/messages.xml only depends on the tree, it is installed again only when it changed
+module_messages :
+	$(Q)$(GEN_MESSAGES) -base $(MESSAGES_BASE_XML) -o $(MODULES_MESSAGES_DIR) > /dev/null
+	$(Q)cmp -s $(MODULES_MESSAGES_DIR)/messages.xml $(MESSAGES_INSTALL)/messages.xml || \
+	  (echo "UPDATE var/messages.xml with the module messages" && $(PPRZLINK_PYMESSAGES))
 
 
 $(UBX_PROTOCOL_H) : $(UBX_XML) generators
@@ -353,10 +355,7 @@ test_examples: all
 	prove -v ./tests/parse_compile_logs.py
 
 # test compilation of modules
-# the messages of all the modules are needed to build them
 test_modules: all
-	$(Q)$(GEN_MESSAGES) -base $(MODULES_MESSAGES_DIR)/base.xml -all -o $(MODULES_MESSAGES_DIR)
-	$(Q)$(MAKE) module_messages_install
 	prove -v tests/modules/test_modules.py
 
 # start every Paparazzi Center tool (conf/tools) with --help
@@ -378,7 +377,7 @@ test_full:
 
 
 
-.PHONY: all module_messages_install print_build_version _print_building _save_build_version init doc dox ground_segment ground_segment.opt \
+.PHONY: all module_messages print_build_version _print_building _save_build_version init doc dox ground_segment ground_segment.opt \
 subdirs $(SUBDIRS) conf ext libpprz libpprzlink.update libpprzlink.install tmtc tmtc.opt generators\
 static sim_static opencv_bebop mocap \
 clean cleanspaces ab_clean dist_clean distclean dist_clean_irreversible \

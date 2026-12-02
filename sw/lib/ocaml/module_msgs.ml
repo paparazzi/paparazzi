@@ -22,16 +22,15 @@
 (** Messages of the modules
  *
  * A module describes pprzlink messages in its XML (<messages><message class="telemetry|datalink" ...>).
- * They are added to the classes of the pprzlink messages.xml with an id from the free ones,
- * only for the modules used by the aircraft of the configuration:
- * - top level make: all the aircraft of conf.xml (gen_messages.out)
- * - aircraft build: the messages of the aircraft missing or changed are added or updated,
- *   the ids of the other messages are kept
+ * At the top level make and at each aircraft build (gen_messages.out, make module_messages), the messages of all the modules are added to the classes
+ * of the pprzlink messages.xml, sorted by class and name, each with the lowest free id of its class.
+ * The ids only depend on pprzlink and on the module XMLs, not on the configuration,
+ * so the same tree gives the same var/messages.xml (and aircraft MD5) on every computer.
+ * The aircraft build then checks that the messages of its modules are in var/messages.xml.
  *
  * Files in var/build/messages:
- * - base.xml: the pprzlink messages without the module messages
  * - modules.xml: the module messages with their module and id
- * - messages.xml: base.xml with the module messages, installed as var/messages.xml
+ * - messages.xml: the pprzlink messages with the module messages, installed as var/messages.xml
  *)
 
 open Printf
@@ -45,7 +44,6 @@ let classes = [ "telemetry"; "datalink" ]
 let max_id = 255
 
 let default_dir = Env.paparazzi_home // "var" // "build" // "messages"
-let base_file = fun dir -> dir // "base.xml"
 let modules_file = fun dir -> dir // "modules.xml"
 let messages_file = fun dir -> dir // "messages.xml"
 
@@ -130,23 +128,13 @@ let check_base = fun base msgs ->
     with Not_found -> ()
   ) msgs
 
-(** Assign the ids to the messages, keeping the id of the [previous] messages
- * (same class, name and module), the others get the lowest free id of their class *)
-let assign_ids = fun ?(previous=[]) base msgs ->
+(** Assign the ids to the messages (sorted), each gets the lowest free id of its class *)
+let assign_ids = fun base msgs ->
   check_base base msgs;
   let used = Hashtbl.create 300 in
   List.iter (fun cls ->
     List.iter (fun x -> Hashtbl.replace used (cls, int_of_string (Xml.attrib x "id")) ())
       (Xml.children (find_class base cls))) classes;
-  let kept = List.filter_map (fun m ->
-      try
-        let (p, id) = List.find (fun (p, _) -> key p = key m) previous in
-        if p.module_name = m.module_name && not (Hashtbl.mem used (m.cls, id)) then begin
-          Hashtbl.replace used (m.cls, id) ();
-          Some (m, id)
-        end else None
-      with Not_found -> None) msgs in
-  let rest = List.filter (fun m -> not (List.exists (fun (k, _) -> key k = key m) kept)) msgs in
   let assigned = List.map (fun m ->
       let rec free = fun i ->
         if i > max_id then
@@ -155,8 +143,8 @@ let assign_ids = fun ?(previous=[]) base msgs ->
         else i in
       let id = free 1 in
       Hashtbl.replace used (m.cls, id) ();
-      (m, id)) rest in
-  List.sort (fun (a, _) (b, _) -> compare (key a) (key b)) (kept @ assigned)
+      (m, id)) msgs in
+  assigned
 
 (** The pprzlink messages with the module messages added to their class *)
 let merge = fun base assigned ->
@@ -181,12 +169,6 @@ let to_xml = fun assigned ->
       | Xml.Element (_, a, c) -> Xml.Element ("message", ("class", m.cls) :: ("module", m.module_name) :: a, c)
       | x -> x) assigned)
 
-let of_xml = fun xml ->
-  List.map (fun x ->
-    let m = { cls = Xml.attrib x "class"; name = Xml.attrib x "name";
-              module_name = Xml.attrib x "module"; xml = pprzlink_node x } in
-    (m, int_of_string (Xml.attrib x "id"))) (Xml.children xml)
-
 (** Write [text] to [file] if it is different, returns true if written *)
 let write_if_changed = fun file text ->
   let old = try
@@ -210,38 +192,30 @@ let rec mkdir = fun d ->
 
 let to_string = fun xml -> "<?xml version=\"1.0\"?>\n" ^ ExtXml.to_string_fmt xml ^ "\n"
 
-(** Write the module messages and the merged messages of [dir], returns true if the merged messages changed *)
-let write = fun dir base assigned ->
-  ignore (write_if_changed (modules_file dir) (to_string (to_xml assigned)));
-  write_if_changed (messages_file dir) (to_string (merge base assigned))
-
-(** Top level: the module messages of [modules] added to the pprzlink messages [base_xml] *)
+(** Top level: the messages of [modules] added to the pprzlink messages [base_xml],
+ * written in [dir] if different, returns the module messages with their id *)
 let generate = fun ?(dir=default_dir) base_xml modules ->
   mkdir dir;
-  ignore (write_if_changed (base_file dir) (to_string (ExtXml.parse_file base_xml)));
-  (* base.xml as read back, as by the aircraft build, so both write the same messages *)
-  let base = ExtXml.parse_file (base_file dir) in
+  let base = ExtXml.parse_file base_xml in
   let assigned = assign_ids base (of_modules modules) in
-  ignore (write dir base assigned);
+  ignore (write_if_changed (modules_file dir) (to_string (to_xml assigned)));
+  ignore (write_if_changed (messages_file dir) (to_string (merge base assigned)));
   assigned
 
-(** Aircraft build: add or update the messages of [modules] in the files of [dir],
- * the other messages and their ids are kept, returns true if the messages changed *)
-let update = fun ?(dir=default_dir) modules ->
-  if not (Sys.file_exists (base_file dir) && Sys.file_exists (modules_file dir)) then
-    error "%s not found, run 'make' in the paparazzi folder" (modules_file dir);
-  let base = ExtXml.parse_file (base_file dir) in
-  let previous = of_xml (ExtXml.parse_file (modules_file dir)) in
-  let msgs = of_modules modules in
-  let same = fun (m, _) ->
-    List.exists (fun (p, _) -> key p = key m && p.module_name = m.module_name
-                               && Xml.to_string p.xml = Xml.to_string m.xml) previous in
-  let current = List.map (fun m -> (m, 0)) msgs in
-  if List.for_all same current then false
-  else begin
-    (* the previous messages not redefined by the modules are kept, with their id *)
-    let others = List.filter (fun (p, _) -> not (List.exists (fun m -> m.name = p.name) msgs)) previous in
-    let all = List.sort (fun a b -> compare (key a) (key b)) (List.map fst others @ msgs) in
-    let assigned = assign_ids ~previous base all in
-    write dir base assigned
-  end
+(** Aircraft build: check that the messages of [modules] are in the pprzlink messages [messages_xml]
+ * with the same definition *)
+let check = fun messages_xml modules ->
+  List.iter (fun m ->
+    let found = try
+        let c = find_class messages_xml m.cls in
+        let x = List.find (fun x -> Xml.attrib x "name" = m.name) (Xml.children c) in
+        Some (pprzlink_node x)
+      with Not_found -> None in
+    match found with
+    | None -> error "message %s of module %s is not in var/messages.xml"
+                m.name m.module_name
+    | Some x when Xml.to_string x <> Xml.to_string m.xml ->
+      error "message %s of module %s differs from var/messages.xml"
+        m.name m.module_name
+    | Some _ -> ()
+  ) (of_modules modules)
