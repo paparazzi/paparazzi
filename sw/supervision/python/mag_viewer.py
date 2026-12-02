@@ -262,7 +262,7 @@ try:
                 if strength is None:
                     summary += "\nNo GNSS fix received: no field strength (calibrate.py --lat --lon can add it)"
             self.result_dialog = CalibResultDialog("Magnetometer calibration", summary, xml, self)
-            self.result_dialog.open()
+            self.result_dialog.show()
 
         def noise_threshold(self, data=None):
             data = self.mag_data if data is None else data
