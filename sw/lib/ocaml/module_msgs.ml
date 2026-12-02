@@ -54,11 +54,13 @@ type msg = { cls: string; name: string; module_name: string; xml: Xml.xml }
 
 let key = fun m -> (m.cls, m.name)
 
-(** Lowercase tags and attribute names (the DTD check of a module XML uppercases them) *)
+(** Lowercase tags and attribute names (the DTD check of a module XML uppercases them)
+ * and remove the empty texts, so a message is the same after being written and read back *)
 let rec lower = function
   | Xml.PCData _ as x -> x
   | Xml.Element (t, a, c) ->
     let l = String.lowercase_ascii in
+    let c = List.filter (function Xml.PCData s -> String.trim s <> "" | _ -> true) c in
     Xml.Element (l t, List.map (fun (n, v) -> (l n, v)) a, List.map lower c)
 
 (** The pprzlink message node of a message of a module XML, without the class *)
@@ -208,16 +210,17 @@ let rec mkdir = fun d ->
 
 let to_string = fun xml -> "<?xml version=\"1.0\"?>\n" ^ ExtXml.to_string_fmt xml ^ "\n"
 
-(** Write the files of [dir], returns true if the merged messages changed *)
+(** Write the module messages and the merged messages of [dir], returns true if the merged messages changed *)
 let write = fun dir base assigned ->
-  mkdir dir;
-  ignore (write_if_changed (base_file dir) (to_string base));
   ignore (write_if_changed (modules_file dir) (to_string (to_xml assigned)));
   write_if_changed (messages_file dir) (to_string (merge base assigned))
 
 (** Top level: the module messages of [modules] added to the pprzlink messages [base_xml] *)
 let generate = fun ?(dir=default_dir) base_xml modules ->
-  let base = ExtXml.parse_file base_xml in
+  mkdir dir;
+  ignore (write_if_changed (base_file dir) (to_string (ExtXml.parse_file base_xml)));
+  (* base.xml as read back, as by the aircraft build, so both write the same messages *)
+  let base = ExtXml.parse_file (base_file dir) in
   let assigned = assign_ids base (of_modules modules) in
   ignore (write dir base assigned);
   assigned

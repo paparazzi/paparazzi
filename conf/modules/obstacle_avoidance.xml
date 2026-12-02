@@ -60,6 +60,11 @@
   <init fun="serial_init()"/>
   <periodic fun="serial_update()" start="serial_start()" stop="serial_stop()" freq="512"/>
 
+  <messages>
+    <message name="MULTIGAZE_METERS">
+      <field name="multigaze_meters" type="float[]"/>
+    </message>
+  </messages>
   <makefile>
     <file name="obstacle_avoidance.c"/>
     <file name="guidance_OA.c"/>

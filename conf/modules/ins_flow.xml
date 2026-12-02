@@ -27,6 +27,28 @@
   </header>
   <init fun="ins_flow_init()"/>
   <periodic fun="ins_flow_update()" autorun="TRUE"/>
+  <messages>
+    <message name="INS_FLOW_INFO">
+      <field name="vy"  type="float" unit="m/s"/>
+      <field name="phi"  type="float" unit="deg"/>
+      <field name="p"  type="float" unit="deg/s"/>
+      <field name="vx"  type="float" unit="m/s"/>
+      <field name="theta"  type="float" unit="deg"/>
+      <field name="q"  type="float" unit="deg/s"/>
+      <field name="z"  type="float" unit="m"/>
+      <field name="vz"  type="float" unit="m/s"/>
+      <field name="vy_GT"  type="float" unit="m/s"/>
+      <field name="phi_GT"  type="float" unit="deg"/>
+      <field name="p_GT"  type="float" unit="deg/s"/>
+      <field name="vx_GT"  type="float" unit="m/s"/>
+      <field name="theta_GT"  type="float" unit="deg"/>
+      <field name="q_GT"  type="float" unit="deg/s"/>
+      <field name="z_GT"  type="float" unit="m"/>
+      <field name="vz_GT"  type="float" unit="m/s"/>
+      <field name="thrust_bias"  type="float" unit="N"/>
+      <field name="use_filter"  type="int32" unit="-"/>
+    </message>
+  </messages>
   <makefile target="ap|nps">
     <!-- FLOW files -->
     <!-- <define name="USE_AHRS"/> -->

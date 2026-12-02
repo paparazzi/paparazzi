@@ -22,6 +22,16 @@
     <file name="throttle_curve.h"/>
   </header>
   <init fun="throttle_curve_init()"/>
+  <messages>
+    <message name="THROTTLE_CURVE">
+      <field name="curve" type="uint8"/>
+      <field name="throttle" type="uint16"/>
+      <field name="collective" type="int16"/>
+      <field name="rpm_sp" type="uint16"/>
+      <field name="rpm_meas" type="uint16"/>
+      <field name="rpm_err_sum" type="float"/>
+    </message>
+  </messages>
   <makefile target="ap">
     <file name="throttle_curve.c"/>
     <define name="USE_THROTTLE_CURVES" value="TRUE"/>

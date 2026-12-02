@@ -34,6 +34,16 @@ The sum of squared error can by reseted by changing the boolean variable benchm_
   <init fun="flight_benchmark_init()"/>
   <periodic fun="flight_benchmark_periodic()" freq="1" autorun="TRUE"/>
 
+  <messages>
+    <message name="FLIGHT_BENCHMARK">
+      <field name="SE_As" type="float"></field>
+      <field name="SE_Alt" type="float"></field>
+      <field name="SE_Pos" type="float"></field>
+      <field name="Err_As" type="float"></field>
+      <field name="Err_Alt" type="float"></field>
+      <field name="Err_Pos" type="float"></field>
+    </message>
+  </messages>
   <makefile target="ap">
     <file name="flight_benchmark.c"/>
   </makefile>

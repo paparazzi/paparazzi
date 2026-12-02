@@ -54,6 +54,15 @@
     <init fun="sys_id_doublet_init()"/>
     <periodic fun="sys_id_doublet_run()" freq="60" autorun="TRUE"/>
 
+  <messages>
+    <message name="DOUBLET">
+      <field name="active"              type="uint8">Doublet is active</field>
+      <field name="axis"                type="uint8">Current doublet axis</field>
+      <field name="amplitude"           type="int16">Amplitude</field>
+      <field name="current_value"       type="int16">Current doublet value</field>
+      <field name="doublet_mode_3211"   type="uint8">Mode 3211 enabled</field>
+    </message>
+  </messages>
     <makefile>
         <file name="pprz_doublet.c"/>
         <file name="sys_id_doublet.c"/>

@@ -21,6 +21,28 @@
   <periodic fun="mf_daq_send_state()" freq="10."/>
   <periodic fun="mf_daq_send_report()" freq="1." autorun="TRUE"/>
   <datalink message="PAYLOAD_FLOAT" fun="parse_mf_daq_msg(buf)" class="telemetry"/>
+  <messages>
+    <message name="MF_DAQ_STATE">
+      <field name="flight_time" type="uint16" unit="s"/>
+      <field name="p"           type="float"/>
+      <field name="q"           type="float"/>
+      <field name="r"           type="float"/>
+      <field name="phi"         type="float"/>
+      <field name="theta"       type="float"/>
+      <field name="psi"         type="float"/>
+      <field name="ax"          type="float"/>
+      <field name="ay"          type="float"/>
+      <field name="az"          type="float"/>
+      <field name="ve"          type="float"/>
+      <field name="vn"          type="float"/>
+      <field name="vu"          type="float"/>
+      <field name="lat"         type="float"/>
+      <field name="lon"         type="float"/>
+      <field name="alt"         type="float"/>
+      <field name="we"          type="float"/>
+      <field name="wn"          type="float"/>
+    </message>
+  </messages>
   <makefile target="ap">
     <file name="meteo_france_DAQ.c"/>
   </makefile>

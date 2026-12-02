@@ -29,6 +29,20 @@
   <periodic fun="jevois_report()" freq="5" autorun="FALSE"/>
   <periodic fun="jevois_send_state()" freq="4" autorun="TRUE"/>
   <event fun="jevois_event()"/>
+  <messages>
+    <message name="JEVOIS">
+      <description>
+        Debug message for the JeVois smart camera
+        corresponding to the standardized messages
+      </description>
+      <field name="type" type="uint8">Standardized message type JEVOIS_MSG_[T1|N1|D1|T2|N2|D2|F2|T3|N3|D3|F3]</field>
+      <field name="id" type="char[]">Text string describing the reported object</field>
+      <field name="nb" type="uint8">Number of elements in the coordinates array</field>
+      <field name="coord" type="int16[]">List of coordinates corresponding to 1D, 2D or 3D messages</field>
+      <field name="dim" type="uint16[3]">1, 2 or 3D dimension</field>
+      <field name="quat" type="float[4]">Quaternion that relates the object's frame to the camera's frame, if appropriate</field>
+    </message>
+  </messages>
   <makefile>
     <configure name="JEVOIS_UART" case="upper|lower"/>
     <configure name="JEVOIS_BAUD" default="B115200"/>

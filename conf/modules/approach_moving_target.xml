@@ -41,6 +41,17 @@
   </header>
   <init fun="approach_moving_target_init()"/>
   <periodic fun="follow_diagonal_approach()" freq="100.0"/>
+  <messages>
+    <message name="APPROACH_MOVING_TARGET">
+      <field name="ref_pos_x" type="float" unit="m"/>
+      <field name="ref_pos_y" type="float" unit="m"/>
+      <field name="ref_pos_z" type="float" unit="m"/>
+      <field name="ref_vel_x" type="float" unit="m/s"/>
+      <field name="ref_vel_y" type="float" unit="m/s"/>
+      <field name="ref_vel_z" type="float" unit="m/s"/>
+      <field name="distance" type="float" unit="m"/>
+    </message>
+  </messages>
   <makefile>
     <file name="approach_moving_target.c"/>
   </makefile>

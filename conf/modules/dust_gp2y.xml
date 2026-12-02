@@ -14,6 +14,12 @@
   <init fun="dust_gp2y_init()"/>
   <periodic fun="dust_gp2y_periodic()" freq="4" delay="0.6"/>
   <event fun="dust_gp2y_event()"/>
+  <messages>
+    <message name="GP2Y_STATUS">
+      <field name="idensity"  type="uint16"/>
+      <field name="density"   type="float" unit="mg/m3" format="%.2f"/>
+    </message>
+  </messages>
   <makefile target="ap">
     <file name="dust_gp2y.c"/>
   </makefile>
