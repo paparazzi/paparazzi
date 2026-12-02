@@ -29,7 +29,6 @@ from time import sleep
 class Disco(ParrotUtils):
     uav_name = 'Disco'
     address = '192.168.42.1'
-    version_file = '/version.txt'
     upload_path = '/data/ftp/'
     scripts_path = 'internal_000/scripts/'
     config_file = upload_path + scripts_path + 'pprz.conf'

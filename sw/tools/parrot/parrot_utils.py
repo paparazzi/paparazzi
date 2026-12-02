@@ -88,7 +88,7 @@ class ParrotUtils:
     ]
 
     # Default values
-    version_file = '/update/version.txt'
+    version_file = '/etc/build.prop'
     upload_path = '/data/video/'
     uav_name = 'Parrot UAV'
     address = '192.168.1.1'
@@ -218,7 +218,11 @@ class ParrotUtils:
     # Get the version of the drone
     def check_version(self):
         if self.version_file is not None:
-            return ParrotVersion(self.execute_command('cat ' + self.version_file).strip())
+            l = self.execute_command('cat ' + self.version_file)
+            r = re.search(r'build.version=(.*)\n', l)
+            if r is not None:
+                return ParrotVersion(r.group(1).strip())
+            else: return "Unknown version"
         else:
             return "Unknown version"
 
