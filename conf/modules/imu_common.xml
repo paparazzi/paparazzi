@@ -9,6 +9,7 @@
     </description>
     <section name="IMU" prefix="IMU_">
       <define name="INTEGRATION" value="FALSE" description="Enable gyro/accel integration calculations (enabled for the ekf2)"/>
+      <define name="RATE_EST_INFO" value="FALSE" description="Send the measured gyro/accel sample rates of the integration once as INFO_MSG (debug, a rejected rate is always sent)"/>
       <define name="GYRO_CALIB" value="{}" description="Gyroscope calibration structures list (see struct imu_gyro_t)"/>
       <define name="ACCEL_CALIB" value="{}" description="Accelerometer calibration structures list (see struct imu_accel_t)"/>
       <define name="MAG_CALIB" value="{}" description="Magnetometer calibration structures list (see struct imu_mag_t)"/>
