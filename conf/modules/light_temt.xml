@@ -9,6 +9,12 @@
   </header>
   <init fun="light_temt_init()"/>
   <periodic fun="light_temt_periodic()" freq="4"/>
+  <messages>
+    <message name="TEMT_STATUS">
+      <field name="light"  type="uint16"/>
+      <field name="f_light" type="float" unit="percent" format="%.2f"/>
+    </message>
+  </messages>
   <makefile target="ap">
     <file name="light_temt.c"/>
     <define name="ADC_CHANNEL_LIGHT_TEMT" value="ADC_4"/>

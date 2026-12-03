@@ -472,16 +472,9 @@ void tag_tracking_report()
       continue;
     }
 #if TAG_TRACKING_DEBUG
-    float msg[] = {
-      tag_infos[i].kalman.state[0],
-      tag_infos[i].kalman.state[1],
-      tag_infos[i].kalman.state[2],
-      tag_infos[i].kalman.state[3],
-      tag_infos[i].kalman.state[4],
-      tag_infos[i].kalman.state[5],
-      (float)tag_infos[i].tag_tracking.status
-    };
-    DOWNLINK_SEND_PAYLOAD_FLOAT(DefaultChannel, DefaultDevice, 7, msg);
+    int16_t tag_id = tag_infos[i].tag_track_private.id;
+    uint8_t status = tag_infos[i].tag_tracking.status;
+    DOWNLINK_SEND_TAG_TRACKING(DefaultChannel, DefaultDevice, &tag_id, tag_infos[i].kalman.state, &status);
 #endif
 
     if (tag_infos[i].tag_tracking.status == TAG_TRACKING_RUNNING || tag_infos[i].tag_track_private.updated) {

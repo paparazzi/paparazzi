@@ -19,6 +19,11 @@
   <init fun="gps_piksi_init()"/>
   <periodic fun="gps_piksi_periodic_check()" freq="1." autorun="TRUE"/>
   <event fun="gps_piksi_event()"/>
+  <messages>
+    <message name="PIKSI_HEARTBEAT">
+      <field name="heartbeat" type="uint32"/>
+    </message>
+  </messages>
   <makefile target="ap|fbw">
     <configure name="PIKSI_GPS_PORT" default="$(GPS_PORT)" case="upper|lower"/>
     <configure name="PIKSI_GPS_BAUD" default="B115200"/>

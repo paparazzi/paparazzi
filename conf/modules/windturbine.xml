@@ -11,6 +11,14 @@
     <file name="windturbine.h"/>
   </header>
   <periodic fun="windturbine_periodic()" freq="10"/>
+  <messages>
+    <message name="WINDTURBINE_STATUS_">
+      <field name="ac_id" type="uint8"/>
+      <field name="tb_id" type="uint8"/>
+      <field name="sync_itow"  type="uint32" unit="ms"/>
+      <field name="cycle_time" type="uint32" unit="ms"/>
+    </message>
+  </messages>
   <makefile>
     <file name="windturbine.c"/>
     <define name="TURBINE_ID" value="42"/>

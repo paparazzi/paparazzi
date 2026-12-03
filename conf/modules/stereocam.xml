@@ -25,6 +25,15 @@
   <init fun="stereocam_init()"/>
   <periodic fun="state2stereocam()" autorun="TRUE" freq="25"/>
   <event fun="stereocam_event()"/>
+  <messages>
+    <message name="STEREO_IMG">
+      <field name="type"       type="uint8" values="DIST_MATRIX|HISTOGRAM|DISPARITY_MAP|RAW"/>
+      <field name="width"      type="uint8"/>
+      <field name="height"     type="uint8"/>
+      <field name="package_nb" type="uint8"/>
+      <field name="image_data" type="uint8[]"/>
+    </message>
+  </messages>
   <makefile>
   	<!-- Configure default UART port and baudrate -->
     <configure name="STEREO_UART" default="UART1" case="upper|lower"/>

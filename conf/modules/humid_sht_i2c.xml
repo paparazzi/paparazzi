@@ -10,6 +10,18 @@
   </header>
   <init fun="humid_sht_init_i2c()"/>
   <periodic fun="humid_sht_periodic_i2c()" freq="4" delay="0."/>
+  <messages>
+    <message name="SHT_I2C_STATUS">
+      <field name="ihumid" type="uint16"/>
+      <field name="itemp"  type="uint16"/>
+      <field name="humid"  type="float" unit="rel_hum" format="%.2f"/>
+      <field name="temp"   type="float" unit="deg_celsius" format="%.2f"/>
+    </message>
+    <message name="SHT_I2C_SERIAL">
+      <field name="serial0" type="uint32"/>
+      <field name="serial1" type="uint32"/>
+    </message>
+  </messages>
   <makefile target="ap">
     <file name="humid_sht_i2c.c"/>
   </makefile>

@@ -9,6 +9,26 @@
   </header>
   <init fun="max11040_init()"/>
   <periodic fun="max11040_periodic()" freq="4"/>
+  <messages>
+    <message name="TURB_PRESSURE_VOLTAGE">
+      <field name="ch_1_p" type="float"/>
+      <field name="ch_1_t" type="float"/>
+      <field name="ch_2_p" type="float"/>
+      <field name="ch_2_t" type="float"/>
+      <field name="ch_3_p" type="float"/>
+      <field name="ch_3_t" type="float"/>
+      <field name="ch_4_p" type="float"/>
+      <field name="ch_4_t" type="float"/>
+      <field name="ch_5_p" type="float"/>
+      <field name="ch_5_t" type="float"/>
+      <field name="ch_6_p" type="float"/>
+      <field name="ch_6_t" type="float"/>
+      <field name="ch_7_p" type="float"/>
+      <field name="ch_7_t" type="float"/>
+      <field name="gnd1"   type="float"/>
+      <field name="gnd2"   type="float"/>
+    </message>
+  </messages>
   <makefile>
     <file_arch name="max11040_hw.c"/>
     <file name="max11040.c"/>
