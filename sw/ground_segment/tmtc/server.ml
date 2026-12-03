@@ -117,15 +117,16 @@ let make_element = fun t a c -> Xml.Element (t,a,c)
  * A/C name -> (<conf> of the archive, <protocol> of the archive) *)
 let archived_confs = Hashtbl.create 3
 
-(** An aircraft of conf.xml expanded from its archived configuration, as [expand_aicraft] does *)
-let expand_archived_aircraft = fun x (conf, _) ->
+(** An aircraft of conf.xml expanded from its archived configuration, as [expand_aicraft] does,
+ * with the messages of its build (a log has the messages of var/ for the other A/C) *)
+let expand_archived_aircraft = fun x (conf, protocol) ->
   let fp_dir = Filename.dirname (Env.paparazzi_conf // ExtXml.attrib x "flight_plan") in
   let children = List.map (fun e ->
       match Xml.tag e with
       | "flight_plan" -> Fp_proc.process_includes fp_dir e
       | _ -> e) (Xml.children conf) in
   let settings = try [Xml.Element ("generated_settings", [], Xml.children (ExtXml.child conf "settings"))] with _ -> [] in
-  Xml.Element (Xml.tag x, Xml.attribs x, children @ settings)
+  Xml.Element (Xml.tag x, Xml.attribs x, children @ settings @ [protocol])
 
 let log_xml = fun timeofday data_file ->
   let conf_children =
@@ -136,12 +137,10 @@ let log_xml = fun timeofday data_file ->
         with Not_found -> expand_aicraft x)
       (Xml.children conf_xml) in
   let expanded_conf = make_element (Xml.tag conf_xml) (Xml.attribs conf_xml) conf_children in
-  (* one protocol per log: the one of an archived configuration if any *)
-  let protocol = Hashtbl.fold (fun _ (_, p) _ -> p) archived_confs (PprzLink.messages_xml ()) in
   make_element
     "configuration"
     ["time_of_day", string_of_float timeofday; "data_file", data_file]
-    [expanded_conf; protocol]
+    [expanded_conf; PprzLink.messages_xml ()]
 
 
 let start_time = U.gettimeofday ()
@@ -714,8 +713,8 @@ let unpack_archive = fun conf md5 archive_xml ->
     let f = open_out (ac_dir // "conf" // "aircraft.md5") in
     fprintf f "%s\n" md5;
     close_out f;
-    (* the flight plan is dumped (indexes of blocks and waypoints) as gen_aircraft does,
-     * procedures are included from the current conf/ *)
+    (* the flight plan is dumped (indexes of blocks and waypoints) as gen_aircraft does;
+     * procedures are already included, except in older archives (then from the current conf/) *)
     let fp_attrib = ExtXml.attrib conf "flight_plan" in
     let fp_dir = Filename.dirname (Env.paparazzi_conf // fp_attrib) in
     let fp = Fp_proc.process_includes fp_dir (ExtXml.child archived "flight_plan") in
@@ -793,7 +792,11 @@ let new_aircraft = fun get_alive_md5sum real_id ->
 
   ac.periodic_callbacks <- Glib.Timeout.add ~ms:1000 ~callback:(fun _ -> update (); true) :: ac.periodic_callbacks;
 
-  let messages_xml = ExtXml.parse_file (Env.paparazzi_home // root_dir // "var" // "messages.xml") in
+  (* messages of the A/C in a replayed log if it ran another build (see sw/logalizer/play_core.ml) *)
+  let messages_file =
+    if Sys.file_exists (var_aircraft_dir // "messages.xml") then var_aircraft_dir // "messages.xml"
+    else Env.paparazzi_home // root_dir // "var" // "messages.xml" in
+  let messages_xml = ExtXml.parse_file messages_file in
   ac, messages_xml
 
 let wind_clear = fun _sender vs ->

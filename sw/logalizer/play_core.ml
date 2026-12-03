@@ -57,6 +57,10 @@ let store_conf = fun conf acs ->
 	    f in
 	  ignore (w "airframe");
 	  ignore (w "radio");
+          (* messages of the build of this A/C if not the ones of the log (archived configuration) *)
+          let ac_messages = ac_dir // "messages.xml" in
+          begin try write_xml ac_messages (ExtXml.child x "protocol")
+            with Not_found -> if Sys.file_exists ac_messages then Sys.remove ac_messages end;
           let xml_settings =
             try
               ExtXml.child x "generated_settings"

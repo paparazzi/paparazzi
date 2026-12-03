@@ -229,10 +229,15 @@ let () =
      *  Expands the configuration of the A/C into one single file
      *)
 
+    (* flight plan with its procedures included: the archive does not depend on conf/ *)
+    let conf_xml = List.map (fun e ->
+        match Xml.tag e, ac.Aircraft.flight_plan with
+        | "flight_plan", Some fp -> Fp_proc.process_includes (Filename.dirname fp.Flight_plan.filename) e
+        | _ -> e) ac.Aircraft.xml in
     let configuration =
       make_element
         "configuration" []
-        [ make_element "conf" [] ac.Aircraft.xml; PprzLink.messages_xml () ] in
+        [ make_element "conf" [] conf_xml; PprzLink.messages_xml () ] in
     let conf_aircraft_file = aircraft_conf_dir // "conf_aircraft.xml" in
     let f = open_out conf_aircraft_file in
     Printf.fprintf f "%s\n" (ExtXml.to_string_fmt configuration);
