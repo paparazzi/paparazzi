@@ -315,7 +315,8 @@ let () =
              Gen_airframe.generate
                e (value "ac_id") (get_string_opt !ac_name)
                md5sum airframe.Airframe.filename abs_airframe_h)
-          [ (abs_airframe_h, [airframe.Airframe.filename] @ inc) ];
+          (* also with a new MD5 (aircraft.md5 is only written when it changed), it is in airframe.h *)
+          [ (abs_airframe_h, [airframe.Airframe.filename; md5sum_file] @ inc) ];
         (* save conf file in aircraft conf dir *)
         begin match Aircraft.get_element_relative_path (!gen_af || !gen_all) aircraft_xml "airframe" with
           | None -> ()
