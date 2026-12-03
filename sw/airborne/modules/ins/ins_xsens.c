@@ -168,7 +168,6 @@ static void handle_ins_msg(void)
       fspeed = 0;
     }
     xsens.gps.gspeed = fspeed * 100.;
-    xsens.gps.speed_3d = float_vect3_norm(&xsens.vel) * 100;
 
     float fcourse = atan2f(xsens.vel.y, xsens.vel.x);
     xsens.gps.course = fcourse * 1e7;
