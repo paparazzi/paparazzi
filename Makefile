@@ -217,8 +217,15 @@ pprzlink_protocol : libpprz generators
 # var/messages.xml only depends on the tree, it is installed again only when it changed
 module_messages :
 	$(Q)$(GEN_MESSAGES) -base $(MESSAGES_BASE_XML) -o $(MODULES_MESSAGES_DIR) > /dev/null
-	$(Q)cmp -s $(MODULES_MESSAGES_DIR)/messages.xml $(MESSAGES_INSTALL)/messages.xml || \
-	  (echo "UPDATE var/messages.xml with the module messages" && $(PPRZLINK_PYMESSAGES))
+	$(Q)if ! cmp -s $(MODULES_MESSAGES_DIR)/messages.xml $(MESSAGES_INSTALL)/messages.xml; then \
+	  if [ -f $(MESSAGES_INSTALL)/messages.xml ]; then \
+	    echo "#######################################"; \
+	    echo "# WARNING: var/messages.xml changed, the messages of a module were updated"; \
+	    echo "# Restart the ground segment (server, link, GCS) and rebuild the aircraft built before this change"; \
+	    echo "#######################################"; \
+	  fi; \
+	  echo "UPDATE var/messages.xml with the module messages" && $(PPRZLINK_PYMESSAGES); \
+	fi
 
 
 $(UBX_PROTOCOL_H) : $(UBX_XML) generators
