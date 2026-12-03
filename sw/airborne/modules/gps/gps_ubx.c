@@ -249,6 +249,10 @@ static void gps_ubx_parse_nav_pvt(struct GpsUbx *gubx)
   gubx->state.ned_vel.z   = UBX_NAV_PVT_velD(gubx->msg_buf) / 10;
   SetBit(gubx->state.valid_fields, GPS_VALID_VEL_NED_BIT);
 
+  // NAV-PVT has no 3D speed field (unlike NAV-VELNED): compute it from ground speed and vertical speed
+  gubx->state.speed_3d    = (uint16_t)sqrtf((float)gubx->state.gspeed * (float)gubx->state.gspeed +
+                                            (float)gubx->state.ned_vel.z * (float)gubx->state.ned_vel.z);
+
   // Copy accuracy information
   gubx->state.pdop        = UBX_NAV_PVT_pDOP(gubx->msg_buf);
   gubx->state.hacc        = UBX_NAV_PVT_hAcc(gubx->msg_buf) / 10;
