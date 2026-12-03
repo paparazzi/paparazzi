@@ -142,9 +142,8 @@ void sensors_hitl_parse_HITL_GPS(uint8_t *buf)
   struct NedCoor_f ned_vel_f;
   VECT3_FLOAT_OF_CM(ned_vel_f, gps_hitl.ned_vel);
 
-  /* horizontal and 3d ground speed in cm/s */
+  /* horizontal ground speed in cm/s */
   gps_hitl.gspeed = sqrtf(ned_vel_f.x * ned_vel_f.x + ned_vel_f.y * ned_vel_f.y) * 100;
-  gps_hitl.speed_3d = sqrtf(ned_vel_f.x * ned_vel_f.x + ned_vel_f.y * ned_vel_f.y + ned_vel_f.z * ned_vel_f.z) * 100;
 
   /* ground course in radians * 1e7 */
   gps_hitl.course = atan2f(ned_vel_f.y, ned_vel_f.x) * 1e7;

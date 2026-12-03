@@ -36,6 +36,7 @@
 #include "led.h"
 
 #include "mcu_periph/sys_time.h"
+#include <math.h>
 #include "pprzlink/pprzlink_device.h"
 
 #ifndef MTK_GPS_LINK
@@ -222,10 +223,12 @@ void gps_mtk_read_message(void)
       // FIXME: with MTK you do not receive ellipsoid altitude
       gps_mtk.state.lla_pos.alt = gps_mtk.state.hmsl;
       gps_mtk.state.gspeed      = MTK_DIY14_NAV_GSpeed(gps_mtk.msg_buf);
-      // FIXME: with MTK you do not receive speed 3D
-      gps_mtk.state.speed_3d    = gps_mtk.state.gspeed;
       gps_mtk.state.course      = (RadOfDeg(MTK_DIY14_NAV_Heading(gps_mtk.msg_buf))) * 10;
       SetBit(gps_mtk.state.valid_fields, GPS_VALID_COURSE_BIT);
+      // MTK gives no horizontal velocity vector: rebuild it from ground speed and course (rad * 1e7)
+      gps_mtk.state.ned_vel.x   = gps_mtk.state.gspeed * cosf(gps_mtk.state.course / 1e7f);
+      gps_mtk.state.ned_vel.y   = gps_mtk.state.gspeed * sinf(gps_mtk.state.course / 1e7f);
+      SetBit(gps_mtk.state.valid_fields, GPS_VALID_VEL_NED_BIT);
       gps_mtk.state.num_sv      = MTK_DIY14_NAV_numSV(gps_mtk.msg_buf);
       switch (MTK_DIY14_NAV_GPSfix(gps_mtk.msg_buf)) {
         case MTK_DIY_FIX_3D:
@@ -274,10 +277,12 @@ void gps_mtk_read_message(void)
       // FIXME: with MTK you do not receive ellipsoid altitude
       gps_mtk.state.lla_pos.alt = gps_mtk.state.hmsl;
       gps_mtk.state.gspeed      = MTK_DIY16_NAV_GSpeed(gps_mtk.msg_buf);
-      // FIXME: with MTK you do not receive speed 3D
-      gps_mtk.state.speed_3d    = gps_mtk.state.gspeed;
       gps_mtk.state.course      = (RadOfDeg(MTK_DIY16_NAV_Heading(gps_mtk.msg_buf) * 10000)) * 10;
       SetBit(gps_mtk.state.valid_fields, GPS_VALID_COURSE_BIT);
+      // MTK gives no horizontal velocity vector: rebuild it from ground speed and course (rad * 1e7)
+      gps_mtk.state.ned_vel.x   = gps_mtk.state.gspeed * cosf(gps_mtk.state.course / 1e7f);
+      gps_mtk.state.ned_vel.y   = gps_mtk.state.gspeed * sinf(gps_mtk.state.course / 1e7f);
+      SetBit(gps_mtk.state.valid_fields, GPS_VALID_VEL_NED_BIT);
       gps_mtk.state.num_sv      = MTK_DIY16_NAV_numSV(gps_mtk.msg_buf);
       switch (MTK_DIY16_NAV_GPSfix(gps_mtk.msg_buf)) {
         case MTK_DIY_FIX_3D:

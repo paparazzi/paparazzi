@@ -252,7 +252,6 @@ static void send_gps_uwb_small(struct UwbPositioning *uwb)
   SetBit(uwb->gps_uwb.valid_fields, GPS_VALID_VEL_ECEF_BIT);
 
   uwb->gps_uwb.gspeed = (int16_t)FLOAT_VECT2_NORM(enu_speed);
-  uwb->gps_uwb.speed_3d = (int16_t)FLOAT_VECT3_NORM(enu_speed);
 
   // HMSL
   uwb->gps_uwb.hmsl = uwb->ltp_def.hmsl + enu_pos.z * 10;
