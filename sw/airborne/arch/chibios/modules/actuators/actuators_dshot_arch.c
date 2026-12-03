@@ -50,6 +50,8 @@ struct dshot_private {
 };
 
 struct dshot_private actuators_dshot_private[ACTUATORS_DSHOT_NB];
+/** Timestamp of the last serial telemetry frame forwarded as RPM feedback */
+static systime_t dshot_last_tlm_ts[ACTUATORS_DSHOT_NB];
 
 #if DSHOT_CONF_TIM1
 static DSHOTDriver DSHOTD1;
@@ -360,7 +362,10 @@ void actuators_dshot_arch_commit(void)
       // so physical value is 2 * 100 / motor_poles
       const int32_t rpm = dtelem.frame.rpm * 200 / DSHOT_MOTOR_POLES;
       feedback[i].rpm = rpm;
-      feedback[i].set.rpm = true;
+      // serial telemetry is slow and round-robin: only flag RPM when a new frame arrived,
+      // so that consumers can detect stale or dead telemetry
+      feedback[i].set.rpm = (dtelem.ts != dshot_last_tlm_ts[i]);
+      dshot_last_tlm_ts[i] = dtelem.ts;
       actuators_dshot_values[i].rpm = (float)rpm;
       actuators_dshot_values[i].current = (float)dtelem.frame.current * 0.01f;
       actuators_dshot_values[i].voltage = (float)dtelem.frame.voltage * 0.01f;
