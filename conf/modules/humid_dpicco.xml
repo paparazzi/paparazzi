@@ -13,6 +13,14 @@
   <init fun="dpicco_init()"/>
   <periodic fun="dpicco_periodic()" freq="4."/>
   <event fun="dpicco_event()"/>
+  <messages>
+    <message name="DPICCO_STATUS">
+      <field name="humid" type="uint16"/>
+      <field name="temp" type="uint16"/>
+      <field name="fhumid" type="float" unit="rel_hum" format="%.2f"/>
+      <field name="ftemp" type="float" unit="deg_celsius" format="%.2f"/>
+    </message>
+  </messages>
   <makefile target="ap">
     <file name="humid_dpicco.c"/>
   </makefile>

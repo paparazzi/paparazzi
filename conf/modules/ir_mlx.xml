@@ -10,6 +10,18 @@
   <init fun="ir_mlx_init()"/>
   <periodic fun="ir_mlx_periodic()" freq="8"/>
   <event fun="ir_mlx_event()"/>
+  <messages>
+    <message name="MLX_STATUS">
+      <field name="itemp_case" type="uint16"/>
+      <field name="temp_case"  type="float" unit="deg_celsius" format="%.2f"/>
+      <field name="itemp_obj"  type="uint16"/>
+      <field name="temp_obj"   type="float" unit="deg_celsius" format="%.2f"/>
+    </message>
+    <message name="MLX_SERIAL">
+      <field name="serial0" type="uint32"/>
+      <field name="serial1" type="uint32"/>
+    </message>
+  </messages>
   <makefile target="ap">
     <file name="ir_mlx.c"/>
   </makefile>

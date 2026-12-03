@@ -97,6 +97,17 @@ XSENS_XML = $(CONF)/xsens_MTi-G.xml
 PPRZLINK_DIR=sw/ext/pprzlink
 PPRZLINK_INSTALL=$(PAPARAZZI_HOME)/var/lib
 MESSAGES_INSTALL=$(PAPARAZZI_HOME)/var
+DEFAULT_MESSAGES_XML=$(PPRZLINK_DIR)/message_definitions/v1.0/messages.xml
+# pprzlink messages with the messages of all the modules, installed as var/messages.xml
+MODULES_MESSAGES_DIR=$(PAPARAZZI_HOME)/var/build/messages
+GEN_MESSAGES=PAPARAZZI_SRC=$(PAPARAZZI_SRC) PAPARAZZI_HOME=$(PAPARAZZI_HOME) $(GENERATORS)/gen_messages.out
+ifeq ("$(wildcard $(CUSTOM_MESSAGES_XML))","")
+MESSAGES_BASE_XML=$(DEFAULT_MESSAGES_XML)
+PPRZLINK_PYMESSAGES=Q=$(Q) MESSAGES_XML=$(MODULES_MESSAGES_DIR)/messages.xml MESSAGES_INSTALL=$(MESSAGES_INSTALL) VALIDATE_XML=FALSE PPRZLINK_LIB_VERSION=${PPRZLINK_LIB_VERSION} $(MAKE) -C $(PPRZLINK_DIR) pymessages
+else
+MESSAGES_BASE_XML=$(CUSTOM_MESSAGES_XML)
+PPRZLINK_PYMESSAGES=Q=$(Q) MESSAGES_XML=$(MODULES_MESSAGES_DIR)/messages.xml MESSAGES_INSTALL=$(MESSAGES_INSTALL) PPRZLINK_LIB_VERSION=${PPRZLINK_LIB_VERSION} $(MAKE) -C $(PPRZLINK_DIR) pymessages
+endif
 UBX_PROTOCOL_H=$(STATICINCLUDE)/ubx_protocol.h
 MTK_PROTOCOL_H=$(STATICINCLUDE)/mtk_protocol.h
 XSENS_PROTOCOL_H=$(STATICINCLUDE)/xsens_protocol.h
@@ -194,16 +205,27 @@ $(LOGALIZER): libpprz
 
 static_h: pprzlink_protocol $(GEN_HEADERS)
 
-pprzlink_protocol : libpprz
+# the messages of all the modules are added to the pprzlink messages (sw/lib/ocaml/module_msgs.ml)
+pprzlink_protocol : libpprz generators
 	$(Q)test -d $(STATICINCLUDE) || mkdir -p $(STATICINCLUDE)
 	$(Q)test -d $(STATICLIB) || mkdir -p $(STATICLIB)
-ifeq ("$(wildcard $(CUSTOM_MESSAGES_XML))","")
-	@echo GENERATE $@ with default messages
-	$(Q)Q=$(Q) MESSAGES_INSTALL=$(MESSAGES_INSTALL) VALIDATE_XML=FALSE PPRZLINK_LIB_VERSION=${PPRZLINK_LIB_VERSION} $(MAKE) -C $(PPRZLINK_DIR) pymessages
-else
-	@echo GENERATE $@ with custome messages from $(CUSTOM_MESSAGES_XML)
-	$(Q)Q=$(Q) MESSAGES_XML=$(CUSTOM_MESSAGES_XML) MESSAGES_INSTALL=$(MESSAGES_INSTALL) PPRZLINK_LIB_VERSION=${PPRZLINK_LIB_VERSION} $(MAKE) -C $(PPRZLINK_DIR) pymessages
-endif
+	@echo GENERATE $@ with messages from $(MESSAGES_BASE_XML) and the module messages
+	$(Q)$(GEN_MESSAGES) -base $(MESSAGES_BASE_XML) -o $(MODULES_MESSAGES_DIR)
+	$(Q)$(PPRZLINK_PYMESSAGES)
+
+# also run by each aircraft build, so a changed module XML doesn't need a top level make:
+# var/messages.xml only depends on the tree, it is installed again only when it changed
+module_messages :
+	$(Q)$(GEN_MESSAGES) -base $(MESSAGES_BASE_XML) -o $(MODULES_MESSAGES_DIR) > /dev/null
+	$(Q)if ! cmp -s $(MODULES_MESSAGES_DIR)/messages.xml $(MESSAGES_INSTALL)/messages.xml; then \
+	  if [ -f $(MESSAGES_INSTALL)/messages.xml ]; then \
+	    echo "#######################################"; \
+	    echo "# WARNING: var/messages.xml changed, the messages of a module were updated"; \
+	    echo "# Restart the ground segment (server, link, GCS) and rebuild the aircraft built before this change"; \
+	    echo "#######################################"; \
+	  fi; \
+	  echo "UPDATE var/messages.xml with the module messages" && $(PPRZLINK_PYMESSAGES); \
+	fi
 
 
 $(UBX_PROTOCOL_H) : $(UBX_XML) generators
@@ -362,7 +384,7 @@ test_full:
 
 
 
-.PHONY: all print_build_version _print_building _save_build_version init doc dox ground_segment ground_segment.opt \
+.PHONY: all module_messages print_build_version _print_building _save_build_version init doc dox ground_segment ground_segment.opt \
 subdirs $(SUBDIRS) conf ext libpprz libpprzlink.update libpprzlink.install tmtc tmtc.opt generators\
 static sim_static opencv_bebop mocap \
 clean cleanspaces ab_clean dist_clean distclean dist_clean_irreversible \

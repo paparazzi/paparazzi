@@ -9,6 +9,30 @@
   </header>
   <init fun="light_solar_init()"/>
   <periodic fun="light_solar_periodic()" freq="60"/>
+  <messages>
+    <message name="SOLAR_RADIATION">
+      <field name="up_t0" type="uint16"/>
+      <field name="dn_t0" type="uint16"/>
+      <field name="up_t1" type="uint16"/>
+      <field name="dn_t1" type="uint16"/>
+      <field name="up_t2" type="uint16"/>
+      <field name="dn_t2" type="uint16"/>
+      <field name="up_t3" type="uint16"/>
+      <field name="dn_t3" type="uint16"/>
+      <field name="up_t4" type="uint16"/>
+      <field name="dn_t4" type="uint16"/>
+      <field name="up_t5" type="uint16"/>
+      <field name="dn_t5" type="uint16"/>
+      <field name="up_t6" type="uint16"/>
+      <field name="dn_t6" type="uint16"/>
+      <field name="up_t7" type="uint16"/>
+      <field name="dn_t7" type="uint16"/>
+      <field name="up_t8" type="uint16"/>
+      <field name="dn_t8" type="uint16"/>
+      <field name="up_t9" type="uint16"/>
+      <field name="dn_t9" type="uint16"/>
+    </message>
+  </messages>
   <makefile target="ap">
     <file name="light_solar.c"/>
     <define name="ADC_CHANNEL_LIGHT_SOLAR_UP" value="ADC_1"/>

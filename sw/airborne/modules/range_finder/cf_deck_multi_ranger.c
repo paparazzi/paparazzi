@@ -260,10 +260,11 @@ void multi_ranger_event(void)
 
 void multi_ranger_report(void)
 {
-  float dist_array[MULTI_RANGER_NB];
-  for (int i = 0; i < MULTI_RANGER_NB; i++) {
-    dist_array[i] = multi_ranger.ranger[i].distance;
-  }
-  DOWNLINK_SEND_PAYLOAD_FLOAT(DefaultChannel, DefaultDevice, MULTI_RANGER_NB, dist_array);
+  DOWNLINK_SEND_CF_DECK_MULTI_RANGER(DefaultChannel, DefaultDevice,
+      &multi_ranger.ranger[MULTI_RANGER_FRONT].distance,
+      &multi_ranger.ranger[MULTI_RANGER_BACK].distance,
+      &multi_ranger.ranger[MULTI_RANGER_RIGHT].distance,
+      &multi_ranger.ranger[MULTI_RANGER_LEFT].distance,
+      &multi_ranger.ranger[MULTI_RANGER_UP].distance);
 }
 

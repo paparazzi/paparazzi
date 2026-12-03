@@ -16,6 +16,13 @@
     <file name="xtend_rssi.h"/>
   </header>
   <periodic fun="xtend_rssi_periodic()" freq="0.5"/>
+  <messages>
+    <message name="XTEND_RSSI">
+      <field name="datalink_time" type="uint16" unit="s"/>
+      <field name="rssi_fade_margin" type="uint8" unit="dB"/>
+      <field name="duty" type="uint8" unit="%"/>
+    </message>
+  </messages>
   <makefile target="ap">
     <file name="xtend_rssi.c"/>
     <define name="XTEND_RSSI_PWM_INPUT_CHANNEL" value="$(XTEND_RSSI_PWM_INPUT_CHANNEL)"/> <!-- configure the pwm input to be used in airframe file -->
