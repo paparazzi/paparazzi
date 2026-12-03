@@ -676,22 +676,29 @@ let load_log = fun ?export ?factor (plot:plot) (menubar:GMenu.menu_shell GMenu.f
 
   Debug.call 'p' (fun f ->  fprintf f "data_file: %s\n" data_file);
 
-  let protocol = ExtXml.child xml "protocol" in
+  let log_protocol = ExtXml.child xml "protocol" in
 
-  (* In the old days, telemetry class was named telemetry_ap ... *)
-  let class_name =
+  (* An A/C that ran an archived configuration has the messages of its build *)
+  let protocol_of_ac = fun ac ->
     try
-      let name = "telemetry_ap" in
-      let _ = begin try ExtXml.child protocol ~select:(fun x -> Xml.attrib x "name" = name) "msg_class"
-        with Not_found -> ExtXml.child protocol ~select:(fun x -> Xml.attrib x "name" = name) "class"
-      end in
-      name
-    with _ -> "telemetry" in
+      let conf = ExtXml.child xml "conf" in
+      let a = ExtXml.child conf ~select:(fun x -> Xml.tag x = "aircraft" && ExtXml.attrib_or_default x "ac_id" "" = ac) "aircraft" in
+      ExtXml.child a "protocol"
+    with Not_found -> log_protocol in
 
-  Debug.call 'p' (fun f ->  fprintf f "class_name: %s\n" class_name);
-
-  let module M = struct let name = class_name let xml = protocol end in
-  let module P = PprzLink.MessagesOfXml(M) in
+  let messages_of_protocol = fun protocol ->
+    (* In the old days, telemetry class was named telemetry_ap ... *)
+    let class_name =
+      try
+        let name = "telemetry_ap" in
+        let _ = begin try ExtXml.child protocol ~select:(fun x -> Xml.attrib x "name" = name) "msg_class"
+          with Not_found -> ExtXml.child protocol ~select:(fun x -> Xml.attrib x "name" = name) "class"
+        end in
+        name
+      with _ -> "telemetry" in
+    Debug.call 'p' (fun f ->  fprintf f "class_name: %s\n" class_name);
+    let module M = struct let name = class_name let xml = protocol end in
+    (module PprzLink.MessagesOfXml(M) : PprzLink.MESSAGES) in
 
   let f =
     try
@@ -714,9 +721,11 @@ let load_log = fun ?export ?factor (plot:plot) (menubar:GMenu.menu_shell GMenu.f
       try
 	Scanf.sscanf l "%f %s %[^\n]"
 	  (fun t ac m ->
-	    if not (Hashtbl.mem acs ac) then
-	      Hashtbl.add acs ac (Hashtbl.create 97, ref []);
-	    let msgs, raw_msgs = Hashtbl.find acs ac in
+	    if not (Hashtbl.mem acs ac) then begin
+	      let protocol = protocol_of_ac ac in
+	      Hashtbl.add acs ac (Hashtbl.create 97, ref [], protocol, messages_of_protocol protocol)
+	    end;
+	    let msgs, raw_msgs, _, (module P : PprzLink.MESSAGES) = Hashtbl.find acs ac in
 
 	    (*Elements of [acs] are assoc lists of [fields] indexed by msg id*)
 	    let msg_id, vs = P.values_of_string m in
@@ -751,7 +760,7 @@ let load_log = fun ?export ?factor (plot:plot) (menubar:GMenu.menu_shell GMenu.f
       close_in f;
       (* Compile the data to ease the menu building *)
       Hashtbl.iter (* For all A/Cs *)
-	(fun ac (msgs, raw_msgs) ->
+	(fun ac (msgs, raw_msgs, protocol, (module P : PprzLink.MESSAGES)) ->
 	  let raw_msgs = List.rev !raw_msgs in
 	  let menu_name = sprintf "%s:%s" (Filename.chop_extension (Filename.basename xml_file)) ac in
 
