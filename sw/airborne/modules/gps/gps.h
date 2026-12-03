@@ -98,7 +98,6 @@ struct GpsState {
   struct EcefCoor_i ecef_vel;    ///< speed ECEF in cm/s
   struct NedCoor_i ned_vel;      ///< speed NED in cm/s
   uint16_t gspeed;               ///< norm of 2d ground speed in cm/s
-  uint16_t speed_3d;             ///< norm of 3d speed in cm/s
   int32_t course;                ///< GPS course over ground in rad*1e7, [0, 2*Pi]*1e7 (CW/north)
   uint32_t pacc;                 ///< position accuracy in cm
   uint32_t hacc;                 ///< horizontal accuracy in cm

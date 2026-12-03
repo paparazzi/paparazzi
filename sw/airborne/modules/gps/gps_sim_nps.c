@@ -98,9 +98,8 @@ void gps_feed_value(void)
   gps_nps.ned_vel.z = ned_vel_d.z * 100;
   SetBit(gps_nps.valid_fields, GPS_VALID_VEL_NED_BIT);
 
-  /* horizontal and 3d ground speed in cm/s */
+  /* horizontal ground speed in cm/s */
   gps_nps.gspeed = sqrt(ned_vel_d.x * ned_vel_d.x + ned_vel_d.y * ned_vel_d.y) * 100;
-  gps_nps.speed_3d = sqrt(ned_vel_d.x * ned_vel_d.x + ned_vel_d.y * ned_vel_d.y + ned_vel_d.z * ned_vel_d.z) * 100;
 
 #if GpsId(PRIMARY_GPS) == GPS_DATALINK_ID
   /* vehicle heading in radians * 1e7 */

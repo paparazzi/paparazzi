@@ -361,7 +361,6 @@ static void gps_ubx_parse_velecef(struct GpsUbx *gubx)
 static void gps_ubx_parse_nav_velned(struct GpsUbx *gubx)
 {
   // Copy groundspeed and total 3d speed
-  gubx->state.speed_3d = UBX_NAV_VELNED_speed(gubx->msg_buf);
   gubx->state.gspeed = UBX_NAV_VELNED_gSpeed(gubx->msg_buf);
 
   // Copy NED velocities

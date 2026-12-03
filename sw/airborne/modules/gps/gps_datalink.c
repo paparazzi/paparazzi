@@ -94,7 +94,6 @@ static void gps_datalink_publish(uint32_t tow, struct EnuCoor_f *enu_pos, struct
   SetBit(gps_datalink.valid_fields, GPS_VALID_VEL_ECEF_BIT);
 
   gps_datalink.gspeed = (int16_t)FLOAT_VECT2_NORM(enu_speed_i);
-  gps_datalink.speed_3d = (int16_t)FLOAT_VECT3_NORM(enu_speed_i);
 
   gps_datalink.hmsl = ltp_def.hmsl + enu_pos_i.z * 10;
   SetBit(gps_datalink.valid_fields, GPS_VALID_HMSL_BIT);
