@@ -114,6 +114,44 @@ struct imu_mag_t {
   float strength;                     ///< Earth field strength where it was calibrated (gauss), the scaled values are 1 there; 0 if unknown
 };
 
+/** RPM notch harmonics per motor on each gyro/accel (0 disables, maximum 3).
+ * Disabled by default: the RPM estimates and notches are only compiled in when enabled.
+ */
+#ifndef IMU_GYRO_RPM_HARMONICS
+#define IMU_GYRO_RPM_HARMONICS 0
+#endif
+#ifndef IMU_ACCEL_RPM_HARMONICS
+#define IMU_ACCEL_RPM_HARMONICS 0
+#endif
+#if IMU_GYRO_RPM_HARMONICS < 0 || IMU_GYRO_RPM_HARMONICS > 3 || \
+    IMU_ACCEL_RPM_HARMONICS < 0 || IMU_ACCEL_RPM_HARMONICS > 3
+#error "IMU RPM harmonic counts must be between zero and three"
+#endif
+
+#if defined(ACTUATORS_NB) && ACTUATORS_NB > 0 && (IMU_GYRO_RPM_HARMONICS > 0 || IMU_ACCEL_RPM_HARMONICS > 0)
+#define IMU_RPM_NOTCH_ENABLED 1
+#else
+#define IMU_RPM_NOTCH_ENABLED 0
+#endif
+
+#if IMU_RPM_NOTCH_ENABLED
+/** Number of RPM tracked motors. Slots are assigned to actuator indices
+ * in order of their first RPM feedback, so servos without RPM do not use one.
+ */
+#ifndef IMU_RPM_NB_MOTORS
+#define IMU_RPM_NB_MOTORS ACTUATORS_NB
+#endif
+
+/** RPM estimate of one motor slot. */
+struct imu_rpm_t {
+  float rpm;                         ///< Low-pass filtered mechanical speed (RPM magnitude)
+  uint32_t last_stamp;               ///< Last accepted feedback time (us), also used to detect stale estimates
+  uint8_t idx;                       ///< Global actuator index from ACT_FEEDBACK
+  bool used;                         ///< Slot assigned to an actuator index
+  bool initialized;                  ///< At least one valid RPM measurement received
+};
+#endif
+
 
 /** abstract IMU interface providing fixed point interface  */
 struct Imu {
@@ -121,6 +159,9 @@ struct Imu {
   struct imu_gyro_t gyros[IMU_MAX_SENSORS];   ///< The gyro sensors
   struct imu_accel_t accels[IMU_MAX_SENSORS]; ///< The accelerometer sensors
   struct imu_mag_t mags[IMU_MAX_SENSORS];     ///< The magnetometer sensors
+#if IMU_RPM_NOTCH_ENABLED
+  struct imu_rpm_t motor_rpm[IMU_RPM_NB_MOTORS]; ///< Independent PT1 estimates, including timestamps for freshness checks
+#endif
   struct OrientationReps body_to_imu;         ///< Rotation from body to imu (all sensors) frame
   uint8_t gyro_abi_send_id;                   ///< Filter out and send only a specific ABI id in telemetry for the gyro
   uint8_t accel_abi_send_id;                  ///< Filter out and send only a specific ABI id in telemetry for the accelerometer
