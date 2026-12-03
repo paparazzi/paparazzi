@@ -85,7 +85,8 @@ void ArduIMU_periodicGPS(void)
     GPS_Data [3] = gps.lla_pos.alt;     //höhe über elipsoid
     GPS_Data [4] = gps.hmsl;    //höhe über sea level
     //velend
-    GPS_Data [5] = gps.speed_3d;    //speed 3D
+    struct NedCoor_f ned_vel = ned_vel_float_from_gps(&gps);
+    GPS_Data [5] = FLOAT_VECT3_NORM(ned_vel) * 100;    //speed 3D
     GPS_Data [6] = gps.gspeed;    //ground speed
     GPS_Data [7] = DegOfRad(gps.course / 1e6);  //Kurs
     //status

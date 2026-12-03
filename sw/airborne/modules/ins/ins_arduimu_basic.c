@@ -126,7 +126,8 @@ void ArduIMU_periodicGPS(void)
   }
 #endif
 
-  FillBufWith32bit(ardu_gps_trans.buf, 0, (int32_t)gps.speed_3d); // speed 3D
+  struct NedCoor_f ned_vel = ned_vel_float_from_gps(&gps);
+  FillBufWith32bit(ardu_gps_trans.buf, 0, (int32_t)(FLOAT_VECT3_NORM(ned_vel) * 100)); // speed 3D
   FillBufWith32bit(ardu_gps_trans.buf, 4, (int32_t)gps.gspeed);   // ground speed
   FillBufWith32bit(ardu_gps_trans.buf, 8, (int32_t)gps.course);   // course
   ardu_gps_trans.buf[12] = gps.fix;                               // status gps fix

@@ -180,7 +180,8 @@ void ahrs_dcm_update_gps(struct GpsState *gps_s UNUSED)
 #if USE_GPS
   if (gps_s->fix >= GPS_FIX_3D) {
     ahrs_dcm.gps_age = 0;
-    ahrs_dcm.gps_speed = gps_s->speed_3d / 100.;
+    struct NedCoor_f ned_vel = ned_vel_float_from_gps(gps_s);
+    ahrs_dcm.gps_speed = FLOAT_VECT3_NORM(ned_vel);
 
     if (gps_s->gspeed >= 100*AHRS_FLOAT_MIN_SPEED_GPS_COURSE) { // AHRS_FLOAT_MIN_SPEED_GPS_COURSE m/s
       ahrs_dcm.gps_course = ((float)gps_s->course) / 1.e7;
