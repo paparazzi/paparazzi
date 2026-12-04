@@ -389,7 +389,8 @@ void ahrs_fc_update_gps(struct GpsState *gps_s __attribute__((unused)))
 {
 #if AHRS_GRAVITY_UPDATE_COORDINATED_TURN && USE_GPS
   if (gps_s->fix >= GPS_FIX_3D) {
-    ahrs_fc.ltp_vel_norm = gps_s->speed_3d / 100.;
+    struct NedCoor_f ned_vel = ned_vel_float_from_gps(gps_s);
+    ahrs_fc.ltp_vel_norm = FLOAT_VECT3_NORM(ned_vel);
     ahrs_fc.ltp_vel_norm_valid = true;
   } else {
     ahrs_fc.ltp_vel_norm_valid = false;
