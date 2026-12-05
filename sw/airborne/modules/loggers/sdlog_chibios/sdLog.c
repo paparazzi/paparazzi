@@ -834,6 +834,73 @@ SdioError getFileName(const char *prefix, const char *directoryName,
   }
 }
 
+static SdioError getFreeSpace(uint32_t *freeSpaceInKo)
+{
+  DWORD clusters = 0;
+  FATFS *fsp = NULL;
+  const FRESULT rc = f_getfree("/", &clusters, &fsp);
+  if (rc != FR_OK) {
+    return fatfsError(rc);
+  }
+  *freeSpaceInKo = clusters * (uint32_t)fsp->csize / 2;
+  return SDLOG_OK;
+}
+
+SdioError removeOldLogs(const char *directoryName, const char *prefix,
+                        const uint32_t minFreeSpaceInKo, uint32_t *nbRemoved)
+{
+  DIR dir; /* Directory object */
+  FRESULT rc; /* Result code */
+  FILINFO fno; /* File information object */
+  uint32_t freeSpace = 0;
+  SdioError sde;
+
+  for (;;) {
+    sde = getFreeSpace(&freeSpace);
+    if (sde != SDLOG_OK) {
+      return storageStatus = sde;
+    }
+    if (freeSpace >= minFreeSpaceInKo) {
+      return storageStatus = SDLOG_OK;
+    }
+
+    // find the log with the lowest index, the index always goes up so it is the oldest
+    rc = f_opendir(&dir, directoryName);
+    if (rc != FR_OK) {
+      // no directory, so no log to remove
+      return storageStatus = SDLOG_OK;
+    }
+    int32_t minIndex = NUMBERMAX + 1;
+    char absPathName[128];
+    for (;;) {
+      rc = f_readdir(&dir, &fno);
+      if (rc != FR_OK || fno.fname[0] == 0) { break; }
+      if (fno.fname[0] == '.' || (fno.fattrib & AM_DIR)) { continue; }
+      const int32_t fileIndex = uiGetIndexOfLogFile(prefix, fno.fname);
+      if (fileIndex > 0 && fileIndex < minIndex) {
+        minIndex = fileIndex;
+        chsnprintf(absPathName, sizeof(absPathName), "%s/%s", directoryName, fno.fname);
+      }
+    }
+    const FRESULT crc = f_closedir(&dir);
+    if (rc != FR_OK || crc != FR_OK) {
+      return storageStatus = fatfsError(rc != FR_OK ? rc : crc);
+    }
+    if (minIndex > NUMBERMAX) {
+      // nothing left to remove in this directory
+      return storageStatus = SDLOG_FSFULL;
+    }
+
+    rc = f_unlink(absPathName);
+    if (rc != FR_OK) {
+      return storageStatus = fatfsError(rc);
+    }
+    if (nbRemoved != NULL) {
+      (*nbRemoved)++;
+    }
+  }
+}
+
 SdioError removeEmptyLogs(const char *directoryName, const char *prefix, const size_t sizeConsideredEmpty)
 {
   DIR dir; /* Directory object */

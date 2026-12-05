@@ -175,6 +175,21 @@ SdioError removeEmptyLogs(const char *directoryName, const char *prefix,
                           const size_t sizeConsideredEmpty);
 
 /**
+ * @brief remove the oldest log files until there is enough free space on the sd card
+ * @details the log with the lowest index is the oldest one, since the index always goes up.
+ *          Only files beginning with the prefix and followed by an index are removed.
+ *          To be called before the logs are opened.
+ *
+ * @param[in] directoryName : directory of the logs
+ * @param[in] prefix : the pattern for the file : example LOG_
+ * @param[in] minFreeSpaceInKo : free space to reach, in KiB
+ * @param[out] nbRemoved : incremented for each removed file (can be NULL)
+ * @return  SDLOG_OK when the free space is reached, SDLOG_FSFULL when no log is left to remove
+ */
+SdioError removeOldLogs(const char *directoryName, const char *prefix,
+                        const uint32_t minFreeSpaceInKo, uint32_t *nbRemoved);
+
+/**
  * @brief    write a whole file, if it does not exist yet
  * @details  the file is written under a temporary name and renamed when complete,
  *           so it is never left partially written. The status of the logs is not changed.
