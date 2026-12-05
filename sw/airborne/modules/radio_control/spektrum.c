@@ -194,6 +194,9 @@ static inline void spektrum_parse_channel(struct spektrum_sat_t *sat, uint16_t c
   if (spektrum.tx_type == SPEKTRUM_SYS_22_1024_2) {
     // We got a 10bit precision packet
     uint8_t chan_num = (chan & 0xFC00) >> 10;
+    if (chan_num >= SPEKTRUM_MAX_CHANNELS) {
+      return;  // the frame has no checksum: drop a channel number out of range
+    }
     sat->values[chan_num] = chan & 0x03FF;
     if (chan_num == RADIO_THROTTLE) {
       // scale full range to pprz_t
@@ -210,6 +213,9 @@ static inline void spektrum_parse_channel(struct spektrum_sat_t *sat, uint16_t c
   else {
     // We got a 11bit precision packet
     uint8_t chan_num = (chan & 0x7800) >> 11;
+    if (chan_num >= SPEKTRUM_MAX_CHANNELS) {
+      return;  // the frame has no checksum: drop a channel number out of range
+    }
     sat->values[chan_num] = chan & 0x07FF;
     if (chan_num == RADIO_THROTTLE) {
       // scale full range to pprz_t
