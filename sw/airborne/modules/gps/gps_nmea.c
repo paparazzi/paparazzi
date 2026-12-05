@@ -165,6 +165,29 @@ bool nmea_parse_msg(void)
 }
 
 
+static int nmea_hex_digit(char c)
+{
+  if (c >= '0' && c <= '9') { return c - '0'; }
+  if (c >= 'A' && c <= 'F') { return c - 'A' + 10; }
+  if (c >= 'a' && c <= 'f') { return c - 'a' + 10; }
+  return -1;
+}
+
+/**
+ * Check the checksum of the sentence in gps_nmea.msg_buf (without the '$'):
+ * it ends with '*' and two hex digits, the XOR of all the characters before the '*'.
+ */
+static bool nmea_check_crc(void)
+{
+  const int len = gps_nmea.msg_len;
+  if (len < 3 || gps_nmea.msg_buf[len - 3] != '*') {
+    return false;
+  }
+  const int high = nmea_hex_digit(gps_nmea.msg_buf[len - 2]);
+  const int low = nmea_hex_digit(gps_nmea.msg_buf[len - 1]);
+  return high >= 0 && low >= 0 && nmea_calc_crc(gps_nmea.msg_buf, len - 3) == ((high << 4) | low);
+}
+
 /**
  * This is the actual parser.
  * It reads one character at a time
@@ -192,10 +215,13 @@ void nmea_parse_char(uint8_t c)
             gps_nmea.status = WAIT;
             break;
           }
-          else {
-            // TODO: check for CRC before setting msg as available
+          else if (nmea_check_crc()) {
             gps_nmea.status = GOT_END;
             gps_nmea.msg_available = true;
+          }
+          else {
+            NMEA_PRINT("nmea_parse_char: bad checksum, len=%i\n\r", gps_nmea.msg_len);
+            gps_nmea.status = WAIT;
           }
           break;
 
