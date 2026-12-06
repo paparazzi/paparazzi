@@ -96,8 +96,9 @@ static volatile uint8_t sdlog_start_fatfs = 0;
 // so the GCS report (every LOGGER_STATUS) misses none and gives the cause of that moment
 static volatile uint32_t sdlog_error_events = 0;
 static volatile SdioError sdlog_error_cause = SDLOG_OK;
-// Number of old logs removed at start to keep free space
-static uint32_t sdlog_removed_logs = 0;
+// Old logs removed at start to keep free space (pprz logs and flight recorder logs)
+static SdLogRemoved sdlog_removed_logs = { 0 };
+static SdLogRemoved sdlog_removed_fr_logs = { 0 };
 
 /*
  * Start log thread
@@ -184,11 +185,22 @@ static void sdlog_report_status(struct transport_tx *trans, struct link_device *
       chsnprintf(msg, sizeof(msg), "SD log: configuration not written: %s", sdlog_error_string(sdlog_conf_error));
       pprz_msg_send_INFO_MSG(trans, dev, AC_ID, strlen(msg), msg);
     }
-    if (sdlog_removed_logs == 0) {
+    if (sdlog_removed_logs.count == 0 && sdlog_removed_fr_logs.count == 0) {
       return;
     }
-    chsnprintf(msg, sizeof(msg), "SD log: %d old logs removed to keep %d MB free", (int)sdlog_removed_logs,
-               SDLOG_MIN_FREE_SPACE);
+    // the numbers of the removed logs, so the user knows which flights are gone
+    char pprz_range[24] = "";
+    char fr_range[28] = "";
+    if (sdlog_removed_logs.count > 0) {
+      chsnprintf(pprz_range, sizeof(pprz_range), " %d-%d", (int)sdlog_removed_logs.first,
+                 (int)sdlog_removed_logs.last);
+    }
+    if (sdlog_removed_fr_logs.count > 0) {
+      chsnprintf(fr_range, sizeof(fr_range), " flight recorder %d-%d", (int)sdlog_removed_fr_logs.first,
+                 (int)sdlog_removed_fr_logs.last);
+    }
+    chsnprintf(msg, sizeof(msg), "SD log: removed %d old logs%s%s to keep free space",
+               (int)(sdlog_removed_logs.count + sdlog_removed_fr_logs.count), pprz_range, fr_range);
   } else {
     return;
   }
@@ -400,11 +412,11 @@ static void thd_startlog(void *arg)
   } else {
     removeEmptyLogs(PPRZ_LOG_DIR, PPRZ_LOG_NAME, 50);
 #if SDLOG_MIN_FREE_SPACE > 0
-    // remove the oldest logs to keep space for the new ones (pprz logs first, then the flight recorder)
-    // when not enough can be freed, the logs are still opened with the space left
+    // remove the oldest logs to keep space for the new ones (pprz logs first, then the flight recorder),
+    // at most half of the card is freed. When not enough can be freed, the logs are still opened with the space left
     if (removeOldLogs(PPRZ_LOG_DIR, PPRZ_LOG_NAME, SDLOG_MIN_FREE_SPACE * 1024, &sdlog_removed_logs) == SDLOG_FSFULL) {
 #if FLIGHTRECORDER_SDLOG
-      removeOldLogs(FR_LOG_DIR, FLIGHTRECORDER_LOG_NAME, SDLOG_MIN_FREE_SPACE * 1024, &sdlog_removed_logs);
+      removeOldLogs(FR_LOG_DIR, FLIGHTRECORDER_LOG_NAME, SDLOG_MIN_FREE_SPACE * 1024, &sdlog_removed_fr_logs);
 #endif
     }
 #endif

@@ -834,7 +834,7 @@ SdioError getFileName(const char *prefix, const char *directoryName,
   }
 }
 
-static SdioError getFreeSpace(uint32_t *freeSpaceInKo)
+static SdioError getFreeSpace(uint32_t *freeSpaceInKo, uint32_t *totalSpaceInKo)
 {
   DWORD clusters = 0;
   FATFS *fsp = NULL;
@@ -843,24 +843,27 @@ static SdioError getFreeSpace(uint32_t *freeSpaceInKo)
     return fatfsError(rc);
   }
   *freeSpaceInKo = clusters * (uint32_t)fsp->csize / 2;
+  *totalSpaceInKo = (uint32_t)(fsp->n_fatent - 2) * fsp->csize / 2;
   return SDLOG_OK;
 }
 
 SdioError removeOldLogs(const char *directoryName, const char *prefix,
-                        const uint32_t minFreeSpaceInKo, uint32_t *nbRemoved)
+                        const uint32_t minFreeSpaceInKo, SdLogRemoved *removed)
 {
   DIR dir; /* Directory object */
   FRESULT rc; /* Result code */
   FILINFO fno; /* File information object */
   uint32_t freeSpace = 0;
+  uint32_t totalSpace = 0;
   SdioError sde;
 
   for (;;) {
-    sde = getFreeSpace(&freeSpace);
+    sde = getFreeSpace(&freeSpace, &totalSpace);
     if (sde != SDLOG_OK) {
       return storageStatus = sde;
     }
-    if (freeSpace >= minFreeSpaceInKo) {
+    // at most half of the card, so a small card does not lose all its logs at each start
+    if (freeSpace >= MIN(minFreeSpaceInKo, totalSpace / 2)) {
       return storageStatus = SDLOG_OK;
     }
 
@@ -887,16 +890,20 @@ SdioError removeOldLogs(const char *directoryName, const char *prefix,
       return storageStatus = fatfsError(rc != FR_OK ? rc : crc);
     }
     if (minIndex > NUMBERMAX) {
-      // nothing left to remove in this directory
-      return storageStatus = SDLOG_FSFULL;
+      // nothing left to remove in this directory, logging goes on with the space left
+      return SDLOG_FSFULL;
     }
 
     rc = f_unlink(absPathName);
     if (rc != FR_OK) {
       return storageStatus = fatfsError(rc);
     }
-    if (nbRemoved != NULL) {
-      (*nbRemoved)++;
+    if (removed != NULL) {
+      if (removed->count == 0) {
+        removed->first = minIndex;
+      }
+      removed->last = minIndex;
+      removed->count++;
     }
   }
 }
