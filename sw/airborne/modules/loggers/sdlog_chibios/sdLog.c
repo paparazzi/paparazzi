@@ -834,6 +834,80 @@ SdioError getFileName(const char *prefix, const char *directoryName,
   }
 }
 
+static SdioError getFreeSpace(uint32_t *freeSpaceInKo, uint32_t *totalSpaceInKo)
+{
+  DWORD clusters = 0;
+  FATFS *fsp = NULL;
+  const FRESULT rc = f_getfree("/", &clusters, &fsp);
+  if (rc != FR_OK) {
+    return fatfsError(rc);
+  }
+  *freeSpaceInKo = clusters * (uint32_t)fsp->csize / 2;
+  *totalSpaceInKo = (uint32_t)(fsp->n_fatent - 2) * fsp->csize / 2;
+  return SDLOG_OK;
+}
+
+SdioError removeOldLogs(const char *directoryName, const char *prefix,
+                        const uint32_t minFreeSpaceInKo, SdLogRemoved *removed)
+{
+  DIR dir; /* Directory object */
+  FRESULT rc; /* Result code */
+  FILINFO fno; /* File information object */
+  uint32_t freeSpace = 0;
+  uint32_t totalSpace = 0;
+  SdioError sde;
+
+  for (;;) {
+    sde = getFreeSpace(&freeSpace, &totalSpace);
+    if (sde != SDLOG_OK) {
+      return storageStatus = sde;
+    }
+    // at most half of the card, so a small card does not lose all its logs at each start
+    if (freeSpace >= MIN(minFreeSpaceInKo, totalSpace / 2)) {
+      return storageStatus = SDLOG_OK;
+    }
+
+    // find the log with the lowest index, the index always goes up so it is the oldest
+    rc = f_opendir(&dir, directoryName);
+    if (rc != FR_OK) {
+      // no directory, so no log to remove
+      return storageStatus = SDLOG_OK;
+    }
+    int32_t minIndex = NUMBERMAX + 1;
+    char absPathName[128];
+    for (;;) {
+      rc = f_readdir(&dir, &fno);
+      if (rc != FR_OK || fno.fname[0] == 0) { break; }
+      if (fno.fname[0] == '.' || (fno.fattrib & AM_DIR)) { continue; }
+      const int32_t fileIndex = uiGetIndexOfLogFile(prefix, fno.fname);
+      if (fileIndex > 0 && fileIndex < minIndex) {
+        minIndex = fileIndex;
+        chsnprintf(absPathName, sizeof(absPathName), "%s/%s", directoryName, fno.fname);
+      }
+    }
+    const FRESULT crc = f_closedir(&dir);
+    if (rc != FR_OK || crc != FR_OK) {
+      return storageStatus = fatfsError(rc != FR_OK ? rc : crc);
+    }
+    if (minIndex > NUMBERMAX) {
+      // nothing left to remove in this directory, logging goes on with the space left
+      return SDLOG_FSFULL;
+    }
+
+    rc = f_unlink(absPathName);
+    if (rc != FR_OK) {
+      return storageStatus = fatfsError(rc);
+    }
+    if (removed != NULL) {
+      if (removed->count == 0) {
+        removed->first = minIndex;
+      }
+      removed->last = minIndex;
+      removed->count++;
+    }
+  }
+}
+
 SdioError removeEmptyLogs(const char *directoryName, const char *prefix, const size_t sizeConsideredEmpty)
 {
   DIR dir; /* Directory object */
