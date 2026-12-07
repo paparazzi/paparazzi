@@ -400,6 +400,7 @@ int mission_parse_CUSTOM(uint8_t *buf)
     return false; // unknown type
   }
   me.element.mission_custom.nb = DL_MISSION_CUSTOM_params_length(buf);
+  if (me.element.mission_custom.nb > MISSION_CUSTOM_MAX) { me.element.mission_custom.nb = MISSION_CUSTOM_MAX; }
   for (int i = 0; i < me.element.mission_custom.nb; i++) {
     me.element.mission_custom.params[i] = DL_MISSION_CUSTOM_params(buf)[i];
   }
@@ -426,6 +427,7 @@ int mission_parse_UPDATE(uint8_t *buf)
   }
 
   uint8_t nb = DL_MISSION_UPDATE_params_length(buf);
+  if (nb > MISSION_CUSTOM_MAX) { nb = MISSION_CUSTOM_MAX; }
   float params[MISSION_CUSTOM_MAX];
   memcpy(params, DL_MISSION_UPDATE_params(buf), nb*sizeof(float));
 
