@@ -831,7 +831,8 @@ static inline void superbitrf_receive_packet_cb(bool error, uint8_t status, uint
                          (~packet[1] & 0xFF) << 8 | (~packet[0] & 0xFF));
       superbitrf_set_mfg_id(mfg_id);
 
-      superbitrf.num_channels = packet[11];
+      // at most the size of rc_values: channel numbers below it are written there
+      superbitrf.num_channels = Min(packet[11], (uint8_t)(sizeof(superbitrf.rc_values) / sizeof(superbitrf.rc_values[0])));
       superbitrf_set_protocol(packet[12]);
 
       // Store all the persistent settings.
