@@ -86,12 +86,12 @@ def format_field_vals(field:PprzMessageField,val:typing.Optional[typing.Any] = N
     if field.unit and field.unit != 'none':
         valstr += " " + field.unit
     
-    if field.is_enum:
+    if field.is_enum and field.val_enum != str(field.val):
         valstr += f" ({field.val_enum})"
         
         
     altstr = ""
-    if field.val is not None and not(field.array_type):
+    if isinstance(field.val,(int,float)) and not(field.array_type):
             alt_coef = 1. if field.alt_unit_coef is None else field.alt_unit_coef
             
             if alt_coef != 1.:
@@ -222,9 +222,9 @@ class MessageSubgroupItem(QStandardItem):
         fieldValueItem.setText(valstr)
         fieldAltValItem.setText(altstr)
                     
-        if field.val is not None and not(field.array_type):
+        if isinstance(field.val,(int,float)) and not(field.array_type):
             alt_coef = 1. if field.alt_unit_coef is None else field.alt_unit_coef
-            
+
             fieldAltValItem.setData(alt_coef * field.val,Qt.ItemDataRole.UserRole)
             fieldAltValItem.setData(alt_coef,Qt.ItemDataRole.UserRole+1)
 
@@ -416,9 +416,9 @@ class MessageItem(QStandardItem):
         fieldValueItem.setText(valstr)
         fieldAltValItem.setText(altstr)
                     
-        if field.val is not None and not(field.array_type):
+        if isinstance(field.val,(int,float)) and not(field.array_type):
             alt_coef = 1. if field.alt_unit_coef is None else field.alt_unit_coef
-            
+
             fieldAltValItem.setData(alt_coef * field.val,Qt.ItemDataRole.UserRole)
             fieldAltValItem.setData(alt_coef,Qt.ItemDataRole.UserRole+1)
                     
