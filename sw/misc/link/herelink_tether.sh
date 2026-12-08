@@ -7,12 +7,27 @@
 set -u
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
+usage() {
+  cat <<'HELP'
+usage: herelink_tether.sh usb|wifi [--wait SECONDS]   (or herelink_usb.sh / herelink_wifi.sh)
+
+Switch USB tethering (usb) or the Wi-Fi hotspot (wifi) of the Herelink handheld on over adb if it is off,
+wait for the laptop's address, then check the link with herelink_check.sh.
+It does not start the router: the pprzlink router app on the handheld does that at boot.
+
+options:
+  -h, --help      show this help message and exit
+  --wait SECONDS  how long to wait for Paparazzi's link agent and telemetry (default 20 s)
+HELP
+}
+case "${1:-}" in -h|--help) usage; exit 0 ;; esac
 MODE="${1:-}"
 shift || true
 WAIT=20
 while [ $# -gt 0 ]; do
   case "$1" in
     --wait) WAIT=${2:?--wait needs seconds}; shift 2 ;;
+    -h|--help) usage; exit 0 ;;
     *) echo "Unknown argument $1"; exit 2 ;;
   esac
 done

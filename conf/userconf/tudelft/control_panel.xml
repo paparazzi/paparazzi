@@ -118,10 +118,6 @@
       <program name="Server"/>
       <program name="Messages"/>
       <program name="PprzGCS"/>
-      <program name="Herelink PprzLink Router">
-        <arg flag="-e udp://192.168.0.11:5242:192.168.0.10:5243"/>
-        <arg flag="-e udp://0.0.0.0:4243:192.168.43.255:4242"/>
-      </program>
     </session>
 
     <session name="Flight UDP Optitrack + Joystick">
@@ -142,15 +138,27 @@
       </program>
     </session>
 
-    <session name="Flight UDP/WiFi">
-      <program name="Server"/>
-      <program name="PprzGCS"/>
+    <session name="Flight UDP Herelink USB">
       <program name="Data Link">
         <arg flag="-udp"/>
       </program>
-      <program name="Herelink PprzLink Router">
-        <arg flag="-e udp://192.168.0.11:5242:192.168.0.10:5243"/>
-        <arg flag="-e udp://0.0.0.0:4243:192.168.43.255:4242"/>
+      <program name="Server"/>
+      <program name="Messages"/>
+      <program name="PprzGCS"/>
+      <program name="Herelink USB">
+        <arg flag="--wait" constant="30"/>
+      </program>
+    </session>
+
+    <session name="Flight UDP Herelink WiFi">
+      <program name="Data Link">
+        <arg flag="-udp"/>
+      </program>
+      <program name="Server"/>
+      <program name="Messages"/>
+      <program name="PprzGCS"/>
+      <program name="Herelink WiFi">
+        <arg flag="--wait" constant="30"/>
       </program>
     </session>
 
@@ -358,10 +366,6 @@
       </program>
       <program name="Server"/>
       <program name="Messages"/>
-      <program name="Herelink PprzLink Router">
-	<arg flag="-e udp://192.168.0.11:5242:192.168.0.10:5243"/>
-	<arg flag="-e udp://0.0.0.0:4243:192.168.43.255:4242"/>
-      </program>
       <program name="RotWingStatus"/>
     </session>
 
