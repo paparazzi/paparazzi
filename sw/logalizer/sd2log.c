@@ -95,6 +95,7 @@ typedef struct {
   msg_def_t defs[MAX_MSGS];
   msg_def_t *by_id[256];
   int num_defs;
+  int class_id;
 } msg_class_t;
 
 typedef struct {
@@ -400,6 +401,8 @@ static bool load_messages_xml(const char *xml_path, msg_db_t *db)
   db->gps_id = -1;
   db->gps_int_id = -1;
   db->alive_id = -1;
+  db->telemetry.class_id = 1;
+  db->datalink.class_id = 2;
 
   char *text = NULL;
   if (!read_conf_maybe_gz(xml_path, &text)) return false;
@@ -416,6 +419,10 @@ static bool load_messages_xml(const char *xml_path, msg_db_t *db)
       if (get_attr(&tag, "name", cls, sizeof(cls))) {
         if (!strcmp(cls, "telemetry")) klass = &db->telemetry;
         else if (!strcmp(cls, "datalink")) klass = &db->datalink;
+      }
+      char cls_id[32] = {0};
+      if (klass && get_attr(&tag, "id", cls_id, sizeof(cls_id))) {
+        klass->class_id = atoi(cls_id);
       }
       msg = NULL;
     } else if (tag_is(&tag, "/msg_class")) {
@@ -454,10 +461,16 @@ static bool load_messages_xml(const char *xml_path, msg_db_t *db)
   return db->telemetry.num_defs > 0;
 }
 
-static msg_def_t *find_msg(msg_db_t *db, uint8_t source, uint8_t msg_id)
+/* The pprz payload starts with the pprzlink v2 header: sender id, receiver id,
+ * component (high nibble) and class (low nibble), msg id.
+ * The source byte of the log frame is not used for the class, it was meant for
+ * the storage device and is always 0. */
+static msg_class_t *class_of_payload(msg_db_t *db, const uint8_t *payload, uint8_t len)
 {
-  if (source == 0) return db->telemetry.by_id[msg_id];
-  if (source == 1) return db->datalink.by_id[msg_id];
+  if (len < 4) return NULL;
+  int class_id = payload[2] & 0x0F;
+  if (class_id == db->telemetry.class_id) return &db->telemetry;
+  if (class_id == db->datalink.class_id) return &db->datalink;
   return NULL;
 }
 
@@ -1331,38 +1344,44 @@ static bool find_build_conf(const char *input, const char *var_dir, const char *
 }
 
 static void handle_message(FILE *out, msg_db_t *db, conv_state_t *st,
-                           uint8_t source, uint32_t ts100us,
+                           uint32_t ts100us,
                            const uint8_t *payload, uint8_t len)
 {
   st->parsed++;
 
-  if (source > 1 || len < 4) {
+  msg_class_t *klass = class_of_payload(db, payload, len);
+  if (!klass) {
     st->skipped++;
     return;
   }
+  bool is_tm = (klass == &db->telemetry);
 
-  uint8_t ac_id = payload[0];
+  /* Telemetry is sent by the aircraft, datalink messages are sent to it */
+  uint8_t ac_id = is_tm ? payload[0] : payload[1];
   uint8_t msg_id = payload[3];
   const uint8_t *msg_payload = payload + 4;
   size_t msg_len = (size_t)(len - 4);
 
-  if (source == 0 && st->single_ac_id < 0) {
+  if (is_tm && st->single_ac_id < 0) {
     st->single_ac_id = (int)ac_id;
   }
-  if (source == 0 && st->single_ac_id >= 0 && st->single_ac_id != (int)ac_id) {
+  if (is_tm && st->single_ac_id != (int)ac_id) {
     st->skipped++;
     return;
   }
+  /* Datalink messages logged on board belong to this aircraft */
+  if (!is_tm && st->single_ac_id >= 0) {
+    ac_id = (uint8_t)st->single_ac_id;
+  }
 
-  msg_def_t *m = find_msg(db, source, msg_id);
-  bool is_tm = (source == 0);
+  msg_def_t *m = klass->by_id[msg_id];
   bool is_gps = is_tm && msg_id == db->gps_id;
   bool is_gps_int = is_tm && msg_id == db->gps_int_id;
   bool is_alive = is_tm && msg_id == db->alive_id;
 
   char name[96];
   if (m) snprintf(name, sizeof(name), "%s", m->name);
-  else snprintf(name, sizeof(name), "%s_%u", source == 0 ? "TM" : "DL", (unsigned)msg_id);
+  else snprintf(name, sizeof(name), "%s_%u", is_tm ? "TM" : "DL", (unsigned)msg_id);
 
   double t = (double)ts100us / 10000.0;
 
@@ -1482,7 +1501,7 @@ static int frame_parser_feed(frame_parser_t *fp, uint8_t b)
 }
 
 /* Find the configuration md5 in the first ALIVE message of the log */
-static bool find_md5_in_log(const char *input, const msg_db_t *db, char md5[33])
+static bool find_md5_in_log(const char *input, msg_db_t *db, char md5[33])
 {
   FILE *in = fopen(input, "rb");
   uint8_t *buf = malloc(IO_BUF_SZ);
@@ -1495,7 +1514,8 @@ static bool find_md5_in_log(const char *input, const msg_db_t *db, char md5[33])
     for (size_t i = 0; i < n && !found; i++) {
       if (frame_parser_feed(&fp, buf[i]) != 1) continue;
       /* pprz payload: sender, receiver, class/component, msg id, md5sum length, md5sum */
-      if (fp.source == 0 && fp.len >= 4 + 1 + 16 && fp.payload[3] == db->alive_id && fp.payload[4] >= 16) {
+      if (class_of_payload(db, fp.payload, fp.len) == &db->telemetry &&
+          fp.len >= 4 + 1 + 16 && fp.payload[3] == db->alive_id && fp.payload[4] >= 16) {
         for (int j = 0; j < 16; j++) {
           snprintf(&md5[j * 2], 3, "%02x", fp.payload[5 + j]);
         }
@@ -1616,7 +1636,7 @@ static bool convert_file(const char *input, const char *out_dir, bool write_tlm)
     for (size_t i = 0; i < n; i++) {
       int r = frame_parser_feed(&fp, buf[i]);
       if (r > 0) {
-        handle_message(out, db, &st, fp.source, fp.ts, fp.payload, fp.len);
+        handle_message(out, db, &st, fp.ts, fp.payload, fp.len);
       } else if (r < 0) {
         st.checksum_errors++;
       }
