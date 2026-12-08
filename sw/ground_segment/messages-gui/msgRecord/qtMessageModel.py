@@ -86,12 +86,12 @@ def format_field_vals(field:PprzMessageField,val:typing.Optional[typing.Any] = N
     if field.unit and field.unit != 'none':
         valstr += " " + field.unit
     
-    if field.is_enum:
+    if field.is_enum and field.val_enum != str(field.val):
         valstr += f" ({field.val_enum})"
         
         
     altstr = ""
-    if field.val is not None and not(field.array_type):
+    if isinstance(field.val,(int,float)) and not(field.array_type):
             alt_coef = 1. if field.alt_unit_coef is None else field.alt_unit_coef
             
             if alt_coef != 1.:
@@ -222,9 +222,9 @@ class MessageSubgroupItem(QStandardItem):
         fieldValueItem.setText(valstr)
         fieldAltValItem.setText(altstr)
                     
-        if field.val is not None and not(field.array_type):
+        if isinstance(field.val,(int,float)) and not(field.array_type):
             alt_coef = 1. if field.alt_unit_coef is None else field.alt_unit_coef
-            
+
             fieldAltValItem.setData(alt_coef * field.val,Qt.ItemDataRole.UserRole)
             fieldAltValItem.setData(alt_coef,Qt.ItemDataRole.UserRole+1)
 
@@ -416,9 +416,9 @@ class MessageItem(QStandardItem):
         fieldValueItem.setText(valstr)
         fieldAltValItem.setText(altstr)
                     
-        if field.val is not None and not(field.array_type):
+        if isinstance(field.val,(int,float)) and not(field.array_type):
             alt_coef = 1. if field.alt_unit_coef is None else field.alt_unit_coef
-            
+
             fieldAltValItem.setData(alt_coef * field.val,Qt.ItemDataRole.UserRole)
             fieldAltValItem.setData(alt_coef,Qt.ItemDataRole.UserRole+1)
                     
@@ -814,6 +814,24 @@ class FilteredIvyModel(QSortFilterProxyModel):
     
     def itemFromIndex(self, index:QModelIndex) -> QStandardItem:
         return self.sourceModel().itemFromIndex(self.mapToSource(index))
+
+    @staticmethod
+    def _inMessageOrder(item:typing.Optional[QStandardItem]) -> bool:
+        """Fields (and what is below them) keep the order of the message definition."""
+        while item is not None:
+            if isinstance(item, FieldItem):
+                return True
+            item = item.parent()
+        return False
+
+    def lessThan(self, source_left: QModelIndex, source_right: QModelIndex) -> bool:
+        model:IvyModel = self.sourceModel()
+        if self._inMessageOrder(model.itemFromIndex(source_left)):
+            # in message order whatever the sort order
+            if self.sortOrder() == Qt.SortOrder.DescendingOrder:
+                return source_left.row() > source_right.row()
+            return source_left.row() < source_right.row()
+        return super().lessThan(source_left, source_right)
     
     def filterAcceptsRow(self, source_row: int, source_parent: QModelIndex) -> bool:
         firstIndex = source_parent.child(source_row,0)
