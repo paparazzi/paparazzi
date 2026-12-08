@@ -814,6 +814,24 @@ class FilteredIvyModel(QSortFilterProxyModel):
     
     def itemFromIndex(self, index:QModelIndex) -> QStandardItem:
         return self.sourceModel().itemFromIndex(self.mapToSource(index))
+
+    @staticmethod
+    def _inMessageOrder(item:typing.Optional[QStandardItem]) -> bool:
+        """Fields (and what is below them) keep the order of the message definition."""
+        while item is not None:
+            if isinstance(item, FieldItem):
+                return True
+            item = item.parent()
+        return False
+
+    def lessThan(self, source_left: QModelIndex, source_right: QModelIndex) -> bool:
+        model:IvyModel = self.sourceModel()
+        if self._inMessageOrder(model.itemFromIndex(source_left)):
+            # in message order whatever the sort order
+            if self.sortOrder() == Qt.SortOrder.DescendingOrder:
+                return source_left.row() > source_right.row()
+            return source_left.row() < source_right.row()
+        return super().lessThan(source_left, source_right)
     
     def filterAcceptsRow(self, source_row: int, source_parent: QModelIndex) -> bool:
         firstIndex = source_parent.child(source_row,0)
