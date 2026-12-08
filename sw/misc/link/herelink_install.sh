@@ -259,6 +259,7 @@ EOF
     for p in $(pidof pprzlink_router_cc); do kill $p; done
     blockdev --setrw $(readlink -f /dev/block/platform/soc/by-name/oem)
     /bin/busybox mount -o remount,rw /oem
+    mkdir -p /oem/bin
     touch /oem/bin/.rw && rm /oem/bin/.rw
     cp /data/local/tmp/pprzlink_router_cc /data/local/tmp/init.sh /oem/bin/
     chmod 755 /oem/bin/pprzlink_router_cc /oem/bin/init.sh
