@@ -208,7 +208,25 @@ adb shell am broadcast -n org.paparazziuav.pprzlinkrouter/.BootReceiver -f 32   
 `herelink_install.sh` finds the Herelink units connected over adb, (re)builds what changed and updates them:
 the router and `init.sh` above on the air unit (keeping its UART and radio endpoints, `-u`/`-b` to change
 them), the app on the ground unit. `--air`/`--ground` or `-s SERIAL` limit it to one unit. `--logs [DIR]`
-copies the logs of both routers to the laptop (default `var/logs/herelink/DATE`).
+copies the logs of both routers to the laptop (default `var/logs/herelink/DATE`). A unit on both USB and
+`adb connect IP:5555` is updated once, over USB. `--name NAME` names the handheld and its Wi-Fi hotspot (the
+app sets it, the password is kept); a hotspot that is on uses the new name once it is switched off and on.
+
+Both units should run the same Herelink release: a weak or lossy uplink can come from an old air unit.
+The script compares the firmware of each unit with CubePilot's latest release
+(`herelinkfw.cubepilot.org/{airunit,remoteunit}_last_release_id`) and, when there is a newer one, asks to flash
+it over USB (`-y`: without asking, `--no-firmware`: no check; `--versions` only shows them). That takes a few
+minutes, instead of the update over the radio, which can take hours with a poor link. For the handheld the
+flasher's release (`FRU…`) is only a base image without the Herelink apps: after flashing it shows CubePilot's
+activation/update screen as home screen, which installs the regular release (`RU…`) and the apps. A handheld
+on a regular `RU…` release is left to that System Update (never disable it: it is also that home screen).
+It does what
+CubePilot's flasher does with `fastboot` (also on ARM laptops, where their flasher does not run): download
+and check the release (kept in `var/herelink_firmware`), reboot the unit into its bootloader and write every
+partition. That resets its settings, pairing and activation, and the air unit's `/oem` and `/system`: the
+script then puts back the boot hook in `/system/bin/mass_storage.sh` and installs the router. Air unit:
+7-12 V, one antenna, USB. Ground unit: USB on adb, or in fastboot (hold Power + D while switching on); activate
+and pair it afterwards, enable USB debugging and run the script again for the app.
 
 The laptop link itself (USB tethering, the hotspot, or joining a Wi-Fi network) is set in the Herelink
 settings. The hotspot and joining a network cannot be used at the same time. For a Wi-Fi network:
