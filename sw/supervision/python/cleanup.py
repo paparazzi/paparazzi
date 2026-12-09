@@ -76,6 +76,7 @@ def collect(server, margin=vu.DEFAULT_MARGIN, cancel=None):
         else:
             ok, why = False, "no flight in the logs" if not mine else "not uploaded"
         items.append(item("Video", v["name"], [v["path"]], ok, why, len(mine)))
+        items[-1]["no_flight"] = not ok and not mine     # recorded without a flight (e.g. on the ground)
     for a in au.scan_audio():
         if a["recording"]:
             continue
@@ -93,6 +94,7 @@ def collect(server, margin=vu.DEFAULT_MARGIN, cancel=None):
         else:
             ok, why = False, "no flight in the logs" if not mine else "not uploaded"
         items.append(item("Audio", a["name"], paths, ok, why, len(mine)))
+        items[-1]["no_flight"] = not ok and not mine
     if remember:
         def change(state):
             for kind, name, entry in remember:
@@ -131,7 +133,8 @@ def delete(items, server, report=print):
 
 
 def candidates(items, days, no_flight=False):
-    """What Clean up deletes: on the server (or logs without a flight when asked) and older than days."""
+    """What Clean up deletes: on the server (or without a flight when asked: logs, videos, audio) and older
+    than days."""
     return sorted((i for i in older_than(items, days) if i["uploaded"] or (no_flight and i.get("no_flight"))),
                   key=lambda i: (i["kind"], i["name"]))
 

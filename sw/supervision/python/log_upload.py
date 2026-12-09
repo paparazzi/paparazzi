@@ -1572,7 +1572,7 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         local = sum(not i["uploaded"] for i in ticked)
         text = (f"Permanently delete {files} file(s), {human_size(sum(i['size'] for i in ticked))}, from this "
                 f"computer? This cannot be undone.")
-        text += (f"\n\n{local} log(s) without a flight are not on the log server: they are lost." if local else
+        text += (f"\n\n{local} file(s) without a flight are not on the log server: they are lost." if local else
                  " They stay on the log server.")
         box = QMessageBox(QMessageBox.Warning if local else QMessageBox.Question, "Clean up", text,
                           QMessageBox.Yes | QMessageBox.Cancel, self)
