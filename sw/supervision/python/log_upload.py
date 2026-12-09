@@ -478,7 +478,9 @@ def upload_new_logs(server, key, sessions=(), finished={}, cancel=None, report=p
 
 
 def human_size(n):
-    return f"{n / 1e6:.1f} MB" if n >= 1e5 else f"{n / 1e3:.0f} kB"
+    """kB, MB or GB, one decimal below 100 (0.3 MB, 10.2 MB, 298 MB, 1.2 GB, 115 GB)."""
+    value, unit = (n / 1e9, "GB") if n >= 1e9 else (n / 1e6, "MB") if n >= 1e5 else (n / 1e3, "kB")
+    return f"{value:.1f} {unit}" if value < 100 and unit != "kB" else f"{value:.0f} {unit}"
 
 
 class LogUploadWidget(QWidget, Ui_LogUpload):
