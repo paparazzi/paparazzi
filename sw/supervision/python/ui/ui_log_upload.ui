@@ -121,6 +121,7 @@
        </property>
       </widget>
      </item>
+<item><widget class="QToolButton" name="cleanup_button"><property name="toolTip"><string>Delete the logs, videos and audio which are on the log server and older than a number of days from this computer, to free space</string></property><property name="text"><string>Clean up...</string></property></widget></item>
 <item><widget class="QToolButton" name="settings_button"><property name="toolTip"><string>Log server URL and API key</string></property><property name="text"><string>Server</string></property><property name="checkable"><bool>true</bool></property></widget></item>
     </layout>
    </item>
@@ -417,6 +418,7 @@
        </property>
       </spacer>
      </item>
+<item><widget class="QPushButton" name="delete_button"><property name="toolTip"><string>Delete the files of the selection from this computer (a flight: its log, videos and audio). Files not on the log server need an extra confirmation.</string></property><property name="text"><string>Delete...</string></property></widget></item>
 <item><widget class="QPushButton" name="review_button"><property name="text"><string>Review transcript</string></property><property name="toolTip"><string>Read the transcript of the selected flight with the lines around it, and choose and correct what is uploaded (transcribed first when needed)</string></property></widget></item>
 <item><widget class="QPushButton" name="logbook_button"><property name="text"><string>Open in logbook</string></property><property name="toolTip"><string>Open the flight's page in the logbook (once its log is on the server)</string></property></widget></item>
 <item><widget class="QPushButton" name="missing_button"><property name="text"><string>Upload missing</string></property><property name="toolTip"><string>Upload what the selected flights still miss on the server: the log first, then what is ticked above. Flights the server is still parsing are tried again for up to an hour (Stop or a session start ends it).</string></property></widget></item>

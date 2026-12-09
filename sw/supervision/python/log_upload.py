@@ -550,6 +550,9 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
                              ("audio", self.audio_button)):
             button.setToolTip(self.help[view])
         self.settings_button.toggled.connect(self.show_server_box)
+        self.cleanup_button.clicked.connect(lambda: self.delete_files(None))
+        self.show_server_box()
+        self.delete_button.clicked.connect(self.delete_selected)
         self.stop_button.clicked.connect(self.stop_task)
         self.status.connect(self.handle_status)
         self.recorded.connect(self.handle_recorded)
@@ -1461,6 +1464,38 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         else:
             self.task_label.setText("Flights: the server does not know this flight yet (upload its log first)")
 
+    # --- delete
+
+    def delete_selected(self):
+        """Delete the files of the selection in the current view."""
+        if self.flights_button.isChecked():
+            keys = set(self.selected_keys())
+            self.delete_files(lambda items, flights: __import__("cleanup").for_flights(
+                items, [f for f in flights if f["key"] in keys]))
+            return
+        kind, table = ("Log", self.pending_table) if self.pending_button.isChecked() else \
+            ("Video", self.videos_table) if self.videos_button.isChecked() else ("Audio", self.audio_table)
+        names = set(self.selected_names(table))
+        self.delete_files(lambda items, flights: [i for i in items if i["kind"] == kind and i["name"] in names])
+
+    def delete_files(self, select):
+        """Clean up (select None) or delete the selected files, in the dialog."""
+        if self.session_running() or self.task_running():
+            self.task_label.setText("Delete: not while a session or an upload runs")
+            return
+        from cleanup_dialog import CleanupDialog
+        server, _ = self.settings()
+        dialog = CleanupDialog(server, self.margin_spin.value(), select, self)
+        dialog.deleted.connect(self.handle_deleted)
+        dialog.show()
+
+    def handle_deleted(self, entries):
+        for entry in entries:
+            self.add_entry(entry)
+        self.task_label.setText(f"Deleted {sum(e[2] == 'Deleted' for e in entries)} item(s)")
+        self.refresh_pending()
+        self.show_view()
+
     # --- view
 
     def show_view(self, *_):
@@ -1502,6 +1537,12 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.stop_button.setVisible(self.task_running() or self.media_after_logs is not None)
         self.logbook_button.setVisible(flights_view)
         self.review_button.setVisible(flights_view)
+        self.delete_button.setVisible(not self.history_button.isChecked())
+        selection = self.flights_table if flights_view else self.pending_table if pending_view else \
+            self.videos_table if videos_view else self.audio_table
+        busy = self.session_running() or self.task_running()
+        self.delete_button.setEnabled(bool(selection.selectionModel().selectedRows()) and not busy)
+        self.cleanup_button.setEnabled(not busy)
         flight = self.selected_flight() if flights_view else None
         self.review_button.setEnabled(bool(flight and flight["audio"]))
         self.missing_button.setVisible(flights_view)
