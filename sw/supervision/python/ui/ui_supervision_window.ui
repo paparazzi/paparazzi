@@ -48,6 +48,11 @@
           <property name="currentIndex">
            <number>0</number>
           </property>
+          <widget class="LogUploadWidget" name="log_upload_widget">
+           <attribute name="title">
+            <string>Log upload</string>
+           </attribute>
+          </widget>
           <widget class="QWidget" name="tab_log">
            <attribute name="title">
             <string>SD log</string>
@@ -66,11 +71,6 @@
           <widget class="AccelCalib" name="accel_calib_widget">
            <attribute name="title">
             <string>Accel calib</string>
-           </attribute>
-          </widget>
-          <widget class="LogUploadWidget" name="log_upload_widget">
-           <attribute name="title">
-            <string>Log upload</string>
            </attribute>
           </widget>
          </widget>
