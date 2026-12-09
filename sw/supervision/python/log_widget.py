@@ -20,6 +20,7 @@ import atexit
 import re
 import shutil
 import tempfile
+import threading
 import time
 
 # Output of sd2log before it is moved to the output folder, private to this process
@@ -166,6 +167,7 @@ class DeleteLogsDialog(QDialog):
 class LogWidget(QWidget, Ui_LogWidget):
 
     extracted = QtCore.pyqtSignal(str)  # path of the extracted .data file
+    stored = QtCore.pyqtSignal(str, object, str)   # log, (key, record) or None, error: stored by the thread
 
     def __init__(self, parent=None, *args, **kwargs):
         QWidget.__init__(self, parent=parent, *args, **kwargs)
@@ -175,6 +177,7 @@ class LogWidget(QWidget, Ui_LogWidget):
         self.queue = []            # logs waiting to be extracted
         self.queue_total = 0
         self.current = None        # log being extracted
+        self.storing = False       # the files of an extraction being moved to the logs folder (in a thread)
         self.stderr = ""
         self.logs = []             # logs of the current source
         self.keys = {}             # (path, size, mtime) -> log key
@@ -206,6 +209,7 @@ class LogWidget(QWidget, Ui_LogWidget):
         self.extract_selected_button.clicked.connect(self.extract_selected)
         self.cancel_button.clicked.connect(self.cancel)
         self.process.finished.connect(self.handle_finished)
+        self.stored.connect(self.handle_stored)
         self.process.readyReadStandardError.connect(self.read_stderr)
         self.process.readyReadStandardOutput.connect(self.process.readAllStandardOutput)
 
@@ -292,7 +296,7 @@ class LogWidget(QWidget, Ui_LogWidget):
             self.source_combo.setCurrentIndex(index if index >= 0 else 0)
             self.source_combo.blockSignals(False)
             self.refresh_logs()
-        elif self.process.state() == QProcess.NotRunning:
+        elif self.process.state() == QProcess.NotRunning and not self.storing:
             source = self.source_combo.currentData()
             if source and find_logs(source) != self.logs:
                 self.refresh_logs()
@@ -402,7 +406,7 @@ class LogWidget(QWidget, Ui_LogWidget):
         self.all_check.setCheckState(Qt.Unchecked if ticked == 0 else
                                      Qt.Checked if ticked == len(self.logs) else Qt.PartiallyChecked)
         self.all_check.setEnabled(bool(self.logs))
-        running = self.process.state() != QProcess.NotRunning or bool(self.queue)
+        running = self.process.state() != QProcess.NotRunning or bool(self.queue) or self.storing
         new = len(self.new_logs()) if not running else 0
         self.extract_new_button.setText(f"Extract new ({new})" if new else "Extract new")
         self.extract_new_button.setEnabled(not running and new > 0)
@@ -526,7 +530,7 @@ class LogWidget(QWidget, Ui_LogWidget):
         self.start_queue(self.ticked_logs())
 
     def start_queue(self, logs):
-        if not logs or self.process.state() != QProcess.NotRunning:
+        if not logs or self.process.state() != QProcess.NotRunning or self.storing:
             return
         self.save_settings()
         self.queue = list(logs)
@@ -575,39 +579,64 @@ class LogWidget(QWidget, Ui_LogWidget):
         path = self.current
         self.read_stderr()
         self.errors.pop(path, None)  # result of a previous extraction
-        try:
-            if exit_status != QProcess.ExitStatus.NormalExit or exit_code != 0:
-                lines = [line for line in self.stderr.splitlines() if line.strip()]
-                raise RuntimeError(lines[-1] if lines else f"sd2log exited with code {exit_code}")
-            record = self.store_result(path)
-        except (RuntimeError, OSError, ValueError) as e:
-            self.errors[path] = str(e)
-        else:
+        if exit_status != QProcess.ExitStatus.NormalExit or exit_code != 0:
+            lines = [line for line in self.stderr.splitlines() if line.strip()]
+            self.errors[path] = lines[-1] if lines else f"sd2log exited with code {exit_code}"
+            self.update_row(path)
+            self.extract_next()
+            return
+        # moving the files to the logs folder (a copy when on another disk, e.g. a shared folder) and syncing
+        # the SD card take seconds: in a thread, the Center stays usable
+        stderr, delete = self.stderr, self.delete_after_check.isChecked()
+        self.storing = True
+        self.status_label.setText(f"Storing {os.path.basename(path)}...")
+        self.update_buttons()
+
+        def run():
+            result, error = None, ""
+            try:
+                key = self.key_of(path)     # before it is deleted
+                record = self.store_result(path, stderr)
+                result = (key, record)
+                if delete and record.get("frames", 0) > 0:
+                    if record.get("conf") != "md5-conf" and not record.get("tlm"):
+                        # decoded without the build definitions and no raw copy: keep the original
+                        error = "extracted, but not deleted: build configuration not found and no .tlm copy kept"
+                    else:
+                        try:
+                            os.remove(path)
+                            os.sync()
+                        except OSError as e:
+                            error = f"extracted, but not deleted: {e.strerror}"
+            except (RuntimeError, OSError, ValueError) as e:
+                error = str(e)
+            self.stored.emit(path, result, error)
+
+        threading.Thread(target=run, daemon=True).start()
+
+    def handle_stored(self, path, result, error):
+        self.storing = False
+        if result is not None:
+            key, record = result
+            self.state["logs"][key] = record
+            self.save_state()
             if self.upload_check.isChecked():
                 self.extracted.emit(self.data_file(record))
-            if self.delete_after_check.isChecked() and record.get("frames", 0) > 0:
-                if record.get("conf") != "md5-conf" and not record.get("tlm"):
-                    # decoded without the build definitions and no raw copy: keep the original
-                    self.errors[path] = "extracted, but not deleted: build configuration not found " \
-                                        "and no .tlm copy kept"
-                else:
-                    try:
-                        os.remove(path)
-                        os.sync()
-                    except OSError as e:
-                        self.errors[path] = f"extracted, but not deleted: {e.strerror}"
             self.status_label.setText(f"Extracted {os.path.basename(path)} in {os.path.dirname(self.data_file(record))}")
             row = self.row_of(path)
             if row is not None:
                 self.log_table.item(row, COL_FILE).setCheckState(Qt.Unchecked)
+        if error:
+            self.errors[path] = error
         self.update_row(path)
         self.extract_next()
 
-    def store_result(self, path):
-        """Move the files produced by sd2log to the output folder and remember the log"""
+    def store_result(self, path, stderr):
+        """Move the files produced by sd2log to the output folder; returns the record of the log (in a thread: the
+        state is changed by handle_stored)"""
         result = None
         definitions = "Build configuration found (md5 of the ALIVE message)"
-        for line in self.stderr.splitlines():
+        for line in stderr.splitlines():
             m = re.match(r'Generated (\S+)\.\[([a-z,]+)\] \| time=([\d.]+) \| conf=(\S+) \| '
                          r'frames=(\d+) skipped=(\d+) cksum=(\d+)', line)
             if m:
@@ -651,8 +680,6 @@ class LogWidget(QWidget, Ui_LogWidget):
             "tlm": any(f.endswith(".tlm") for f in files),
             "warning": "no messages found" if int(result.group(5)) == 0 else ("no GPS date" if no_gps else ""),
         }
-        self.state["logs"][self.key_of(path)] = record
-        self.save_state()
         return record
 
     @staticmethod

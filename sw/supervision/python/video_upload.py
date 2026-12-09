@@ -170,7 +170,7 @@ def clip_name(label, start):
     return f"{time.strftime(TIME_FMT, time.localtime(start))}__video__{label}.mp4"
 
 
-def plan(selected, all_videos, mode, margin, folder=lu.LOGS_DIR):
+def plan(selected, all_videos, mode, margin, folder=lu.LOGS_DIR, flights=None):
     """What to upload for the selected segments: [{"name", "label", "start", "end", "parts": [(segment,
     offset, length)], "sources": [segment names]}]. mode "flights": a clip per flight (with margin) of every
     camera run a selected segment is in; "full": every selected segment as it is."""
@@ -183,7 +183,9 @@ def plan(selected, all_videos, mode, margin, folder=lu.LOGS_DIR):
         if not any(v["name"] in names for v in run):
             continue
         first, last = run[0]["start"], run[-1]["end"]
-        for a, b in merge(find_flights(first, last, folder), margin):
+        found = find_flights(first, last, folder) if flights is None else \
+            [w for w in flights if w[1] >= first and w[0] <= last]     # known (Flights view)
+        for a, b in merge(found, margin):
             a, b = max(a, first), min(b, last)
             if b - a < 1:
                 continue
@@ -255,6 +257,10 @@ def upload_attachment(client, path, filename, description, targets, category=Non
     return client.request("POST", "/api/attachments", body(), headers)
 
 
+def overlaps(clip, windows):
+    return windows is None or any(clip["end"] > a and clip["start"] < b for a, b in windows)
+
+
 def handled(server):
     with lu.STATE_LOCK:
         return lu.load_state().get("videos", {}).get(lu.server_key(server), {})
@@ -274,8 +280,11 @@ def record(server, names, sig_of, result, details):
 
 
 def upload_videos(server, key, names, mode, margin, cancel=None, report=print, add_entry=None, folder=VIDEO_DIR,
-                  logs_folder=lu.LOGS_DIR):
-    """Upload the segments with these names, per flight or full (mode "flights" or "full")."""
+                  logs_folder=lu.LOGS_DIR, windows=None):
+    """Upload the segments with these names, per flight or full (mode "flights" or "full").
+    windows: only the clips of these flights [(takeoff, landing)] (from the Flights view), the segments are then
+    not marked uploaded (they may have other flights). Returns "Uploaded" when every clip was uploaded, "Waiting"
+    when a flight is not on the server yet, else None."""
     def add(entries):
         for e in entries:
             if add_entry:
@@ -292,20 +301,20 @@ def upload_videos(server, key, names, mode, margin, cancel=None, report=print, a
         return
     sig_of = {v["name"]: v["sig"] for v in videos}
     report("Video upload: finding the flights...")
-    clips = plan(selected, videos, mode, margin, logs_folder)
+    clips = [c for c in plan(selected, videos, mode, margin, logs_folder, windows) if overlaps(c, windows)]
     no_flight = [v["name"] for v in selected if not any(v["name"] in c["sources"] for c in clips)]
-    if no_flight:
+    if no_flight and windows is None:
         add(record(server, no_flight, sig_of, "No flight", "no flight in the logs of that time (Upload full to upload it)"))
     if not clips:
         report("Video upload: no flight in the selected videos")
-        return
+        return None
     client = lu.Client(server, key)
     try:
         targets, categories = match(client, clips)
     except (OSError, lu.http.client.HTTPException, RuntimeError) as e:
         report(f"Video upload: stopped, {e}")
         add([lu.new_entry("", "Failed", f"video flight match: {e}")])
-        return
+        return None
     category = CATEGORY if CATEGORY in categories else None
     results = {}    # segment name: [(ok, text)]
     with tempfile.TemporaryDirectory(prefix="pprz_video_") as tmp:
@@ -340,9 +349,14 @@ def upload_videos(server, key, names, mode, margin, cancel=None, report=print, a
         details = "; ".join(t for _, t in outcome)
         if all(ok for ok, _ in outcome):
             uploaded += 1
-            add(record(server, [n], sig_of, "Uploaded", details))
+            add(record(server, [n], sig_of, "Uploaded", details) if windows is None else
+                [lu.new_entry(n, "Uploaded", details)])
         elif any(ok is False for ok, _ in outcome):
             add([lu.new_entry(n, "Failed", details)])     # not remembered: tried again on the next upload
         else:
             add([lu.new_entry(n, "Waiting", details + " (upload the log, then try again)")])
     report(f"Video upload: {uploaded}/{len(selected)} videos uploaded")
+    outcomes = [ok for outcome in results.values() for ok, _ in outcome]
+    if outcomes and all(outcomes) and len(results) == len({n for c in clips for n in c["sources"] if n in names}):
+        return "Uploaded"
+    return "Waiting" if outcomes and None in outcomes and False not in outcomes else None
