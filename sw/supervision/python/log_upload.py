@@ -34,7 +34,7 @@ import uuid
 from urllib.parse import urlsplit
 from PyQt5 import QtCore
 from PyQt5.QtGui import QBrush, QColor, QDesktopServices
-from PyQt5.QtWidgets import QWidget, QTableWidgetItem, QHeaderView
+from PyQt5.QtWidgets import QWidget, QTableWidgetItem, QHeaderView, QMessageBox
 import utils
 from generated.ui_log_upload import Ui_LogUpload
 
@@ -45,6 +45,7 @@ QUIET_TIME = 60 * 60            # seconds without changes before a log from outs
 RETRY_INTERVAL = 60 * 60        # seconds between automatic runs, to retry when the server was not reachable
 SESSION_STOP_DELAY = 5          # seconds after a session stopped before uploading its logs
 HISTORY_SIZE = 200
+CLEANUP_DAYS = (7, 14, 30, 90, 180, 365)     # the choices of Clean up: files older than
 SIM_PROGRAMS = ("Simulator", "Log File Player")    # programs which make a session's logs not real flights
 SIM_SESSIONS_SIZE = 200
 STATE_COLORS = {"Ready": "#2e7d32", "Failed": "#c62828"}    # other states in grey
@@ -492,7 +493,9 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
     logbook = QtCore.pyqtSignal(object)    # url of a flight, or None
     flights_done = QtCore.pyqtSignal()
     scanned = QtCore.pyqtSignal(str, object)
-    pending_scanned = QtCore.pyqtSignal(object)     # (pending, skipped) or None     # "videos"/"audio", the scan
+    pending_scanned = QtCore.pyqtSignal(object)     # (pending, skipped) or None
+    cleanup_done = QtCore.pyqtSignal()
+    auto_cleanup_ready = QtCore.pyqtSignal(list)   # what auto clean up deletes     # "videos"/"audio", the scan
 
     def __init__(self, parent=None):
         QWidget.__init__(self, parent=parent)
@@ -541,16 +544,36 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
             "history": "What was uploaded, skipped or failed, newest first.",
             "videos": "The videos recorded by PprzGCS. Upload the flights (cut with the margin before and after) or the "
                       "full files, linked to their flights on the server: upload the flight logs first.",
+            "cleanup": "Free space on this computer: the logs, videos and audio which are on the log server and were "
+                       "not changed for the number of days. Untick what to keep and press Delete ticked; with Auto "
+                       "they are deleted after the automatic upload checks.",
             "audio": "The audio recorded by PprzGCS, transcribed per pilot. Upload a transcript per flight (with the "
                      "margin) or per file, optionally with the audio. Double-click a file to read its transcript.",
         }
         self.task_label.setStyleSheet(f"color: {STATE_GREY}")
         for view, button in (("flights", self.flights_button), ("pending", self.pending_button),
                              ("history", self.history_button), ("videos", self.videos_button),
-                             ("audio", self.audio_button)):
+                             ("audio", self.audio_button), ("cleanup", self.cleanup_view_button)):
             button.setToolTip(self.help[view])
         self.settings_button.toggled.connect(self.show_server_box)
-        self.cleanup_button.clicked.connect(lambda: self.delete_files(None))
+        self.cleanup_view_button.toggled.connect(self.show_view)
+        self.cleanup_table.itemChanged.connect(lambda *_: self.update_buttons())
+        self.cleanup_delete_button.clicked.connect(self.delete_ticked)
+        self.cleanup_thread = None
+        self.cleanup_items = []
+        settings = utils.get_settings()
+        days = settings.value("log_upload/cleanup_days", 30, int)
+        self.cleanup_days_combo.setCurrentIndex(min(range(len(CLEANUP_DAYS)), key=lambda i: abs(CLEANUP_DAYS[i] - days)))
+        self.auto_cleanup_check.setChecked(settings.value("log_upload/auto_cleanup", False, bool))
+        self.cleanup_noflight_check.setChecked(settings.value("log_upload/cleanup_no_flight", False, bool))
+        self.cleanup_noflight_check.toggled.connect(self.save_cleanup_settings)
+        header = self.cleanup_table.horizontalHeader()
+        for col in (0, 1, 3, 4, 5):
+            header.setSectionResizeMode(col, QHeaderView.ResizeToContents)
+        header.setSectionResizeMode(2, QHeaderView.Stretch)
+        header.setStretchLastSection(False)
+        self.cleanup_days_combo.currentIndexChanged.connect(self.save_cleanup_settings)
+        self.auto_cleanup_check.toggled.connect(self.save_cleanup_settings)
         self.show_server_box()
         self.delete_button.clicked.connect(self.delete_selected)
         self.stop_button.clicked.connect(self.stop_task)
@@ -579,6 +602,8 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.audio_done.connect(self.handle_audio_done)
         self.scanned.connect(self.handle_scanned)
         self.pending_scanned.connect(self.handle_pending_scanned)
+        self.cleanup_done.connect(self.handle_cleanup_done)
+        self.auto_cleanup_ready.connect(self.handle_auto_cleanup_ready)
         self.scanning = {}     # kind: True while scanning, "again" when asked again meanwhile
         self.load_transcription_settings()
         self.flights_button.toggled.connect(self.show_view)
@@ -591,6 +616,7 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.missing_button.clicked.connect(self.upload_missing)
         self.logbook.connect(self.handle_logbook)
         self.flights_done.connect(self.refresh_flights)
+        self.flights_done.connect(self.auto_cleanup)     # after the auto upload of the media
         settings = utils.get_settings()
         self.period_combo.setCurrentIndex(settings.value("log_upload/flights_period", 1, int))
         kinds = settings.value("log_upload/flights_kinds", "", str).split(",")     # none by default
@@ -755,11 +781,12 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
             self.start_flight_media(keys)
         else:
             self.auto_media()
+            self.auto_cleanup()
         if self.flights_button.isChecked():
             self.refresh_flights()
 
     def handle_status(self, text):
-        if text.startswith(("Video upload", "Audio", "Transcription", "Scanning", "Flights")):
+        if text.startswith(("Video upload", "Audio", "Transcription", "Scanning", "Flights", "Clean up")):
             self.task_label.setText(text)      # the videos and audio, apart from the log upload
             self.task_label.setToolTip(text)
             self.update_buttons()
@@ -768,7 +795,8 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.update_summary()
 
     def task_running(self):
-        return any(t is not None and t.is_alive() for t in (self.video_thread, self.audio_thread, self.flights_thread))
+        return any(t is not None and t.is_alive()
+                   for t in (self.video_thread, self.audio_thread, self.flights_thread, self.cleanup_thread))
 
     def stop_task(self):
         self.video_cancel.set()
@@ -996,6 +1024,10 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
             import audio_upload as au
             import video_upload as vu
             try:
+                if kind == "cleanup":
+                    import cleanup
+                    self.scanned.emit(kind, (cleanup.collect(server, margin)[0],))
+                    return
                 if kind == "flights":
                     import flight_media as fm
                     flights = fm.scan_flights(days)
@@ -1019,7 +1051,8 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
     def handle_scanned(self, kind, result):
         again = self.scanning.pop(kind, None) == "again"
         if result is not None:
-            {"videos": self.fill_videos, "audio": self.fill_audio, "flights": self.fill_flights}[kind](*result)
+            {"videos": self.fill_videos, "audio": self.fill_audio, "flights": self.fill_flights,
+             "cleanup": self.fill_cleanup}[kind](*result)
         if again:
             self.scan(kind)
 
@@ -1478,6 +1511,129 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         names = set(self.selected_names(table))
         self.delete_files(lambda items, flights: [i for i in items if i["kind"] == kind and i["name"] in names])
 
+    def save_cleanup_settings(self, *_):
+        settings = utils.get_settings()
+        settings.setValue("log_upload/cleanup_days", self.cleanup_days())
+        settings.setValue("log_upload/auto_cleanup", self.auto_cleanup_check.isChecked())
+        settings.setValue("log_upload/cleanup_no_flight", self.cleanup_noflight_check.isChecked())
+        settings.sync()
+        if self.sender() in (self.cleanup_days_combo, self.cleanup_noflight_check):
+            self.fill_cleanup(self.cleanup_items)
+        elif self.auto_cleanup_check.isChecked():
+            self.auto_cleanup()
+
+    def cleanup_days(self):
+        return CLEANUP_DAYS[max(self.cleanup_days_combo.currentIndex(), 0)]
+
+    def refresh_cleanup(self):
+        self.scan("cleanup")
+
+    def cleanup_candidates(self, items):
+        import cleanup
+        return cleanup.candidates(items, self.cleanup_days(), self.cleanup_noflight_check.isChecked())
+
+    def fill_cleanup(self, items):
+        self.cleanup_items = items
+        shown = self.cleanup_candidates(items)
+        unticked = {self.cleanup_table.item(r, 2).text() for r in range(self.cleanup_table.rowCount())
+                    if self.cleanup_table.item(r, 0).checkState() != QtCore.Qt.Checked}
+        self.cleanup_shown = shown
+        self.cleanup_table.blockSignals(True)
+        self.cleanup_table.setRowCount(0)
+        for row, i in enumerate(shown):
+            self.cleanup_table.insertRow(row)
+            check = QTableWidgetItem()
+            check.setFlags(QtCore.Qt.ItemIsUserCheckable | QtCore.Qt.ItemIsEnabled | QtCore.Qt.ItemIsSelectable)
+            check.setCheckState(QtCore.Qt.Unchecked if i["name"] in unticked else QtCore.Qt.Checked)
+            cells = [check, QTableWidgetItem(i["kind"]), QTableWidgetItem(i["name"]),
+                     QTableWidgetItem(human_size(i["size"])),
+                     QTableWidgetItem(time.strftime("%Y-%m-%d", time.localtime(i["mtime"]))),
+                     QTableWidgetItem(("✓ " if i["uploaded"] else "✖ not on the server: ") + i["why"])]
+            cells[2].setToolTip("\n".join(i["paths"]))
+            cells[3].setTextAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
+            cells[5].setForeground(QBrush(QColor(STATE_COLORS["Ready"] if i["uploaded"] else "#e65100")))
+            for col, cell in enumerate(cells):
+                self.cleanup_table.setItem(row, col, cell)
+        self.cleanup_table.blockSignals(False)
+        total = sum(i["size"] for i in shown)
+        self.cleanup_view_button.setText(f"Clean up ({human_size(total)})" if shown else "Clean up")
+        self.update_buttons()
+
+    def cleanup_ticked(self):
+        shown = getattr(self, "cleanup_shown", [])
+        return [i for row, i in enumerate(shown) if row < self.cleanup_table.rowCount()
+                and self.cleanup_table.item(row, 0).checkState() == QtCore.Qt.Checked]
+
+    def delete_ticked(self):
+        ticked = self.cleanup_ticked()
+        if not ticked or self.session_running() or self.task_running():
+            return
+        files = sum(len(i["paths"]) for i in ticked)
+        local = sum(not i["uploaded"] for i in ticked)
+        text = (f"Permanently delete {files} file(s), {human_size(sum(i['size'] for i in ticked))}, from this "
+                f"computer? This cannot be undone.")
+        text += (f"\n\n{local} log(s) without a flight are not on the log server: they are lost." if local else
+                 " They stay on the log server.")
+        box = QMessageBox(QMessageBox.Warning if local else QMessageBox.Question, "Clean up", text,
+                          QMessageBox.Yes | QMessageBox.Cancel, self)
+        box.button(QMessageBox.Yes).setText("Delete")
+        box.setDefaultButton(QMessageBox.Cancel)
+        if box.exec_() == QMessageBox.Yes:
+            self.run_cleanup(ticked)
+
+    def run_cleanup(self, items, auto=False):
+        """Delete the items in a thread (a shared or slow disk)."""
+        import cleanup
+        server, _ = self.settings()
+
+        def run():
+            try:
+                entries = cleanup.delete(items, server, report=lambda _: None)
+                deleted = [e for e in entries if e[2] == "Deleted"]
+                for e in entries:
+                    self.recorded.emit(e)
+                size = sum(i["size"] for i in items if i["name"] in {e[1] for e in deleted})
+                if deleted or not auto:
+                    self.status.emit(f"Clean up: {'auto, ' if auto else ''}{len(deleted)} deleted ({human_size(size)})")
+            except Exception as e:     # not to lose the thread silently
+                self.status.emit(f"Clean up: failed, {e}")
+            finally:
+                self.cleanup_done.emit()
+
+        self.cleanup_thread = threading.Thread(target=run, daemon=True)
+        self.cleanup_thread.start()
+        self.update_buttons()
+
+    def auto_cleanup(self):
+        """With Auto: delete what is on the server and older than the days, after the automatic checks (not
+        during a session or another task, e.g. the auto upload of the media of a flight)."""
+        if not self.auto_cleanup_check.isChecked() or not self.configured() or self.session_running() \
+                or self.task_running():
+            return
+        import cleanup
+        server, _ = self.settings()
+        days, margin = self.cleanup_days(), self.margin_spin.value()
+        no_flight = self.cleanup_noflight_check.isChecked()
+
+        def run():
+            try:
+                items, _ = cleanup.collect(server, margin)
+                todo = cleanup.candidates(items, days, no_flight)
+                self.auto_cleanup_ready.emit(todo)
+            except Exception as e:
+                self.status.emit(f"Clean up: auto failed, {e}")
+
+        threading.Thread(target=run, daemon=True).start()
+
+    def handle_auto_cleanup_ready(self, todo):
+        if todo and self.auto_cleanup_check.isChecked() and not self.session_running() and not self.task_running():
+            self.run_cleanup(todo, auto=True)
+
+    def handle_cleanup_done(self):
+        self.refresh_pending()
+        if self.cleanup_view_button.isChecked():
+            self.refresh_cleanup()
+
     def delete_files(self, select):
         """Clean up (select None) or delete the selected files, in the dialog."""
         if self.session_running() or self.task_running():
@@ -1500,10 +1656,14 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
 
     def show_view(self, *_):
         view = "flights" if self.flights_button.isChecked() else "videos" if self.videos_button.isChecked() else \
-            "audio" if self.audio_button.isChecked() else "pending" if self.pending_button.isChecked() else "history"
+            "audio" if self.audio_button.isChecked() else "pending" if self.pending_button.isChecked() else \
+            "cleanup" if self.cleanup_view_button.isChecked() else "history"
         if view == "flights":
             self.views.setCurrentWidget(self.flights_page)
             self.refresh_flights()
+        elif view == "cleanup":
+            self.views.setCurrentWidget(self.cleanup_page)
+            self.refresh_cleanup()
         elif self.videos_button.isChecked():
             self.views.setCurrentWidget(self.videos_page)
             self.refresh_videos()
@@ -1537,12 +1697,20 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.stop_button.setVisible(self.task_running() or self.media_after_logs is not None)
         self.logbook_button.setVisible(flights_view)
         self.review_button.setVisible(flights_view)
-        self.delete_button.setVisible(not self.history_button.isChecked())
+        cleanup_view = self.cleanup_view_button.isChecked()
+        self.delete_button.setVisible(not self.history_button.isChecked() and not cleanup_view)
+        for w in (self.cleanup_days_combo, self.cleanup_noflight_check, self.auto_cleanup_check,
+                  self.cleanup_delete_button):
+            w.setVisible(cleanup_view)
+        ticked = self.cleanup_ticked()
+        size = sum(i["size"] for i in ticked)
+        self.cleanup_delete_button.setText(f"Delete {len(ticked)} ({human_size(size)})" if ticked else "Delete ticked")
+        self.cleanup_delete_button.setEnabled(bool(ticked) and not self.session_running() and not self.task_running())
         selection = self.flights_table if flights_view else self.pending_table if pending_view else \
             self.videos_table if videos_view else self.audio_table
         busy = self.session_running() or self.task_running()
         self.delete_button.setEnabled(bool(selection.selectionModel().selectedRows()) and not busy)
-        self.cleanup_button.setEnabled(not busy)
+
         flight = self.selected_flight() if flights_view else None
         self.review_button.setEnabled(bool(flight and flight["audio"]))
         self.missing_button.setVisible(flights_view)
@@ -1569,7 +1737,8 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.video_flights_button.setEnabled(can_upload)
         self.video_full_button.setEnabled(can_upload)
         table = self.pending_table if pending_view else self.videos_table if videos_view else \
-            self.audio_table if audio_view else self.flights_table if flights_view else self.history_table
+            self.audio_table if audio_view else self.flights_table if flights_view else \
+            self.cleanup_table if self.cleanup_view_button.isChecked() else self.history_table
         n = len(table.selectionModel().selectedRows())
         self.selection_label.setText(f"{n} selected:" if n else "")
         selected = bool(self.pending_table.selectionModel().selectedRows())

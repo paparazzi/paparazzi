@@ -121,7 +121,6 @@
        </property>
       </widget>
      </item>
-<item><widget class="QToolButton" name="cleanup_button"><property name="toolTip"><string>Delete the logs, videos and audio which are on the log server and older than a number of days from this computer, to free space</string></property><property name="text"><string>Clean up...</string></property></widget></item>
 <item><widget class="QToolButton" name="settings_button"><property name="toolTip"><string>Log server URL and API key</string></property><property name="text"><string>Server</string></property><property name="checkable"><bool>true</bool></property></widget></item>
     </layout>
    </item>
@@ -177,6 +176,7 @@
       </widget>
      </item>
 <item><widget class="QPushButton" name="audio_button"><property name="toolTip"><string>The audio recorded by PprzGCS (var/logs/audio), to transcribe and upload per flight or in full</string></property><property name="text"><string>Audio</string></property><property name="checkable"><bool>true</bool></property><property name="autoExclusive"><bool>true</bool></property></widget></item>
+<item><widget class="QPushButton" name="cleanup_view_button"><property name="toolTip"><string>Free space: the logs, videos and audio which are on the log server and older than a number of days</string></property><property name="text"><string>Clean up</string></property><property name="checkable"><bool>true</bool></property><property name="autoExclusive"><bool>true</bool></property></widget></item>
      <item>
       <spacer name="view_spacer">
        <property name="orientation">
@@ -190,6 +190,9 @@
        </property>
       </spacer>
      </item>
+<item><widget class="QComboBox" name="cleanup_days_combo"><property name="toolTip"><string>Only files not changed for this long</string></property><item><property name="text"><string>older than 7 days</string></property></item><item><property name="text"><string>older than 14 days</string></property></item><item><property name="text"><string>older than 30 days</string></property></item><item><property name="text"><string>older than 90 days</string></property></item><item><property name="text"><string>older than 180 days</string></property></item><item><property name="text"><string>older than 365 days</string></property></item></widget></item>
+<item><widget class="QCheckBox" name="cleanup_noflight_check"><property name="text"><string>Also logs without a flight</string></property><property name="toolTip"><string>Also delete the logs which were not uploaded because they have no flight (e.g. calibrations on the ground), are of a simulation or replay, or are empty, once older than the days. They are not on the log server: they are lost.</string></property></widget></item>
+<item><widget class="QCheckBox" name="auto_cleanup_check"><property name="text"><string>Auto</string></property><property name="toolTip"><string>Delete these files automatically after the automatic upload checks (start-up, after a session, hourly), when no session runs. Only files on the log server, never others.</string></property></widget></item>
 <item><widget class="QCheckBox" name="show_skipped_check"><property name="text"><string>Show skipped</string></property><property name="toolTip"><string>Also list the logs which were not uploaded: without a flight, of a simulation or replay, or marked Don't upload. Select them and press Upload selected to upload them anyway.</string></property></widget></item>
 <item><layout class="QHBoxLayout" name="flights_options_layout">
 <item><widget class="QComboBox" name="period_combo"><property name="toolTip"><string>Which logs to look for flights in (by the time they were written)</string></property><item><property name="text"><string>Last 7 days</string></property></item><item><property name="text"><string>Last 30 days</string></property></item><item><property name="text"><string>Last 90 days</string></property></item><item><property name="text"><string>All</string></property></item></widget></item>
@@ -214,6 +217,8 @@
    <item>
     <widget class="QStackedWidget" name="views">
      <widget class="QWidget" name="flights_page"><layout class="QVBoxLayout" name="flights_layout"><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QTableWidget" name="flights_table"><property name="editTriggers"><set>QAbstractItemView::NoEditTriggers</set></property><property name="selectionBehavior"><enum>QAbstractItemView::SelectRows</enum></property><property name="wordWrap"><bool>false</bool></property><attribute name="horizontalHeaderStretchLastSection"><bool>true</bool></attribute><attribute name="verticalHeaderVisible"><bool>false</bool></attribute><column><property name="text"><string>Flight</string></property></column><column><property name="text"><string>Aircraft</string></property></column><column><property name="text"><string>Duration</string></property></column><column><property name="text"><string>Log</string></property></column><column><property name="text"><string>Video</string></property></column><column><property name="text"><string>Transcript</string></property></column><column><property name="text"><string>Audio</string></property></column></widget></item>
+</layout></widget>
+<widget class="QWidget" name="cleanup_page"><layout class="QVBoxLayout" name="cleanup_layout"><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property><item><widget class="QTableWidget" name="cleanup_table"><property name="editTriggers"><set>QAbstractItemView::NoEditTriggers</set></property><property name="selectionBehavior"><enum>QAbstractItemView::SelectRows</enum></property><property name="wordWrap"><bool>false</bool></property><attribute name="horizontalHeaderStretchLastSection"><bool>true</bool></attribute><attribute name="verticalHeaderVisible"><bool>false</bool></attribute><column><property name="text"><string></string></property></column><column><property name="text"><string>Kind</string></property></column><column><property name="text"><string>File</string></property></column><column><property name="text"><string>Size</string></property></column><column><property name="text"><string>Changed</string></property></column><column><property name="text"><string>Server</string></property></column></widget></item>
 </layout></widget>
 <widget class="QWidget" name="pending_page">
       <layout class="QVBoxLayout" name="pending_layout">
@@ -418,6 +423,7 @@
        </property>
       </spacer>
      </item>
+<item><widget class="QPushButton" name="cleanup_delete_button"><property name="text"><string>Delete ticked</string></property><property name="toolTip"><string>Delete the ticked files from this computer, permanently (they stay on the log server)</string></property></widget></item>
 <item><widget class="QPushButton" name="delete_button"><property name="toolTip"><string>Delete the files of the selection from this computer (a flight: its log, videos and audio). Files not on the log server need an extra confirmation.</string></property><property name="text"><string>Delete...</string></property></widget></item>
 <item><widget class="QPushButton" name="review_button"><property name="text"><string>Review transcript</string></property><property name="toolTip"><string>Read the transcript of the selected flight with the lines around it, and choose and correct what is uploaded (transcribed first when needed)</string></property></widget></item>
 <item><widget class="QPushButton" name="logbook_button"><property name="text"><string>Open in logbook</string></property><property name="toolTip"><string>Open the flight's page in the logbook (once its log is on the server)</string></property></widget></item>

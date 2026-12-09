@@ -11,12 +11,11 @@ import time
 
 from PyQt5 import QtCore
 from PyQt5.QtGui import QBrush, QColor
-from PyQt5.QtWidgets import (QSizePolicy, QDialog, QVBoxLayout, QHBoxLayout, QLabel, QSpinBox, QPushButton, QTableWidget,
+from PyQt5.QtWidgets import (QSizePolicy, QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTableWidget,
                              QTableWidgetItem, QHeaderView, QMessageBox, QAbstractItemView)
 
 import cleanup
 import log_upload as lu
-import utils
 
 RED, GREEN = QColor(lu.STATE_COLORS["Failed"]), QColor(lu.STATE_COLORS["Ready"])
 
@@ -39,15 +38,6 @@ class CleanupDialog(QDialog):
         self.info.setWordWrap(True)
         self.info.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         top.addWidget(self.info, 1)
-        self.days_spin = QSpinBox()
-        self.days_spin.setRange(0, 3650)
-        self.days_spin.setPrefix("older than ")
-        self.days_spin.setSuffix(" days")
-        self.days_spin.setValue(utils.get_settings().value("log_upload/cleanup_days", 30, int))
-        self.days_spin.setToolTip("Only files not changed for this many days")
-        self.days_spin.valueChanged.connect(self.fill)
-        self.days_spin.setVisible(select is None)
-        top.addWidget(self.days_spin)
         layout.addLayout(top)
 
         self.table = QTableWidget(0, 6)
@@ -101,7 +91,7 @@ class CleanupDialog(QDialog):
 
     def fill(self):
         if self.select is None:
-            self.shown = [i for i in cleanup.older_than(self.items, self.days_spin.value()) if i["uploaded"]]
+            self.shown = [i for i in self.items if i["uploaded"]]
             self.info.setText("Files which are on the log server (or empty videos) and were not changed for the "
                               "number of days. They are deleted from this computer, not from the server.")
         else:
@@ -163,9 +153,5 @@ class CleanupDialog(QDialog):
         box.setDefaultButton(QMessageBox.Cancel)
         if box.exec_() != QMessageBox.Yes:
             return
-        if self.select is None:
-            settings = utils.get_settings()
-            settings.setValue("log_upload/cleanup_days", self.days_spin.value())
-            settings.sync()
         self.deleted.emit(cleanup.delete(ticked, self.server, report=lambda _: None))
         self.accept()

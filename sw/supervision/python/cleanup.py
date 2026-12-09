@@ -19,6 +19,7 @@ import log_upload as lu
 import video_upload as vu
 
 ON_SERVER = ("Uploaded", "On server")
+NO_FLIGHT = ("No flight", "Simulation", "Skipped")    # log upload results of logs without a flight, or empty
 
 
 def item(kind, name, paths, uploaded, why, flights=0):
@@ -45,13 +46,16 @@ def collect(server, margin=vu.DEFAULT_MARGIN, cancel=None):
     audio_done = state.get("audio", {}).get(sk, {})
     flights = fm.status(server, fm.scan_flights(None, cancel=cancel), margin)
     items = []
+    remember = []   # media on the server through their flights: kept per file, still known once the log is deleted
     for name, data, log, ds, ls in lu.find_pairs(lu.LOGS_DIR):
         entry = logs.get(name) or {}
         ok = entry.get("result") in ON_SERVER and entry.get("sig") == lu.signature(ds, ls)
-        why = "on the server" if ok else (entry.get("result", "not uploaded") if entry.get("sig") ==
-                                          lu.signature(ds, ls) else "not uploaded").lower()
+        same = entry.get("sig") == lu.signature(ds, ls)
+        why = "on the server" if ok else (entry.get("result", "not uploaded") if same else "not uploaded").lower()
         paths = [data, log] + [p for p in (data[:-5] + ".tlm",) if os.path.exists(p)]
         items.append(item("Log", name, paths, ok, why))
+        # skipped on purpose, not on the server (Clean up deletes them only when asked)
+        items[-1]["no_flight"] = same and entry.get("result") in NO_FLIGHT
 
     def per_flight(x, key):
         mine = [f for f in flights if any(y["name"] == x["name"] for y in f[key])]
@@ -68,6 +72,7 @@ def collect(server, margin=vu.DEFAULT_MARGIN, cancel=None):
             ok, why = True, "on the server"
         elif mine and all(f["video_done"] for f in mine):
             ok, why = True, f"its flight{'s' if len(mine) > 1 else ''} on the server"
+            remember.append(("videos", v["name"], {"sig": v["sig"], "result": "Uploaded"}))
         else:
             ok, why = False, "no flight in the logs" if not mine else "not uploaded"
         items.append(item("Video", v["name"], [v["path"]], ok, why, len(mine)))
@@ -82,11 +87,17 @@ def collect(server, margin=vu.DEFAULT_MARGIN, cancel=None):
             ok, why = True, "on the server"
         elif mine and all(f["audio_done"] for f in mine):
             ok, why = True, f"its flight{'s' if len(mine) > 1 else ''} on the server"
+            remember.append(("audio", a["name"], {"sig": a["sig"], "result": "Uploaded", "audio": True}))
         elif mine and all(f["transcript_done"] for f in mine):
             ok, why = False, "only the transcript is on the server"
         else:
             ok, why = False, "no flight in the logs" if not mine else "not uploaded"
         items.append(item("Audio", a["name"], paths, ok, why, len(mine)))
+    if remember:
+        def change(state):
+            for kind, name, entry in remember:
+                state.setdefault(kind, {}).setdefault(sk, {})[name] = entry
+        lu.update_state(change)
     return items, flights
 
 
@@ -117,6 +128,12 @@ def delete(items, server, report=print):
     lu.update_state(change)
     report(f"Clean up: {sum(e[2] == 'Deleted' for e in entries)} deleted")
     return entries
+
+
+def candidates(items, days, no_flight=False):
+    """What Clean up deletes: on the server (or logs without a flight when asked) and older than days."""
+    return sorted((i for i in older_than(items, days) if i["uploaded"] or (no_flight and i.get("no_flight"))),
+                  key=lambda i: (i["kind"], i["name"]))
 
 
 def older_than(items, days):
