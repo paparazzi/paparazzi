@@ -1,9 +1,9 @@
 <program name="UnifiedMoCap" command="sw/ext/unifiedmocaprouter/build/mocap-router" icon="natnet.svg">
   <doc>
     <description>
-      Routes the data of a motion capture system (OptiTrack) to the aircraft over Ivy, or to the console. A general --help is not available: give MOCAP and AGENT (e.g. optitrack ivy) followed by -h for their options.
+      Routes motion capture rigid-body poses and filtered 6-DOF velocities/rates (OptiTrack, Qualisys, or built-in Test generator) to Paparazzi over Ivy, or to MAVLink, ROS 2, UDP, CSV log, or console. Pass -v/--version for version info, or MOCAP AGENT -h (e.g. optitrack ivy -h) for full options including --filter_twist.
     </description>
-    <usage>Usage: mocap-router MOCAP AGENT [-h|--help] [options]</usage>
+    <usage>Usage: mocap-router [-v|--version] | MOCAP AGENT [-h|--help] [options]</usage>
   </doc>
   <arg flag="optitrack"/>
   <arg flag="ivy"/>

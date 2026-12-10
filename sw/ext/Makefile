@@ -36,7 +36,6 @@ MY_PYTHON := $(shell echo `which python3`)
 # the MAVLink generator (pymavlink) needs Python 3.10 or newer (Ubuntu 22.04 or newer)
 MY_MAVLINKTOOLS := $(shell $(MY_PYTHON) -c 'import sys; print(sys.version_info >= (3, 10))')
 MY_DRONECANTOOLS := $(shell $(MY_PYTHON) -c 'import em, pexpect' 2>&1)
-BOOST_INSTALLED := $(shell dpkg -s libboost-program-options-dev >/dev/null 2>&1 && echo yes)
 CMAKE_INSTALLED := $(shell command -v cmake 2>/dev/null)
 
 all: chibios fatfs libsbp TRICAL hacl-c key_generator rustlink mavlink dronecan unifiedmocaprouter
@@ -47,10 +46,14 @@ update_submodules:
 		cd $(PAPARAZZI_SRC) && git submodule update --init --recursive; \
 	fi
 
-# update (and init if needed) a specific submodule
+# update (and init if needed) a specific submodule, preserving any explicitly checked-out branch
 %.update:
 	$(Q)if [ -d $(PAPARAZZI_SRC)/.git ]; then \
-		cd $(PAPARAZZI_SRC) && git submodule update --init --recursive sw/ext/$*; \
+		if [ -e $(PAPARAZZI_SRC)/sw/ext/$*/.git ] && git -C $(PAPARAZZI_SRC)/sw/ext/$* symbolic-ref -q HEAD >/dev/null 2>&1; then \
+			echo "sw/ext/$* is on branch $$(git -C $(PAPARAZZI_SRC)/sw/ext/$* symbolic-ref --short HEAD), keeping branch state"; \
+		else \
+			cd $(PAPARAZZI_SRC) && git submodule update --init --recursive sw/ext/$*; \
+		fi; \
 	fi
 
 # sync a specific submodule
@@ -105,22 +108,16 @@ endif
 unifiedmocaprouter: unifiedmocaprouter.update unifiedmocaprouter.build
 
 unifiedmocaprouter.build:
-ifeq ($(BOOST_INSTALLED),yes)
 ifeq ($(CMAKE_INSTALLED),)
 	@echo "cmake is not installed. Please install cmake to build unifiedmocaprouter."
 else
-	cd $(EXT_DIR)/unifiedmocaprouter/ && \
-	mkdir -p build && \
-	cd build && \
-	cmake -D'MOCAPS=optitrack' -D'AGENTS=console;ivy' .. && \
-	make
-endif
-else
-	@echo "libboost-program-options-dev is not installed. Please install it to build unifiedmocaprouter."
+	+$(Q)$(MAKE) --no-print-directory -C $(EXT_DIR)/unifiedmocaprouter
 endif
 
 clean:
-	make -C unifiedmocaprouter clean
+	$(Q)if [ -f unifiedmocaprouter/Makefile ]; then \
+		$(MAKE) -C unifiedmocaprouter clean; \
+	fi
 
 
 clean_opencv_bebop:
