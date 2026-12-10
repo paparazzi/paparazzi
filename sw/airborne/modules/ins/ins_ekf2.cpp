@@ -156,7 +156,7 @@ PRINT_CONFIG_VAR(INS_EKF2_GNSS_CHECK)
 #define INS_EKF2_EVA_NOISE 0.05f
 #endif
 #ifndef INS_EKF2_EV_DELAY
-#define INS_EKF2_EV_DELAY 175.f
+#define INS_EKF2_EV_DELAY 15.f
 #endif
 #endif
 
@@ -398,6 +398,25 @@ static parameters *ekf_params;                    ///< The EKF parameters
 static GnssChecks gnss_checks;                    ///< GNSS checks before the GNSS data is used
 struct ekf2_t ekf2;                               ///< Local EKF2 status structure
 static struct extVisionSample sample_ev;          ///< External vision sample
+
+/** External pose sender-timestamp jitter tracker (for EXTERNAL_POSE.timestamp in ms) */
+#ifndef INS_EKF2_EV_AGE_DRIFT
+#define INS_EKF2_EV_AGE_DRIFT 0.01f
+#endif
+#ifndef INS_EKF2_EV_AGE_RESYNC
+#define INS_EKF2_EV_AGE_RESYNC 1000.f
+#endif
+#ifndef INS_EKF2_EV_AGE_RESET_TIME
+#define INS_EKF2_EV_AGE_RESET_TIME 300U
+#endif
+
+static struct {
+  bool valid;            ///< capture time reference initialized
+  uint32_t ts_last;      ///< last accepted capture timestamp [ms]
+  uint32_t ok_time_ms;   ///< local receive time of last valid pose [ms]
+  uint32_t delay_ref_ms; ///< reference (now_ms - ts_ms), includes unknown clock offset [ms]
+  float delay_min_ms;    ///< lowest recent relative delay [ms]
+} ekf2_ev_sync;
 
 /**
  * Convert a 32 bit timestamp (us) of an ABI message to the 64 bit time of the EKF,
@@ -1138,8 +1157,10 @@ void ins_ekf2_init(void)
   ekf_params = ekf.getParamHandle();
   ins_ekf2_set_px4_params(ekf_params);
 
-  /* The observation buffers must also hold the GNSS delay, which is not an EKF parameter */
-  ekf_params->ekf2_delay_max = math::max((float)INS_EKF2_DELAY_MAX, (float)INS_EKF2_GPS_DELAY);
+  /* The observation buffers must also hold the GNSS and external vision delays */
+  ekf_params->ekf2_delay_max = math::max((float)INS_EKF2_DELAY_MAX,
+                                         math::max((float)INS_EKF2_GPS_DELAY, ekf_params->ekf2_ev_delay));
+  ekf2_ev_sync = {};
 
   /* Output predictor, as in the PX4 EKF2 module */
   ekf.output_predictor().set_imu_offset(ekf_params->imu_pos_body);
@@ -1608,11 +1629,73 @@ void ins_ekf2_update(void)
   ekf2.got_imu_data = false;
 }
 
+/** Compute the EKF2 observation timestamp for an EXTERNAL_POSE message.
+ *  Subtracts variable link/Wi-Fi queuing jitter measured from the sender's capture timestamp (ms),
+ *  while EKF2's internal ekf2_ev_delay accounts for the constant minimum pipeline delay.
+ *  @param ts_ms sender capture time [ms], 0 if not provided
+ *  @param out_time_us resulting 64-bit EKF timestamp [us]
+ *  @return false if the pose is duplicate, out-of-order, or older than the EKF2 IMU buffer
+ */
+static bool ins_ekf2_ev_sample_time_us(uint32_t ts_ms, uint64_t *out_time_us)
+{
+  const uint64_t now_us = ekf2_time_us(get_sys_time_usec());
+  if (ts_ms == 0) {
+    *out_time_us = now_us;
+    return true;
+  }
+
+  const uint32_t now_ms = (uint32_t)(now_us / 1000ULL);
+  const uint32_t delay_ms = now_ms - ts_ms;
+  const float rel_delay = (float)((int32_t)(delay_ms - ekf2_ev_sync.delay_ref_ms));
+
+  // First pose, or sender clock restarted / jumped by > 1 s
+  if (!ekf2_ev_sync.valid || fabsf(rel_delay - ekf2_ev_sync.delay_min_ms) > INS_EKF2_EV_AGE_RESYNC) {
+    ekf2_ev_sync.valid = true;
+    ekf2_ev_sync.ts_last = ts_ms;
+    ekf2_ev_sync.ok_time_ms = now_ms;
+    ekf2_ev_sync.delay_ref_ms = delay_ms;
+    ekf2_ev_sync.delay_min_ms = 0.f;
+    *out_time_us = now_us;
+    return true;
+  }
+
+  // Drop duplicate or out-of-order packets
+  if ((int32_t)(ts_ms - ekf2_ev_sync.ts_last) <= 0) {
+    return false;
+  }
+  ekf2_ev_sync.ts_last = ts_ms;
+
+  // Track minimum delay envelope while allowing slow crystal drift
+  ekf2_ev_sync.delay_min_ms = fminf(ekf2_ev_sync.delay_min_ms + INS_EKF2_EV_AGE_DRIFT, rel_delay);
+  float jitter_ms = fmaxf(0.f, rel_delay - ekf2_ev_sync.delay_min_ms);
+
+  const float max_jitter_ms = (ekf_params != NULL)
+                                ? fmaxf(0.f, ekf_params->ekf2_delay_max - ekf_params->ekf2_ev_delay)
+                                : (float)INS_EKF2_DELAY_MAX;
+  if (jitter_ms > max_jitter_ms) {
+    if ((uint32_t)(now_ms - ekf2_ev_sync.ok_time_ms) < INS_EKF2_EV_AGE_RESET_TIME) {
+      return false;
+    }
+    // Lasting increase in link baseline delay: re-anchor minimum delay
+    ekf2_ev_sync.delay_min_ms = rel_delay;
+    jitter_ms = 0.f;
+  }
+
+  ekf2_ev_sync.ok_time_ms = now_ms;
+  const uint64_t jitter_us = (uint64_t)(jitter_ms * 1000.f);
+  *out_time_us = (now_us > jitter_us) ? (now_us - jitter_us) : 0ULL;
+  return true;
+}
+
 void ins_ekf2_parse_EXTERNAL_POSE(uint8_t *buf)
 {
   if (DL_EXTERNAL_POSE_ac_id(buf) != AC_ID) { return; } // not for this aircraft
 
-  sample_ev.time_us = ekf2_time_us(get_sys_time_usec()); //FIXME
+  uint64_t ev_time_us = 0;
+  if (!ins_ekf2_ev_sample_time_us(DL_EXTERNAL_POSE_timestamp(buf), &ev_time_us)) {
+    return;
+  }
+  sample_ev.time_us = ev_time_us;
   sample_ev.pos(0) = DL_EXTERNAL_POSE_enu_y(buf);
   sample_ev.pos(1) = DL_EXTERNAL_POSE_enu_x(buf);
   sample_ev.pos(2) = -DL_EXTERNAL_POSE_enu_z(buf);
