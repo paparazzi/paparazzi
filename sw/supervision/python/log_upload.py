@@ -20,6 +20,7 @@ $PAPARAZZI_HOME/var/log_upload_state.json so they are not hashed or sent again.
 The tab lists the pending logs and why they wait, and uploading can be paused.
 Its Videos view uploads the videos recorded by PprzGCS on request, cut per flight or in full (video_upload.py).
 """
+import base64
 import hashlib
 import http.client
 import json
@@ -28,7 +29,8 @@ import re
 import threading
 import time
 import uuid
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
+from urllib.request import getproxies, proxy_bypass
 from PyQt5 import QtCore
 from PyQt5.QtGui import QBrush, QColor
 from PyQt5.QtWidgets import QWidget, QTableWidgetItem, QHeaderView
@@ -68,13 +70,43 @@ class Client:
         self.host, self.port = u.hostname, u.port or (443 if self.https else 80)
         self.prefix = u.path.rstrip("/")
         self.key, self.timeout = key, timeout
+        self.proxy = self.find_proxy()
+
+    def find_proxy(self):
+        """The proxy from the https_proxy or http_proxy environment variables (honouring no_proxy),
+        as (host, port, headers) or None. Credentials in the proxy URL are sent as Basic auth."""
+        url = getproxies().get("https" if self.https else "http")
+        if not url or proxy_bypass(self.host):
+            return None
+        p = urlsplit(url if "//" in url else "//" + url, scheme="http")
+        if p.scheme != "http" or not p.hostname:
+            return None     # only plain HTTP proxies are supported by http.client
+        headers = {}
+        if p.username is not None:
+            creds = f"{unquote(p.username)}:{unquote(p.password or '')}".encode()
+            headers["Proxy-Authorization"] = "Basic " + base64.b64encode(creds).decode()
+        return p.hostname, p.port or 80, headers
 
     def request(self, method, path, body=None, headers=None, timeout=None):
-        conn_class = http.client.HTTPSConnection if self.https else http.client.HTTPConnection
-        c = conn_class(self.host, self.port, timeout=timeout or self.timeout)
+        timeout = timeout or self.timeout
+        headers = {"Authorization": f"Bearer {self.key}", **(headers or {})}
+        target = self.prefix + path
+        if self.proxy is None:
+            conn_class = http.client.HTTPSConnection if self.https else http.client.HTTPConnection
+            c = conn_class(self.host, self.port, timeout=timeout)
+        elif self.https:
+            # CONNECT tunnel through the proxy, TLS (and its certificate check) is still with the server
+            proxy_host, proxy_port, proxy_headers = self.proxy
+            c = http.client.HTTPSConnection(proxy_host, proxy_port, timeout=timeout)
+            c.set_tunnel(self.host, self.port, headers=proxy_headers)
+        else:
+            # plain HTTP: send the absolute URL to the proxy
+            proxy_host, proxy_port, proxy_headers = self.proxy
+            c = http.client.HTTPConnection(proxy_host, proxy_port, timeout=timeout)
+            target = f"http://{self.host}:{self.port}{target}"
+            headers = {**proxy_headers, **headers}
         try:
-            c.request(method, self.prefix + path, body=body,
-                      headers={"Authorization": f"Bearer {self.key}", **(headers or {})})
+            c.request(method, target, body=body, headers=headers)
             r = c.getresponse()
             raw = r.read()
             retry_after = r.getheader("Retry-After")
