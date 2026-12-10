@@ -33,6 +33,7 @@
 #include "pprzlink/pprzlink_transport.h"
 
 extern void settings_init(void);
+extern void settings_event(void);
 extern int32_t settings_store(void);
 extern int32_t settings_clear(void);
 extern void settings_parse_msg_SETTING(struct link_device *dev, struct transport_tx *trans, uint8_t *buf);
