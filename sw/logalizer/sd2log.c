@@ -1356,22 +1356,19 @@ static void handle_message(FILE *out, msg_db_t *db, conv_state_t *st,
   }
   bool is_tm = (klass == &db->telemetry);
 
-  /* Telemetry is sent by the aircraft, datalink messages are sent to it */
-  uint8_t ac_id = is_tm ? payload[0] : payload[1];
+  /* All messages, datalink ones included, are written by the aircraft itself,
+   * so the sender id of the pprzlink header is its id */
+  uint8_t ac_id = payload[0];
   uint8_t msg_id = payload[3];
   const uint8_t *msg_payload = payload + 4;
   size_t msg_len = (size_t)(len - 4);
 
-  if (is_tm && st->single_ac_id < 0) {
+  if (st->single_ac_id < 0) {
     st->single_ac_id = (int)ac_id;
   }
-  if (is_tm && st->single_ac_id != (int)ac_id) {
+  if (st->single_ac_id != (int)ac_id) {
     st->skipped++;
     return;
-  }
-  /* Datalink messages logged on board belong to this aircraft */
-  if (!is_tm && st->single_ac_id >= 0) {
-    ac_id = (uint8_t)st->single_ac_id;
   }
 
   msg_def_t *m = klass->by_id[msg_id];
