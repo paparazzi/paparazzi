@@ -215,7 +215,8 @@ app sets it, the password is kept); a hotspot that is on uses the new name once 
 Both units should run the same Herelink release: a weak or lossy uplink can come from an old air unit.
 The script compares the firmware of each unit with CubePilot's latest release
 (`herelinkfw.cubepilot.org/{airunit,remoteunit}_last_release_id`) and, when there is a newer one, asks to flash
-it over USB (`-y`: without asking, `--no-firmware`: no check; `--versions` only shows them). That takes a few
+it over USB (`-y`: without asking, `--no-firmware`: no check; `--versions` only shows them). A unit
+whose version is not recognized is only flashed after the question, never with `-y`. That takes a few
 minutes, instead of the update over the radio, which can take hours with a poor link. For the handheld the
 flasher's release (`FRU…`) is only a base image without the Herelink apps: after flashing it shows CubePilot's
 activation/update screen as home screen, which installs the regular release (`RU…`) and the apps. A handheld

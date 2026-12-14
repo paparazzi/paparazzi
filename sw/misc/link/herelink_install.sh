@@ -42,7 +42,7 @@ usage: $(basename "$0") [options]
                     writes every partition (as CubePilot's flasher): settings, pairing and activation are
                     reset. Air unit: 7-12 V and one antenna. Ground unit: on adb, or in fastboot (hold
                     Power + D while switching on), then activate and pair it and run this script again.
-  -y, --yes         do not ask: flash a newer firmware and keep the current name
+  -y, --yes         do not ask: flash a newer firmware (not an unrecognized one) and keep the current name
   -h, --help        show this help
 EOF
 }
@@ -133,19 +133,22 @@ fw_latest() { curl -fsS --max-time 20 "$FW_URL/$(fw_name "$1")_last_release_id" 
 fw_date() { grep -oE '[0-9]{8}$' <<<"$1"; }   # 01YYMMDD, comparable as a number
 # What to do with a unit's firmware: ok, flash (older than the flasher's release), ota (handheld on a regular
 # RU release: CubePilot's System Update keeps it current, the flasher's FRU image is only a base for it) or
-# base (handheld on that base image: activate it, its System Update then installs the regular release and apps)
+# base (handheld on that base image: activate it, its System Update then installs the regular release and apps).
+# unknown when the build of the unit or CubePilot's release id cannot be read: never flashed without asking.
 fw_check() {
-  local kind=$1 build=$2 latest=$3
+  local kind=$1 build=$2 latest=$3 bd ld
+  bd=$(fw_date "$build") ld=$(fw_date "$latest")
   if [ $kind = ground ]; then
-    case $build in
-      RU*) echo ota; return ;;
-      FRU*) [ "$(fw_date "$build")" -ge "$(fw_date "$latest")" ] && { echo base; return; } ;;
-    esac
+    case $build in RU*) echo ota; return ;; esac
   fi
-  if [ -n "$build" ] && [ "$(fw_date "$build")" -ge "$(fw_date "$latest")" ]; then echo ok; else echo flash; fi
+  if [ -z "$bd" ] || [ -z "$ld" ]; then echo unknown; return; fi
+  if [ "$bd" -ge "$ld" ]; then
+    case $kind:$build in ground:FRU*) echo base ;; *) echo ok ;; esac
+  else echo flash; fi
 }
 fw_note() {
   case $1 in
+    unknown) echo "version not recognized, not compared" ;;
     ok) echo "up to date" ;;
     ota) echo "regular release, updated by the handheld's own System Update" ;;
     base) echo "flasher base image: activate the handheld, its System Update then installs the regular release" ;;
@@ -160,7 +163,7 @@ if [ $VERSIONS -eq 1 ]; then
     for s in "${list[@]}"; do
       build=$(fw_build "$s")
       state="latest ${latest:-unknown (no internet?)}"
-      if [ -n "$latest" ] && [ -n "$build" ]; then
+      if [ -n "$latest" ]; then
         st=$(fw_check $kind "$build" "$latest")
         [ $st = flash ] && state="UPDATE AVAILABLE: $latest (run this script with the unit on USB)" \
           || state="$(fw_note $st) ($state)"
@@ -305,9 +308,11 @@ update_ground() {
 # Name of the handheld (device name) and of its Wi-Fi hotspot (through the app, the password is kept).
 # Asked when the script runs in a terminal, prefilled with the unit's current hotspot name (Enter keeps it,
 # a name must be entered when none is set); --name sets it without asking.
+# single quotes for the device's shell (adb shell joins the arguments into one command line)
+sq() { printf "'%s'" "${1//\'/\'\\\'\'}"; }
 hotspot() {   # result data of the app's receiver, $2 the new name (none: only read)
   local out
-  out=$(adb -s "$1" shell am broadcast -n $PKG/.HotspotNameReceiver ${2:+--es name "$(printf %q "$2")"} 2>&1 | tr -d '\r')
+  out=$(adb -s "$1" shell am broadcast -n $PKG/.HotspotNameReceiver ${2:+--es name "$(sq "$2")"} 2>&1 | tr -d '\r')
   sed -n 's/.*data="\(.*\)".*/\1/p' <<<"$out"
   grep -q 'result=1' <<<"$out"
 }
@@ -328,7 +333,7 @@ ground_name() {
     [ -n "$cur" ] && ok "name: $cur (kept)"
     return 0
   fi
-  adb -s "$s" shell settings put global device_name "$(printf %q "$name")" && ok "handheld name: $name" \
+  adb -s "$s" shell settings put global device_name "$(sq "$name")" && ok "handheld name: $name" \
     || fail "handheld name not set"
   if out=$(hotspot "$s" "$name"); then ok "hotspot name: $out"; else fail "hotspot name not set: $out"; fi
 }
@@ -365,6 +370,9 @@ fw_download() {
 # Flash the images of a release on a unit in fastboot, as CubePilot's flasher does, and reboot it
 fw_flash() {
   local fs=$1 img=$2 p part file
+  for file in boot.img system.img; do
+    [ -f "$img/$file" ] || { echo "  [FAIL] no $file in $img: not flashed" >&2; return 1; }
+  done
   for p in $FW_PARTS; do
     part=${p%%:*} file=${p#*:}
     [ -f "$img/$file" ] || continue
@@ -428,18 +436,25 @@ if [ $FIRMWARE -eq 1 ]; then
     if [ $how = adb ]; then
       build=$(fw_build "$s")
       st=$(fw_check $kind "$build" "$latest")
-      if [ $st != flash ]; then
-        echo "Herelink $kind unit $s: firmware $build, $(fw_note $st)"; keep; continue
-      fi
-      echo "Herelink $kind unit $s: firmware ${build:-?} (radio $(fw_radio "$s")), newer release $latest"
-      if [ "$s" != "${s%:5555}" ]; then
-        echo "  on adb over the network: connect its USB cable to flash it"; keep; continue
-      fi
+      case $st in
+        flash) echo "Herelink $kind unit $s: firmware $build (radio $(fw_radio "$s")), newer release $latest" ;;
+        unknown) echo "Herelink $kind unit $s: firmware ${build:-?} (radio $(fw_radio "$s")), $(fw_note $st) with release $latest" ;;
+        *) echo "Herelink $kind unit $s: firmware $build, $(fw_note $st)"; keep; continue ;;
+      esac
+      case $s in *:*)
+        echo "  on adb over the network: connect its USB cable to flash it"; keep; continue ;;
+      esac
     else
+      st=flash
       echo "Herelink $kind unit $s: in fastboot, latest release $latest"
     fi
-    if [ $YES -eq 0 ]; then
-      if [ ! -t 0 ]; then echo "  not flashed (no terminal to ask, -y flashes it)"; keep; continue; fi
+    # an unrecognized version is only flashed when asked in a terminal, never with -y
+    if [ $YES -eq 0 ] || [ $st = unknown ]; then
+      if [ ! -t 0 ] || [ $YES -eq 1 ]; then
+        echo "  not flashed ($([ $st = unknown ] && echo "unknown version: run without -y in a terminal to flash it" || echo "no terminal to ask, -y flashes it"))"
+        keep; continue
+      fi
+      echo "  (--no-firmware skips this firmware check)"
       read -r -p "  Flash $latest? It resets the unit's settings, pairing and activation [y/N] " ans
       [ "$ans" = y ] || [ "$ans" = Y ] || { echo "  firmware kept"; keep; continue; }
     fi
