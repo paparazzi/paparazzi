@@ -206,9 +206,14 @@ PRINT_CONFIG_VAR(INS_EKF2_GNSS_CHECK)
  *  the ground with an accurate GNSS height (vertical accuracy below INS_EKF2_GNSS_ALT_ALIGN_VACC, so not
  *  indoors) that differs more than INS_EKF2_GNSS_ALT_ALIGN_THR, the altitude and the origin altitude are
  *  set to the GNSS height. The barometer offset follows, so the barometer stays the height reference with
- *  the GNSS altitude. It is done again only after another height reset of the EKF. */
+ *  the GNSS altitude. It is done again only after another height reset of the EKF.
+ *  Disabled by default if the flag INS_EKF2_FORCE_NAV_REF is set to TRUE. */
 #ifndef INS_EKF2_GNSS_ALT_ALIGN
+#if INS_EKF2_FORCE_NAV_REF
+#define INS_EKF2_GNSS_ALT_ALIGN FALSE
+#else
 #define INS_EKF2_GNSS_ALT_ALIGN TRUE
+#endif
 #endif
 #ifndef INS_EKF2_GNSS_ALT_ALIGN_THR
 #define INS_EKF2_GNSS_ALT_ALIGN_THR 5.f   ///< GNSS height difference (m) before the altitude is aligned
@@ -1141,6 +1146,8 @@ void ins_ekf2_init(void)
   /* The observation buffers must also hold the GNSS delay, which is not an EKF parameter */
   ekf_params->ekf2_delay_max = math::max((float)INS_EKF2_DELAY_MAX, (float)INS_EKF2_GPS_DELAY);
 
+  ekf_params->ekf2_baro_ctrl = INS_EKF2_BARO_CTRL;
+
   /* Output predictor, as in the PX4 EKF2 module */
   ekf.output_predictor().set_imu_offset(ekf_params->imu_pos_body);
   ekf.output_predictor().set_pos_correction_tc(INS_EKF2_TAU_POS);
@@ -1479,7 +1486,20 @@ static void ins_ekf2_gnss_alt_align(uint64_t time_us)
   float origin_alt;
   ekf.getEkfGlobalOrigin(origin_time, origin_lat, origin_lon, origin_alt);
   ekf2_log_origin_set(time_us, origin_lat, origin_lon, alt);
-  ekf.setEkfGlobalOrigin(origin_lat, origin_lon, alt);
+  if (ekf.setEkfGlobalOrigin(origin_lat, origin_lon, alt)) {
+    int32_t msl = ekf2.ltp_def.lla.alt - ekf2.ltp_def.hmsl; // reuse current MSL separation
+    struct LlaCoor_i lla_pos = {
+      .lat = (int32_t)EM7DEG_OF_DEG(origin_lat),
+      .lon = (int32_t)EM7DEG_OF_DEG(origin_lon),
+      .alt = (int32_t)MM_OF_M(alt)
+    };
+    ltp_def_from_lla_i(&ekf2.ltp_def, &lla_pos);
+    ekf2.ltp_def.hmsl = lla_pos.alt - msl;
+    stateSetLocalOrigin_i(MODULE_INS_EKF2_ID, &ekf2.ltp_def);
+    /* update local ENU coordinates of global waypoints */
+    waypoints_localize_all();
+    ekf2.ltp_stamp = origin_time;
+  }
   aligned = true;
   aligned_reset_count = ekf.get_posD_reset_count();
 #if INS_EKF2_EVENT_MSGS
@@ -1745,7 +1765,7 @@ static void ins_ekf2_publish_attitude(uint64_t time_us)
 /* Update INS based on Baro information */
 static void baro_cb(uint8_t __attribute__((unused)) sender_id, uint32_t stamp, float pressure)
 {
-  if (!ekf2_input_enabled()) {
+  if (!ekf2_input_enabled() || !ekf_params->ekf2_baro_ctrl) {
     return;
   }
   // Calculate the air density
