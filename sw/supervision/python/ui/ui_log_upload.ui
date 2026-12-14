@@ -211,6 +211,8 @@
 <item><widget class="QLineEdit" name="openai_key_edit"><property name="toolTip"><string>The OpenAI API key, or the path of a file holding it (starting with / or ~)</string></property><property name="echoMode"><enum>QLineEdit::Password</enum></property></widget></item>
 <item><widget class="QLabel" name="language_label"><property name="text"><string>Language</string></property></widget></item>
 <item><widget class="QComboBox" name="language_combo"><property name="toolTip"><string>auto: detected per speech segment (e.g. Dutch, English and French mixed), or a language code like en, nl or fr</string></property><property name="editable"><bool>true</bool></property><item><property name="text"><string>auto</string></property></item><item><property name="text"><string>en</string></property></item><item><property name="text"><string>nl</string></property></item><item><property name="text"><string>fr</string></property></item></widget></item>
+<item><widget class="QLabel" name="words_label"><property name="text"><string>Words</string></property></widget></item>
+<item><widget class="QLineEdit" name="words_edit"><property name="toolTip"><string>Extra words for the transcription, comma separated, only for what is still misheard. The names of the flight plans, modes and settings in the logs of the recording, the fixes learned from reviews and common flying words are added automatically.</string></property><property name="placeholderText"><string>names, places (the flight plans and settings are added automatically)</string></property></widget></item>
 </layout></item>
     </layout>
    </item>

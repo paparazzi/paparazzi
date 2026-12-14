@@ -9,7 +9,9 @@ label as the speaker; a speech segment heard louder on another channel (crosstal
 channels are mixed and the labels are the speaker.
 The transcription runs locally with faster-whisper (offline, the model is downloaded once) or with the OpenAI
 API (audio/transcriptions, the audio is sent to OpenAI), chosen in the Audio view. It is kept next to the audio
-file (<name>.transcript.json, and <name>.txt to read), so it runs only once per file.
+file (<name>.transcript.json, and <name>.txt to read), so it runs only once per file. The names of the flight
+plans, modes and settings in the logs of that time are given to it as hints, and the fixes learned from reviewed
+transcripts are applied to the text (vocabulary.py).
 "Per flight" finds the flights like the videos (video_upload.py) and uploads one transcript per flight with the
 margin before and after, of every microphone, linked to the flight(s) the server finds for its time; "Full"
 uploads the transcript of each selected file. With "With audio" the audio is uploaded as well, cut the same way.
@@ -32,6 +34,7 @@ import numpy as np
 
 import log_upload as lu
 import video_upload as vu
+import vocabulary
 
 AUDIO_DIR = os.path.join(lu.LOGS_DIR, "audio")
 NAME_RE = re.compile(r"^(\d\d_\d\d_\d\d__\d\d_\d\d_\d\d)__audio__(.+)\.(opus|flac|ogg|wav)$")
@@ -153,7 +156,8 @@ def transcribe_local(samples, settings, cancel, report, progress):
     model = local_model(settings.get("model") or "small", report)
     language = settings.get("language") or None
     segments, _ = model.transcribe(samples, language=language, multilingual=language is None, vad_filter=True,
-                                   beam_size=5, condition_on_previous_text=False)
+                                   beam_size=5, condition_on_previous_text=False,
+                                   hotwords=settings.get("hints") or None)
     result = []
     for s in segments:      # a generator: transcribed while iterated
         if cancel is not None and cancel.is_set():
@@ -183,6 +187,8 @@ def transcribe_openai(samples, settings, cancel, report, progress):
     fields = {"model": OPENAI_MODEL, "response_format": "verbose_json", "timestamp_granularities[]": "segment"}
     if settings.get("language"):
         fields["language"] = settings["language"]
+    if settings.get("hints"):
+        fields["prompt"] = settings["hints"]
     body = b"".join(f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
                     for k, v in fields.items())
     body += (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="audio.ogg"\r\n'
@@ -215,6 +221,14 @@ def engine_name(settings):
 def transcribe_file(audio, settings, cancel=None, report=print):
     """Transcribe one audio dict (from scan_audio), store and return the transcript dict."""
     engine = transcribe_openai if settings.get("engine") == "openai" else transcribe_local
+    try:
+        hint_text, count = vocabulary.hints(audio["start"], audio["end"], settings.get("words", ""))
+        report(f"Transcription: {audio['name']}, {count} words from the logs as hints")
+    except (OSError, ValueError, RuntimeError) as e:
+        hint_text = ""
+        report(f"Transcription: no words from the logs, {e}")
+    settings = dict(settings, hints=hint_text)
+    fixes = vocabulary.load_fixes()
     samples = decode(audio["path"], audio["channels"])
     per_channel = audio["channels"] > 1 and len(audio["speakers"]) == audio["channels"]
     tracks = [(audio["speakers"][c], c) for c in range(audio["channels"])] if per_channel else \
@@ -232,8 +246,9 @@ def transcribe_file(audio, settings, cancel=None, report=print):
         for start, end, text in engine(mono, settings, cancel, report, progress):
             a, b = int(start * RATE), max(int(end * RATE), int(start * RATE) + 1)
             own = level_db(mono[a:b])
-            if not text or own < SILENCE_DB:
+            if not text or own < SILENCE_DB or vocabulary.is_hint_echo(text, hint_text):
                 continue
+            text = vocabulary.apply_fixes(text, fixes)
             if channel is not None and any(level_db(samples[a:b, c]) > own + CROSSTALK_DB
                                            for c in range(audio["channels"]) if c != channel):
                 continue    # the other pilot, heard on this microphone
@@ -241,7 +256,7 @@ def transcribe_file(audio, settings, cancel=None, report=print):
                              "speaker": speaker, "text": text})
     segments.sort(key=lambda s: s["start"])
     t = {"sig": audio["sig"], "engine": engine_name(settings), "language": settings.get("language") or "auto",
-         "start": audio["start"], "end": audio["end"], "speakers": [s for s, _ in tracks], "segments": segments}
+         "hints": hint_text, "start": audio["start"], "end": audio["end"], "speakers": [s for s, _ in tracks], "segments": segments}
     path = transcript_path(audio["path"])
     with open(path + ".tmp", "w") as f:
         json.dump(t, f, indent=1, ensure_ascii=False)

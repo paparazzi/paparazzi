@@ -1131,11 +1131,13 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.model_combo.setCurrentText(settings.value("log_upload/whisper_model", "small", str))
         self.language_combo.setCurrentText(settings.value("log_upload/transcribe_language", "auto", str))
         self.openai_key_edit.setText(settings.value("log_upload/openai_key", "", str))
+        self.words_edit.setText(settings.value("log_upload/transcribe_words", "", str))
         self.with_audio_check.setChecked(settings.value("log_upload/upload_audio", False, bool))
         self.engine_combo.currentIndexChanged.connect(self.save_transcription_settings)
         self.model_combo.currentTextChanged.connect(self.save_transcription_settings)
         self.language_combo.currentTextChanged.connect(self.save_transcription_settings)
         self.openai_key_edit.editingFinished.connect(self.save_transcription_settings)
+        self.words_edit.editingFinished.connect(self.save_transcription_settings)
         self.with_audio_check.toggled.connect(self.save_transcription_settings)
         self.show_engine()
 
@@ -1145,6 +1147,7 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         settings.setValue("log_upload/whisper_model", self.model_combo.currentText().strip())
         settings.setValue("log_upload/transcribe_language", self.language_combo.currentText().strip())
         settings.setValue("log_upload/openai_key", self.openai_key_edit.text().strip())
+        settings.setValue("log_upload/transcribe_words", self.words_edit.text().strip())
         settings.setValue("log_upload/upload_audio", self.with_audio_check.isChecked())
         settings.sync()
         self.show_engine()
@@ -1159,7 +1162,8 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         return {"engine": "openai" if self.engine_combo.currentIndex() == 1 else "local",
                 "model": self.model_combo.currentText().strip() or "small",
                 "language": "" if language in ("", "auto") else language,
-                "openai_key": self.openai_key_edit.text().strip()}
+                "openai_key": self.openai_key_edit.text().strip(),
+                "words": self.words_edit.text().strip()}
 
     def refresh_audio(self):
         self.scan("audio")
@@ -1689,7 +1693,8 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         for w in (self.period_combo, self.include_label, self.include_transcript_check, self.include_video_check,
                   self.include_audio_check, self.auto_check):
             w.setVisible(flights_view)
-        for w in (self.engine_label, self.engine_combo, self.language_label, self.language_combo):
+        for w in (self.engine_label, self.engine_combo, self.language_label, self.language_combo, self.words_label,
+                  self.words_edit):
             w.setVisible(audio_view)
         openai = self.engine_combo.currentIndex() == 1
         self.model_label.setVisible(audio_view and not openai)

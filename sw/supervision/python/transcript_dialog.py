@@ -4,7 +4,8 @@
 
 Shows the transcribed lines of the flight with the margin, and the lines around it (context, unticked): tick lines
 to extend the transcript, untick them to leave them out, edit the speaker or the text, add or delete lines, play a
-line (only the channel of its speaker). The preview is the text which is uploaded. Saved per flight
+line (only the channel of its speaker). The preview is the text which is uploaded. Word fixes in the edited
+lines are offered as fixes for the next transcripts when saving (vocabulary.py). Saved per flight
 (audio_upload.save_edit), used by Upload missing; "Save and upload" uploads it right away.
 """
 import subprocess
@@ -16,6 +17,7 @@ from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QSpinBox
                              QTableWidgetItem, QHeaderView, QPlainTextEdit, QSplitter, QMessageBox, QAbstractItemView)
 
 import audio_upload as au
+import vocabulary
 
 COLS = ("", "Time", "T", "Speaker", "Text", "")
 GREY = QColor("#9e9e9e")
@@ -144,6 +146,7 @@ class TranscriptDialog(QDialog):
         elif item.column() == 3:
             s["speaker"] = item.text().strip()
         elif item.column() == 4:
+            s.setdefault("heard", s["text"])     # what was transcribed, to learn the fixes from
             s["text"] = item.text().strip()
         self.changed()
 
@@ -267,7 +270,26 @@ class TranscriptDialog(QDialog):
         except OSError:
             QMessageBox.warning(self, "Play", "ffplay is not installed")
 
+    def learn(self):
+        """Offer the word fixes of the edited lines for the next transcriptions (vocabulary.py)."""
+        known = vocabulary.load_fixes()
+        found = {}
+        for s in self.lines:
+            if "heard" in s and s["heard"] != s["text"]:
+                for heard, meant in vocabulary.learn(s["heard"], s["text"]):
+                    if known.get(heard.lower()) != meant:
+                        found[heard] = meant
+                s["heard"] = s["text"]      # asked once per edit
+        if not found:
+            return
+        listing = "\n".join(f"{a}  →  {b}" for a, b in found.items())
+        if QMessageBox.question(self, "Learn these fixes", "Apply these fixes to the next transcripts as well? "
+                                "The corrected words are also given to the transcription as hints.\n\n" + listing) \
+                == QMessageBox.Yes:
+            vocabulary.save_fixes(found)
+
     def save(self):
+        self.learn()
         edit = au.load_edit(self.flight["key"])
         au.save_edit(self.flight["key"], self.lines, edit.get("uploaded") if edit else None)
         self.dirty = False
