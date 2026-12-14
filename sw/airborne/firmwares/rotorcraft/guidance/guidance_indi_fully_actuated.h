@@ -32,6 +32,16 @@
 
 #include "firmwares/rotorcraft/stabilization.h"
 
+/** Roll and pitch setpoints (rad) used when GUIDANCE_INDI_RC_SWITCH_EULER is not set */
+extern float guidance_indi_phi_sp;
+extern float guidance_indi_theta_sp;
+
+/** Set the roll and pitch setpoints (rad), e.g. from the flight plan */
+#define GuidanceIndiSetEulerSp(_phi, _theta) { \
+    guidance_indi_phi_sp = (_phi); \
+    guidance_indi_theta_sp = (_theta); \
+  }
+
 /** Set horizontal thrust from RC
  *  Horizontal is passed as an argument
  */
