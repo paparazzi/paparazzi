@@ -19,22 +19,27 @@ class Arg:
         constant = xml_arg.get("constant")
         return Arg(flag, constant)
 
-    def args(self, ac: Optional[Aircraft] = None) -> List[str]:
-        output = [self.flag] if self.flag is not None else []
-        if self.constant is not None:
-            constant = self.constant
-            if "@AIRCRAFT" in self.constant:
-                constant = self.constant.replace("@AIRCRAFT", ac.name)
-            if "@AC_ID" in self.constant:
+    def resolved(self, ac: Optional[Aircraft] = None) -> Arg:
+        """Copy of this Arg, with @AIRCRAFT and @AC_ID replaced by the aircraft name and id."""
+        constant = self.constant
+        if constant is not None:
+            if "@AIRCRAFT" in constant:
+                constant = constant.replace("@AIRCRAFT", ac.name)
+            if "@AC_ID" in constant:
                 constant = constant.replace("@AC_ID", str(ac.ac_id))
-            output.append(constant)
-        
+        return Arg(self.flag, constant)
+
+    def args(self, ac: Optional[Aircraft] = None) -> List[str]:
+        arg = self.resolved(ac)
+        output = [arg.flag] if arg.flag is not None else []
+        if arg.constant is not None:
+            output.append(arg.constant)
         return output
-    
 
     def to_xml(self) -> ET.Element:
         xml = ET.Element("arg")
-        xml.set("flag", self.flag)
+        if self.flag is not None:
+            xml.set("flag", self.flag)
         if self.constant is not None:
             xml.set("constant", self.constant)
         return xml
@@ -44,12 +49,19 @@ class Arg:
 class Program:
     name: str
     args: List[Arg] = field(default_factory=list)
+    # full command line, as edited by the user. If set, it replaces the tool command and args.
+    command_line: Optional[str] = None
 
     @staticmethod
     def parse(xml_program):
         name = xml_program.get("name")
         args = [Arg.parse(xml_arg) for xml_arg in xml_program.findall("arg")]
-        return Program(name, args)
+        command_line = xml_program.get("command_line")
+        return Program(name, args, command_line)
+
+    def resolved(self, ac: Optional[Aircraft] = None) -> Program:
+        """Copy of this Program, with @AIRCRAFT and @AC_ID replaced in its args."""
+        return Program(self.name, [arg.resolved(ac) for arg in self.args], self.command_line)
 
     @staticmethod
     def from_tool(t: Tool):
@@ -58,8 +70,11 @@ class Program:
     def to_xml(self) -> ET.Element:
         xml: ET._Element = ET.Element("program")
         xml.set("name", self.name)
-        for arg in self.args:
-            xml.append(arg.to_xml())
+        if self.command_line is not None:
+            xml.set("command_line", self.command_line)
+        else:
+            for arg in self.args:
+                xml.append(arg.to_xml())
         return xml
 
 
@@ -89,6 +104,13 @@ class Tool:
     icon: Optional[str]
     args: List[Arg]
     favorite: bool
+    # run the command line by the shell
+    shell: bool = False
+
+    def executable(self) -> str:
+        if self.command.startswith("$"):
+            return self.command[1:]
+        return os.path.join(utils.PAPARAZZI_SRC, self.command)
 
     @staticmethod
     def parse(xml_program) -> Tuple[str, Tool]:
@@ -98,8 +120,9 @@ class Tool:
         if icon is None:
             icon = "default_tool_icon.svg"
         favorite = True if xml_program.get("favorite") is not None else False
+        shell = xml_program.get("shell", "false").lower() == "true"
         args = [Arg.parse(xml_arg) for xml_arg in xml_program.findall("arg")]
-        return name, Tool(name, command, icon, args, favorite)
+        return name, Tool(name, command, icon, args, favorite, shell)
 
 
 def parse_tools(cp) -> Dict[str, Tool]:
