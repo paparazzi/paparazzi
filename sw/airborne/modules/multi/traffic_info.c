@@ -38,18 +38,10 @@
 #include "math/pprz_geodetic_utm.h"
 #include "math/pprz_geodetic_wgs84.h"
 
-#if TRAFFIC_INFO_USE_LOG
-#include "modules/loggers/logger_utils.h"
-#if !USE_CHIBIOS_RTOS
-static FILE* pprzLogFile = NULL;
-
-/* Set the default log path to bebop storage */
-#ifndef TRAFFIC_INFO_FILE_PATH
-#define TRAFFIC_INFO_FILE_PATH /data/ftp/internal_000/acinfo
+#if TRAFFIC_INFO_USE_FLIGHTRECORDER
+#include "modules/loggers/sdlog_chibios.h"
+#include "modules/loggers/pprzlog_tp.h"
 #endif
-
-#endif // !USE_CHIBIOS_RTOS
-#endif // TRAFFIC_INFO_USE_LOG
 
 /* number of ac being tracked */
 uint8_t ti_acs_idx;
@@ -67,8 +59,8 @@ static void send_acinfo_lla(struct transport_tx *trans, struct link_device *dev)
   int16_t course = (int16_t)DeciDegOfRad(stateGetHorizontalSpeedDir_f());
   struct LlaCoor_i* lla = stateGetPositionLla_i();
   uint32_t itow = gps.tow;
-  uint16_t speed = (uint16_t)(stateGetHorizontalSpeedNorm_f()*10.f);
-  int16_t climb = (int16_t)(stateGetSpeedEnu_f()->z*10.f);
+  uint16_t speed = (uint16_t)(CM_OF_M(stateGetHorizontalSpeedNorm_f()));
+  int16_t climb = (int16_t)(CM_OF_M(stateGetSpeedEnu_f()->z));
   int32_t alt = (int32_t)(lla->alt/10);
   uint8_t ac_id = AC_ID;
 
@@ -84,15 +76,11 @@ static void send_acinfo_lla(struct transport_tx *trans, struct link_device *dev)
       &lla->lat, &lla->lon, &alt,
       &itow, &speed, &climb, &ac_id);
 
-#if TRAFFIC_INFO_USE_LOG
-  struct LlaCoor_f* lla_f = stateGetPositionLla_f();
-  struct EnuCoor_f* enu_f = stateGetPositionEnu_f();
-  if (LogFileIsOpen(pprzLogFile)) {
-    LogWrite(pprzLogFile, "S,%d,%d,%.7f,%.7f,%.3f,%.3f,%.3f,%.3f,%d,0\n", // 0 at the end to have same length than receive log lines
-        msg.sender_id, msg.receiver_id,
-        DegOfRad(lla_f->lat), DegOfRad(lla_f->lon), lla_f->alt,
-        enu_f->x, enu_f->y, enu_f->z,
-        itow);
+#if TRAFFIC_INFO_USE_FLIGHTRECORDER
+  if (flightrecorder_sdlog.file != NULL && *(flightrecorder_sdlog.file) != -1) {
+    DOWNLINK_SEND_ACINFO_LLA(pprzlog_tp, flightrecorder_sdlog,
+        &course, &lla->lat, &lla->lon, &alt,
+        &itow, &speed, &climb, &ac_id);
   }
 #endif
 }
@@ -265,15 +253,17 @@ bool parse_acinfo_dl(uint8_t *buf)
   } else {
     return FALSE; // unsupported class
   }
-#if TRAFFIC_INFO_USE_LOG
-  struct LlaCoor_f* lla_f = acInfoGetPositionLla_f(sender_id);
-  struct EnuCoor_f* enu_f = acInfoGetPositionEnu_f(sender_id);
-  if (LogFileIsOpen(pprzLogFile)) {
-    LogWrite(pprzLogFile, "R,%d,%d,%.7f,%.7f,%.3f,%.3f,%.3f,%.3f,%d,%d\n",
-        sender_id, AC_ID,
-        DegOfRad(lla_f->lat), DegOfRad(lla_f->lon), lla_f->alt,
-        enu_f->x, enu_f->y, enu_f->z,
-        itow, gps.tow);
+#if TRAFFIC_INFO_USE_FLIGHTRECORDER
+  struct LlaCoor_i* lla_i = acInfoGetPositionLla_i(sender_id);
+  int32_t alt_i = (int32_t)(lla_i->alt/10);
+  int16_t course_i = (int16_t)(acInfoGetCourse(sender_id));
+  uint16_t speed_i = (uint16_t)(acInfoGetGspeed(sender_id)*10.f);
+  int16_t climb_i = (int16_t)(acInfoGetClimb(sender_id)*10.f);
+  uint32_t itow_i = acInfoGetItow(sender_id);
+  if (flightrecorder_sdlog.file != NULL && *(flightrecorder_sdlog.file) != -1) {
+    DOWNLINK_SEND_ACINFO_LLA(pprzlog_tp, flightrecorder_sdlog,
+        &course_i, &lla_i->lat, &lla_i->lon, &alt_i,
+        &itow_i, &speed_i, &climb_i, &sender_id);
   }
 #endif
   return TRUE;
@@ -597,21 +587,5 @@ void acInfoCalcVelocityEnu_f(uint8_t ac_id)
     ti_acs[ac_nr].enu_vel_f.z = ti_acs[ac_nr].climb;
   }
   SetBit(ti_acs[ac_nr].status, AC_INFO_VEL_ENU_F);
-}
-
-void traffic_info_log_start(void)
-{
-#if TRAFFIC_INFO_USE_LOG
-  LogOpen(pprzLogFile, STRINGIFY(TRAFFIC_INFO_FILE_PATH), NULL);
-#endif
-}
-
-void traffic_info_log_stop(void)
-{
-#if TRAFFIC_INFO_USE_LOG
-  if (LogFileIsOpen(pprzLogFile)) {
-    LogClose(pprzLogFile);
-  }
-#endif
 }
 
