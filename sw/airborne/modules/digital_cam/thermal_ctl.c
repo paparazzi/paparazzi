@@ -34,7 +34,13 @@
 #include "modules/digital_cam/thermal_ctl.h"
 #include "modules/datalink/downlink.h"
 #include "modules/datalink/extra_pprz_dl.h"
+#ifdef THERMAL_WP
+#include "generated/flight_plan.h"
+#include "modules/nav/waypoints.h"
+#endif
+#include <stdbool.h>
 #include <stdio.h>
+#include <math.h>
 #include <string.h>
 
 float thermal_ctl = 0;
@@ -45,7 +51,9 @@ float thermal_threshold = 50;
 #define THERMAL_CTL_REC_ON  2
 #define THERMAL_CTL_REC_OFF 3
 
+#ifndef NB_SPOTS
 #define NB_SPOTS 3
+#endif
 
 struct thermal_spot
 {
@@ -57,10 +65,22 @@ struct thermal_spot
 };
 
 
-struct thermal_spot hottest_spots[3] = {0};
+struct thermal_spot hottest_spots[NB_SPOTS] = {0};
 
 static void thermal_send_draw(struct thermal_spot* spot);
+static void thermal_send_delete(struct thermal_spot* spot);
+#ifdef THERMAL_WP
+static void thermal_move_wp_to_best(void);
+#endif
 static void update_hottests(struct thermal_spot* spot);
+
+/** true when looking for hot spots (threshold >= 0), false for cold spots */
+static inline bool thermal_search_hot(void) { return thermal_threshold >= 0; }
+
+/** true if temperature a is "better" than b (hotter in hot mode, colder in cold mode) */
+static inline bool thermal_is_better(float a, float b) {
+  return thermal_search_hot() ? (a > b) : (a < b);
+}
 
 
 void thermal_ctl_thermal_ctl_handler(float value) {
@@ -86,10 +106,19 @@ void thermal_ctl_thermal_ctl_handler(float value) {
 
 void thermal_ctl_thermal_threshold_handler(float value) {
   thermal_threshold = value;
-  uint8_t kind = value > 0 ? 'h': 'c';
+  uint8_t kind = thermal_search_hot() ? 'h': 'c';
   uint8_t tab[2] = {kind, (uint8_t)fabs(value)};
   uint8_t dst_id = 0;
   DOWNLINK_SEND_PAYLOAD_COMMAND(extra_pprz_tp, EXTRA_DOWNLINK_DEVICE, &dst_id, 2, tab);
+
+  // clear hottest spots list, and remove their shapes from the GCS
+  for (int i=0; i<NB_SPOTS; i++) {
+    if (hottest_spots[i].cluster_idx != 0) {
+      thermal_send_delete(&hottest_spots[i]);
+    }
+    hottest_spots[i].cluster_idx = 0;
+    hottest_spots[i].temp = 0;
+  }
 }
 
 void thermal_clusters_cb(uint8_t* buf)
@@ -116,10 +145,14 @@ void thermal_clusters_cb(uint8_t* buf)
 
   update_hottests(&spot);
   thermal_send_draw(&spot);
+#ifdef THERMAL_WP
+  thermal_move_wp_to_best();
+#endif
 }
 
 static void update_hottests(struct thermal_spot* spot) {
-  int coldest_idx = 0;
+  int empty_idx = -1;
+  int worst_idx = -1;
   for (int i=0; i<NB_SPOTS; i++) {
     struct thermal_spot *hp = &hottest_spots[i];
 
@@ -129,34 +162,91 @@ static void update_hottests(struct thermal_spot* spot) {
       return;
     }
 
-    // find the coldest/hottest amongst the array.
-    if ((hp->temp < hottest_spots[coldest_idx].temp && thermal_threshold > 0) ||
-        (hp->temp > hottest_spots[coldest_idx].temp && thermal_threshold < 0)) {
-      coldest_idx = i;
+    // cluster_idx 0 marks an empty slot
+    if (hp->cluster_idx == 0) {
+      if (empty_idx < 0) { empty_idx = i; }
+      continue;
+    }
+
+    // find the worst stored spot (coldest in hot mode, hottest in cold mode)
+    if (worst_idx < 0 || thermal_is_better(hottest_spots[worst_idx].temp, hp->temp)) {
+      worst_idx = i;
     }
   }
 
-  // the new spot it hotter than the coldest of the array, save it in place of the coldest.
-  // or colder than the hottest.
-  if ((spot->temp > hottest_spots[coldest_idx].temp && thermal_threshold > 0) ||
-      (spot->temp < hottest_spots[coldest_idx].temp && thermal_threshold < 0)) {
-    memcpy(&hottest_spots[coldest_idx], spot, sizeof(struct thermal_spot));
+  // fill an empty slot first
+  if (empty_idx >= 0) {
+    memcpy(&hottest_spots[empty_idx], spot, sizeof(struct thermal_spot));
+    return;
+  }
+
+  // otherwise replace the worst spot if the new one is better
+  if (worst_idx >= 0 && thermal_is_better(spot->temp, hottest_spots[worst_idx].temp)) {
+    memcpy(&hottest_spots[worst_idx], spot, sizeof(struct thermal_spot));
   }
 }
 
+
+#ifdef THERMAL_WP
+/** Move THERMAL_WP to the best stored spot (keeping its altitude).
+ *  waypoint_move_lla sends WP_MOVED immediately over telemetry.
+ */
+static void thermal_move_wp_to_best(void)
+{
+  static int32_t last_lat = 0, last_lon = 0;
+
+  int best_idx = -1;
+  for (int i=0; i<NB_SPOTS; i++) {
+    if (hottest_spots[i].cluster_idx == 0) { continue; }
+    if (best_idx < 0 || thermal_is_better(hottest_spots[i].temp, hottest_spots[best_idx].temp)) {
+      best_idx = i;
+    }
+  }
+  if (best_idx < 0) { return; }
+
+  struct thermal_spot *best = &hottest_spots[best_idx];
+  // only move (and send) when the position actually changed
+  if (best->lat == last_lat && best->lon == last_lon) { return; }
+
+  struct LlaCoor_i lla = {
+    .lat = best->lat,
+    .lon = best->lon,
+    .alt = waypoint_get_lla(THERMAL_WP)->alt,
+  };
+  waypoint_move_lla(THERMAL_WP, &lla);
+  last_lat = best->lat;
+  last_lon = best->lon;
+}
+#endif
 
 static void thermal_send_draw(struct thermal_spot* spot)
 {
   uint8_t color = 0 << 6 | 5 << 3 | 5;  // Transparent, Magenta, Magenta
   uint8_t shape = 0;
   uint8_t status = 0;
-  float radius = 2;
+  float radius = 0.5;
 
   char text[10];
-  int nb_text = snprintf(text, 10, "%.0fC (%d)", spot->temp, spot->count);
+  int nb_text = snprintf(text, sizeof(text), "%.0fC (%d)", spot->temp, spot->count);
+  // snprintf returns the untruncated length: clamp to what was actually written
+  if (nb_text < 0) { nb_text = 0; }
+  if (nb_text > (int)sizeof(text) - 1) { nb_text = sizeof(text) - 1; }
 
   DOWNLINK_SEND_DRAW(DefaultChannel, DefaultDevice, &spot->cluster_idx, &color, &shape,
       &status, &radius, 1, &spot->lat, 1, &spot->lon, nb_text, text);
+}
+
+
+static void thermal_send_delete(struct thermal_spot* spot)
+{
+  uint8_t color = 0;
+  uint8_t shape = 0;
+  uint8_t status = 1;  // delete
+  float radius = 0;
+  char text[1] = {0};
+
+  DOWNLINK_SEND_DRAW(DefaultChannel, DefaultDevice, &spot->cluster_idx, &color, &shape,
+      &status, &radius, 1, &spot->lat, 1, &spot->lon, 0, text);
 }
 
 
@@ -165,7 +255,7 @@ void thermal_cluster_periodic() {
 
   if (hottest_spots[hottest_idx].cluster_idx != 0) {
     thermal_send_draw(&hottest_spots[hottest_idx]);
-    hottest_idx = (hottest_idx + 1) % NB_SPOTS;
   }
+  hottest_idx = (hottest_idx + 1) % NB_SPOTS;
 }
 

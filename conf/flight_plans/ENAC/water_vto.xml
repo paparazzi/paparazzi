@@ -1,0 +1,148 @@
+<?xml version="1.0"?>
+<!DOCTYPE flight_plan SYSTEM "../flight_plan.dtd">
+<flight_plan alt="148" ground_alt="146" lat0="43.5640917" lon0="1.4829201" wp_frame="ltp" max_dist_from_home="20" name="Rotorcraft Basic (Enac)" security_height="0.3">
+  <header>
+    #include "autopilot.h"
+
+    #define FP_NONE    0
+    #define FP_WATER   1
+
+  </header>
+  <waypoints>
+    <waypoint name="HOME" x="0.0" y="0.0"/>
+    <waypoint name="CLIMB" x="0.0" y="1.0"/>
+    <waypoint name="STDBY" x="-1.0" y="0.0" height="3.0"/>
+    <waypoint name="TD" x="0" y="-0" height="3.0"/>
+
+    <waypoint name="SRC1" x="1.5" y="0"/>
+    <waypoint name="SRC2" x="-3" y="-1"/>
+    <waypoint name="WATER" x="1.5" y="0"/>
+    <waypoint name="DROP" x="-2.5" y="2"/>
+
+    <waypoint name="_N1" x="4.5" y="5.2"/>
+    <waypoint name="_N2" x="4.5" y="-5.2"/>
+    <waypoint name="_N3" x="-4.5" y="-5.2"/>
+    <waypoint name="_N4" x="-4.5" y="5.2"/>
+
+    <waypoint name="_HERE" x="0" y="0"/>
+  </waypoints>
+
+  <sectors>
+    <sector color="red" name="Net">
+      <corner name="_N1"/>
+      <corner name="_N2"/>
+      <corner name="_N3"/>
+      <corner name="_N4"/>
+    </sector>
+  </sectors>
+  <variables>
+    <variable init="0" type="int" var="mission_nb"/>
+    <variable init="3." var="goto_height" min="1." max="8." step="0.1"/>
+    <variable init="1." var="goto_speed" min="0.2" max="2." step="0.1"/>
+    <variable init="1.6" var="water_height" min="0." max="5." step="0.1"/>
+    <variable init="2.0" var="drop_height" min="0." max="5." step="0.1"/>
+    <variable init="1." var="water_speed" min="0.5" max="10." step="0.1"/>
+    <variable init="-0.4" var="water_descent" min="-1.5" max="-0.1" step="0.01"/>
+    <variable init="15." var="water_duration" min="1." max="60." step="1."/>
+    <variable init="25." var="water_timeout" min="10." max="120." step="1."/>
+    <variable init="15." var="water_purge" min="1." max="60." step="1."/>
+    <variable init="2" type="int" var="lap_nb" min="1" max="5" step="1"/>
+    <variable init="0" type="int" var="lap_count"/>
+  </variables>
+  <modules>
+    <module name="pump_control"/>
+  </modules>
+
+  <blocks>
+    <block name="Wait GPS">
+      <call_once fun="NavKillThrottle()"/>
+      <while cond="!GpsFixValid()"/>
+    </block>
+    <block name="Holding point">
+      <call_once fun="NavKillThrottle()"/>
+      <attitude pitch="0" roll="0" throttle="0" vmode="throttle" until="FALSE"/>
+    </block>
+    <block name="Start Engine">
+      <call_once fun="NavResurrect()"/>
+      <attitude pitch="0" roll="0" throttle="0" vmode="throttle" until="FALSE"/>
+    </block>
+    <block name="Takeoff" strip_button="Takeoff" strip_icon="takeoff.png">
+      <exception cond="stateGetPositionEnu_f() @DEREF z @GT 1.0 @AND mission_nb == FP_NONE" deroute="Standby"/>
+      <exception cond="stateGetPositionEnu_f() @DEREF z @GT 1.0 @AND mission_nb == FP_WATER" deroute="Move source"/>
+      <call_once fun="NavSetWaypointHere(WP_TD)"/>
+      <call_once fun="NavResurrect()"/>
+      <attitude pitch="0" roll="0" throttle="0.1" vmode="throttle" until="stage_time @GT 2"/>
+      <call_once fun="NavSetWaypointHere(WP_STDBY)"/>
+      <stay vmode="climb" climb="nav.climb_vspeed" wp="STDBY"/> 
+    </block>
+    <block name="Standby" strip_button="Standby" strip_icon="home.png">
+      <set var="mission_nb" value="FP_NONE"/>
+      <stay wp="STDBY"/>
+    </block>
+    <block group="mission" name="Start Water" strip_button="Water">
+      <set var="mission_nb" value="FP_WATER"/>
+      <set var="lap_count" value="0"/>
+      <deroute block="Takeoff"/>
+    </block>
+
+
+    <block name="Move source">
+      <!-- first lap from SRC1, next laps from SRC2 -->
+      <call_once fun="waypoint_position_copy(WP_WATER, (lap_count == 0) ? WP_SRC1 : WP_SRC2)"/>
+      <deroute block="Goto Water"/>
+    </block>
+    <block name="Goto Water">
+      <exception cond="lap_count @GEQ lap_nb" deroute="land"/>
+      <set var="mission_nb" value="FP_NONE"/>
+      <call_once fun="NavSetWaypointHere(WP__HERE)"/>
+      <call_once fun="guidance_h_SetMaxSpeed(goto_speed)"/>
+      <stay wp="_HERE" until="stage_time @GT 3" height="goto_height"/>
+      <go wp="WATER" from="_HERE" hmode="route" height="goto_height" approaching_time="2"/>
+      <deroute block="Fill Tank"/>
+    </block>
+    <block name="Fill Tank" on_exit="pump_stop()">
+      <call_once fun="guidance_h_SetMaxSpeed(water_speed)"/>
+      <stay wp="WATER" height="goto_height" until="stage_time @GT 5"/>
+      <stay wp="WATER" vmode="climb" climb="water_descent" until="GetPosHeight() @LT water_height + 0.2"/>
+      <stay wp="WATER" height="water_height" until="stage_time @GT 1"/>
+      <call_once fun="pump_activate()"/>
+      <stay wp="WATER" height="water_height" until="pump_done(water_duration, water_timeout)"/>
+      <deroute block="Goto Water Drop"/>
+    </block>
+    <block name="Goto Water Drop">
+      <call_once fun="NavSetWaypointHere(WP__HERE)"/>
+      <call_once fun="guidance_h_SetMaxSpeed(goto_speed)"/>
+      <stay wp="_HERE" until="stage_time @GT 3" height="goto_height"/>
+      <go wp="DROP" from="_HERE" hmode="route" height="goto_height" approaching_time="2"/>
+      <deroute block="Drop Water"/>
+    </block>
+    <block name="Drop Water" on_exit="pump_stop()">
+      <call_once fun="guidance_h_SetMaxSpeed(water_speed)"/>
+      <stay wp="DROP" height="goto_height" until="stage_time @GT 3"/>
+      <stay wp="DROP" vmode="climb" climb="water_descent" until="GetPosHeight() @LT drop_height + 0.2"/>
+      <call_once fun="pump_purge()"/>
+      <stay wp="DROP" height="drop_height" until="stage_time @GT water_purge"/>
+      <stay wp="DROP" until="stage_time @GT 1" height="goto_height"/>
+      <set var="lap_count" value="lap_count+1"/>
+      <deroute block="Move source"/>
+    </block>
+
+
+    <block name="land here" strip_button="Land Here" strip_icon="land-right.png">
+      <call_once fun="NavSetWaypointHere(WP_TD)"/>
+    </block>
+    <block name="land">
+      <go wp="TD"/>
+    </block>
+    <block name="flare">
+      <!--exception cond="NavDetectGround()" deroute="Holding point"/-->
+      <exception cond="!nav_is_in_flight()" deroute="landed"/>
+      <!--call_once fun="NavStartDetectGround()"/-->
+      <stay climb="nav.descend_vspeed" vmode="climb" wp="TD"/>
+    </block>
+    <block name="landed">
+      <call_once fun="NavKillThrottle()"/>
+      <attitude pitch="0" roll="0" throttle="0" vmode="throttle" until="FALSE"/>
+    </block>
+  </blocks>
+</flight_plan>
