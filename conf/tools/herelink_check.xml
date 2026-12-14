@@ -1,0 +1,9 @@
+<program command="sw/misc/link/herelink_check.sh" name="Herelink Check">
+  <doc>
+    <description>
+      Only checks the Herelink link to Paparazzi: laptop address, ping, router and keep-awake on the handheld, versions, link agent and telemetry. It does not start or restart anything.
+    </description>
+    <usage>usage: herelink_check.sh [usb|wifi|net] [--wait SECONDS]</usage>
+    <option flag="--wait SECONDS" description="how long to wait for Paparazzi's link agent and telemetry (default 15 s)"/>
+  </doc>
+</program>

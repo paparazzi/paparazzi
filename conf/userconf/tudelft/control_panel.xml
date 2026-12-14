@@ -118,10 +118,6 @@
       <program name="Server"/>
       <program name="Messages"/>
       <program name="PprzGCS"/>
-      <program name="Herelink PprzLink Router">
-        <arg flag="-e udp://192.168.0.11:5242:192.168.0.10:5243"/>
-        <arg flag="-e udp://0.0.0.0:4243:192.168.43.255:4242"/>
-      </program>
     </session>
 
     <session name="Flight UDP Optitrack + Joystick">
@@ -142,15 +138,27 @@
       </program>
     </session>
 
-    <session name="Flight UDP/WiFi">
-      <program name="Server"/>
-      <program name="PprzGCS"/>
+    <session name="Flight UDP Herelink USB">
       <program name="Data Link">
         <arg flag="-udp"/>
       </program>
-      <program name="Herelink PprzLink Router">
-        <arg flag="-e udp://192.168.0.11:5242:192.168.0.10:5243"/>
-        <arg flag="-e udp://0.0.0.0:4243:192.168.43.255:4242"/>
+      <program name="Server"/>
+      <program name="Messages"/>
+      <program name="PprzGCS"/>
+      <program name="Herelink USB">
+        <arg flag="--wait" constant="30"/>
+      </program>
+    </session>
+
+    <session name="Flight UDP Herelink WiFi">
+      <program name="Data Link">
+        <arg flag="-udp"/>
+      </program>
+      <program name="Server"/>
+      <program name="Messages"/>
+      <program name="PprzGCS"/>
+      <program name="Herelink WiFi">
+        <arg flag="--wait" constant="30"/>
       </program>
     </session>
 
@@ -358,9 +366,734 @@
       </program>
       <program name="Server"/>
       <program name="Messages"/>
-      <program name="Herelink PprzLink Router">
-	<arg flag="-e udp://192.168.0.11:5242:192.168.0.10:5243"/>
-	<arg flag="-e udp://0.0.0.0:4243:192.168.43.255:4242"/>
+      <program name="RotWingStatus"/>
+    </session>
+
+    <session name="Accelo only Debug Graphs">
+      <program name="Real-time Plotter">
+        <arg flag="-t" constant="'Accel"/>
+        <arg flag="RAW'"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-g" constant="'640x600+0+0'"/>
+        <arg flag="-c" constant="'*:telemetry:IMU_ACCEL_RAW:ax'"/>
+        <arg flag="-c" constant="'*:telemetry:IMU_ACCEL_RAW:ay'"/>
+        <arg flag="-c" constant="'*:telemetry:IMU_ACCEL_RAW:az'"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-t" constant="'Accel"/>
+        <arg flag="SCALED'"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-g" constant="'640x600+640+0'"/>
+        <arg flag="-c" constant="'*:telemetry:IMU_ACCEL:ax'"/>
+        <arg flag="-c" constant="'*:telemetry:IMU_ACCEL:ay'"/>
+        <arg flag="-c" constant="'*:telemetry:IMU_ACCEL:az'"/>
+      </program>
+    </session>
+
+    <session name="Debug Graphs">
+      <program name="Real-time Plotter">
+        <arg flag="-t" constant="phi"/>
+        <arg flag="-u" constant="0.1"/>
+        <arg flag="-c" constant="'*:telemetry:ATTITUDE:phi'"/>
+        <arg flag="-c" constant="'*:telemetry:DESIRED:roll'"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-t" constant="theta"/>
+        <arg flag="-u" constant="0.1"/>
+        <arg flag="-c" constant="'*:telemetry:ATTITUDE:theta'"/>
+        <arg flag="-c" constant="'*:telemetry:DESIRED:pitch'"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-t" constant="speed"/>
+        <arg flag="-u" constant="0.1"/>
+        <arg flag="-c" constant="'*:telemetry:AIRSPEED:airspeed'"/>
+        <arg flag="-c" constant="'*:telemetry:AIRSPEED:airspeed_sp'"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-t" constant="altitude"/>
+        <arg flag="-u" constant="0.1"/>
+        <arg flag="-c" constant="'*:telemetry:ESTIMATOR:z'"/>
+        <arg flag="-c" constant="'*:telemetry:DESIRED:altitude'"/>
+      </program>
+    </session>
+
+    <session name="Flight Optitrack nB">
+      <program name="PprzGCS"/>
+      <program name="Server">
+        <arg flag=""/>
+      </program>
+      <program name="Messages"/>
+      <program name="Data Link">
+        <arg flag="-udp"/>
+      </program>
+      <program name="Herelink USB"/>
+      <program name="UnifiedMoCap">
+        <arg flag="optitrack"/>
+        <arg flag="ivy"/>
+        <arg flag="--publish_frequency" constant="100"/>
+        <arg flag="--coordinate_system" constant="enu"/>
+        <arg flag="--coordinate_north" constant="far"/>
+        <arg flag="--long_edge" constant="right"/>
+        <arg flag="--craft_noses" constant="right"/>
+        <arg flag="--streaming_ids" constant="4"/>
+        <arg flag="--ac_id" constant="46"/>
+      </program>
+      <program name="Real-time Plotter"/>
+      <program name="Real-time Plotter"/>
+    </session>
+
+    <session name="Flight USB-serial Redundant">
+      <program name="Server"/>
+      <program name="PprzGCS"/>
+      <program name="Data Link">
+        <arg flag="-d" constant="/dev/ttyUSB0"/>
+        <arg flag="-id" constant="1"/>
+        <arg flag="-redlink"/>
+      </program>
+      <program name="Data Link">
+        <arg flag="-d" constant="/dev/ttyUSB1"/>
+        <arg flag="-id" constant="2"/>
+        <arg flag="-redlink"/>
+      </program>
+      <program name="Link Combiner"/>
+    </session>
+
+    <session name="Flight_optitrack_udp_rw3c">
+      <program name="PprzGCS"/>
+      <program name="Server">
+        <arg flag=""/>
+      </program>
+      <program name="Messages"/>
+      <program name="Data Link">
+        <arg flag="-udp"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="theta"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:att[1]"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:att_ref[1]"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="phi"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:att[0]"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:att_ref[0]"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="psi"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:att[2]"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:att_ref[2]"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="u"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:u[0]"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:u[1]"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:u[2]"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:u[3]"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:u[4]"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag=""/>
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="nu_guidance"/>
+        <arg flag="-c" constant="*:telemetry:WLS_V:v[0]"/>
+        <arg flag="-c" constant="*:telemetry:WLS_V:v[1]"/>
+        <arg flag="-c" constant="*:telemetry:WLS_V:v[2]"/>
+        <arg flag=""/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag=""/>
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="nu_stabilization"/>
+        <arg flag=""/>
+        <arg flag="-c" constant="*:telemetry:WLS_V:v[3]"/>
+        <arg flag="-c" constant="*:telemetry:WLS_V:v[4]"/>
+        <arg flag="-c" constant="*:telemetry:WLS_V:v[5]"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="POS_N"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:pos_N_ref"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:pos_N"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="POS_E"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:pos_E_ref"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:pos_E"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="POS_D"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:pos_D_ref"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:pos_D"/>
+      </program>
+      <program name="UnifiedMoCap">
+        <arg flag="optitrack"/>
+        <arg flag="ivy"/>
+        <arg flag="--publish_frequency" constant="100"/>
+        <arg flag="--coordinate_system" constant="enu"/>
+        <arg flag="--coordinate_north" constant="far"/>
+        <arg flag="--long_edge" constant="right"/>
+        <arg flag="--craft_noses" constant="right"/>
+        <arg flag="--streaming_ids" constant="3"/>
+        <arg flag="--ac_id" constant="25"/>
+      </program>
+    </session>
+
+    <session name="Flight_udp_rw3c">
+      <program name="PprzGCS"/>
+      <program name="Server"/>
+      <program name="Messages"/>
+      <program name="Data Link">
+        <arg flag="-udp"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="theta"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:att[1]"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:att_ref[1]"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="phi"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:att[0]"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:att_ref[0]"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="psi"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:att[2]"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:att_ref[2]"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="PITCH_CTRL"/>
+        <arg flag="-c" constant="*:telemetry:ACTUATOR_STATE:u[0]"/>
+        <arg flag="-c" constant="*:telemetry:ACTUATOR_STATE:u[2]"/>
+        <arg flag="-c" constant="*:telemetry:ACTUATOR_STATE:u[5]"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="MOTORS"/>
+        <arg flag="-c" constant="*:telemetry:ACTUATOR_STATE:u[0]"/>
+        <arg flag="-c" constant="*:telemetry:ACTUATOR_STATE:u[1]"/>
+        <arg flag="-c" constant="*:telemetry:ACTUATOR_STATE:u[2]"/>
+        <arg flag="-c" constant="*:telemetry:ACTUATOR_STATE:u[3]"/>
+        <arg flag="-c" constant="*:telemetry:ACTUATOR_STATE:u[4]"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag=""/>
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="nu_guidance"/>
+        <arg flag="-c" constant="*:telemetry:WLS_V:v[0]"/>
+        <arg flag="-c" constant="*:telemetry:WLS_V:v[1]"/>
+        <arg flag="-c" constant="*:telemetry:WLS_V:v[2]"/>
+        <arg flag=""/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag=""/>
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="nu_stabilization"/>
+        <arg flag=""/>
+        <arg flag="-c" constant="*:telemetry:WLS_V:v[3]"/>
+        <arg flag="-c" constant="*:telemetry:WLS_V:v[4]"/>
+        <arg flag="-c" constant="*:telemetry:WLS_V:v[5]"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="POS_N"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:pos_N_ref"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:pos_N"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="POS_E"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:pos_E_ref"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:pos_E"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="POS_D"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:pos_D_ref"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:pos_D"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="u"/>
+        <arg flag="-c" constant="*:telemetry:ACTUATOR_STATE:u[5]"/>
+        <arg flag="-c" constant="*:telemetry:ACTUATOR_STATE:u[6]"/>
+        <arg flag="-c" constant="*:telemetry:ACTUATOR_STATE:u[7]"/>
+        <arg flag="-c" constant="*:telemetry:ACTUATOR_STATE:u[8]"/>
+      </program>
+    </session>
+
+    <session name="HITL">
+      <program name="Hardware in the Loop">
+        <arg flag="-a" constant="@AIRCRAFT"/>
+        <arg flag="-t" constant="hitl"/>
+      </program>
+      <program name="PprzGCS"/>
+      <program name="Data Link">
+        <arg flag="-s" constant="57600"/>
+      </program>
+      <program name="Server"/>
+    </session>
+
+    <session name="PlusQuad_PI_light">
+      <program name="PprzGCS"/>
+      <program name="Server">
+        <arg flag=""/>
+      </program>
+      <program name="Messages"/>
+      <program name="Data Link">
+        <arg flag="-udp"/>
+      </program>
+      <program name="UnifiedMoCap">
+        <arg flag="optitrack"/>
+        <arg flag="ivy"/>
+        <arg flag="--publish_frequency" constant="100"/>
+        <arg flag="--coordinate_system" constant="enu"/>
+        <arg flag="--coordinate_north" constant="far"/>
+        <arg flag="--long_edge" constant="right"/>
+        <arg flag="--craft_noses" constant="right"/>
+        <arg flag="--streaming_ids" constant="2"/>
+        <arg flag="--ac_id" constant="13"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="POS_N"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:pos_N_ref"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:pos_N"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="POS_E"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:pos_E_ref"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:pos_E"/>
+      </program>
+    </session>
+
+    <session name="PlusQuad_XBee">
+      <program name="PprzGCS"/>
+      <program name="Server">
+        <arg flag=""/>
+      </program>
+      <program name="Messages"/>
+      <program name="Data Link">
+        <arg flag="-d" constant="/dev/ttyUSB0"/>
+        <arg flag="-s" constant="115200"/>
+      </program>
+      <program name="UnifiedMoCap">
+        <arg flag="optitrack"/>
+        <arg flag="ivy"/>
+        <arg flag="--publish_frequency" constant="100"/>
+        <arg flag="--coordinate_system" constant="enu"/>
+        <arg flag="--coordinate_north" constant="far"/>
+        <arg flag="--long_edge" constant="right"/>
+        <arg flag="--craft_noses" constant="right"/>
+        <arg flag="--streaming_ids" constant="3"/>
+        <arg flag="--ac_id" constant="25"/>
+      </program>
+    </session>
+
+    <session name="PlusQuad_nB_optitrack">
+      <program name="PprzGCS"/>
+      <program name="Server">
+        <arg flag=""/>
+      </program>
+      <program name="Messages"/>
+      <program name="Data Link">
+        <arg flag="-udp"/>
+      </program>
+      <program name="UnifiedMoCap">
+        <arg flag="optitrack"/>
+        <arg flag="ivy"/>
+        <arg flag="--publish_frequency" constant="100"/>
+        <arg flag="--coordinate_system" constant="enu"/>
+        <arg flag="--coordinate_north" constant="far"/>
+        <arg flag="--long_edge" constant="right"/>
+        <arg flag="--craft_noses" constant="right"/>
+        <arg flag="--streaming_ids" constant="4"/>
+        <arg flag="--ac_id" constant="49"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="POS_N"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:pos_N_ref"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:pos_N"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="POS_E"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:pos_E_ref"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:pos_E"/>
+      </program>
+    </session>
+
+    <session name="PlusQuad_nB_optitrack_v2">
+      <program name="PprzGCS"/>
+      <program name="Server">
+        <arg flag=""/>
+      </program>
+      <program name="Messages"/>
+      <program name="Data Link">
+        <arg flag="-udp"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="POS_N"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:pos_N_ref"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:pos_N"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="POS_E"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:pos_E_ref"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:pos_E"/>
+      </program>
+      <program name="Herelink USB"/>
+    </session>
+
+    <session name="RW3C_Simulation">
+      <program name="PprzGCS"/>
+      <program name="Server">
+        <arg flag="-n"/>
+      </program>
+      <program name="Messages"/>
+      <program name="Joystick">
+        <arg flag="-d" constant="1"/>
+        <arg flag="-ac" constant="RW3C_DePonti_Simulation"/>
+        <arg flag="radiomaster_tx12.xml"/>
+      </program>
+      <program name="Data Link">
+        <arg flag="-udp"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="theta"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:att[1]"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:att_ref[1]"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="phi"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:att[0]"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:att_ref[0]"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="psi"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:att[2]"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:att_ref[2]"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="u"/>
+        <arg flag="-c" constant="*:telemetry:ACTUATOR_STATE:u[0]"/>
+        <arg flag="-c" constant="*:telemetry:ACTUATOR_STATE:u[1]"/>
+        <arg flag="-c" constant="*:telemetry:ACTUATOR_STATE:u[2]"/>
+        <arg flag="-c" constant="*:telemetry:ACTUATOR_STATE:u[3]"/>
+        <arg flag="-c" constant="*:telemetry:ACTUATOR_STATE:u[4]"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag=""/>
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="nu_guidance"/>
+        <arg flag="-c" constant="*:telemetry:WLS_V:v[0]"/>
+        <arg flag="-c" constant="*:telemetry:WLS_V:v[1]"/>
+        <arg flag="-c" constant="*:telemetry:WLS_V:v[2]"/>
+        <arg flag=""/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag=""/>
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="nu_stabilization"/>
+        <arg flag=""/>
+        <arg flag="-c" constant="*:telemetry:WLS_V:v[3]"/>
+        <arg flag="-c" constant="*:telemetry:WLS_V:v[4]"/>
+        <arg flag="-c" constant="*:telemetry:WLS_V:v[5]"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="Pitch_rate"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:angular_rate[1]"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:angular_rate_ref[1]"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="Roll_rate"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:angular_rate[0]"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:angular_rate_ref[0]"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="Pitch_acc"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:angular_accel[1]"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:angular_accel_ref[1]"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="Roll_acc"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:angular_accel[0]"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:angular_accel_ref[0]"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="POS_N"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:pos_N_ref"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:pos_N"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="POS_E"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:pos_E_ref"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:pos_E"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="POS_D"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:pos_D_ref"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:pos_D"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="VEL_N"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:vel_N_ref"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:vel_N"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="VEL_E"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:vel_E_ref"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:vel_E"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="VEL_D"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:vel_D_ref"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:vel_D"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="ACC_N"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:acc_N_ref"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:acc_N"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="ACC_E"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:acc_E_ref"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:acc_E"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="ACC_D"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:acc_D_ref"/>
+        <arg flag="-c" constant="*:telemetry:GUIDANCE:acc_D"/>
+      </program>
+      <program name="Environment Simulator"/>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="u"/>
+        <arg flag="-c" constant="*:telemetry:ACTUATOR_STATE:u[5]"/>
+        <arg flag="-c" constant="*:telemetry:ACTUATOR_STATE:u[6]"/>
+        <arg flag="-c" constant="*:telemetry:ACTUATOR_STATE:u[7]"/>
+        <arg flag="-c" constant="*:telemetry:ACTUATOR_STATE:u[8]"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="u"/>
+        <arg flag="-c" constant="*:telemetry:ROTATING_WING_STATE:wing_angle_deg_sp"/>
+        <arg flag="-c" constant="*:telemetry:ROTATING_WING_STATE:wing_angle_deg"/>
+      </program>
+    </session>
+
+    <session name="sim_quad_simple">
+      <program name="PprzGCS"/>
+      <program name="Server">
+        <arg flag="-n"/>
+      </program>
+      <program name="Messages"/>
+      <program name="Joystick">
+        <arg flag="-d" constant="1"/>
+        <arg flag="-ac" constant="RW3C_DePonti_Simulation"/>
+        <arg flag="radiomaster_tx12.xml"/>
+      </program>
+      <program name="Data Link">
+        <arg flag="-udp"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="u"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:u[0]"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:u[1]"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:u[2]"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:u[3]"/>
+        <arg flag=""/>
+        <arg flag="-g" constant="1050x300+0+900"/>
+      </program>
+    </session>
+
+    <session name="sim_rw3c_nB">
+      <program name="PprzGCS"/>
+      <program name="Server">
+        <arg flag="-n"/>
+      </program>
+      <program name="Messages"/>
+      <program name="Joystick">
+        <arg flag="-d" constant="1"/>
+        <arg flag="-ac" constant="RW3C_nB_sim"/>
+        <arg flag="radiomaster_tx12.xml"/>
+      </program>
+      <program name="Data Link">
+        <arg flag="-udp"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="u"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:u[0]"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:u[1]"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:u[2]"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:u[3]"/>
+        <arg flag=""/>
+        <arg flag="-g" constant="1050x300+0+900"/>
+      </program>
+    </session>
+
+    <session name="sim_rw3c_simple">
+      <program name="PprzGCS"/>
+      <program name="Server">
+        <arg flag="-n"/>
+      </program>
+      <program name="Messages"/>
+      <program name="Joystick">
+        <arg flag="-d" constant="1"/>
+        <arg flag="-ac" constant="RW3C_DePonti_Simulation"/>
+        <arg flag="radiomaster_tx12.xml"/>
+      </program>
+      <program name="Data Link">
+        <arg flag="-udp"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="theta"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:att[1]:57.325"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:att_ref[1]:57.325"/>
+        <arg flag="-c" constant="45"/>
+        <arg flag="-c"/>
+        <arg flag="-45"/>
+        <arg flag="-g" constant="1050x300+0+300"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="phi"/>
+        <arg flag="-c" constant="45"/>
+        <arg flag="-c"/>
+        <arg flag="-45"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:att[0]:57.325"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:att_ref[0]:57.325"/>
+        <arg flag="-g" constant="1050x300+0+0"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="psi"/>
+        <arg flag="-c" constant="180"/>
+        <arg flag="-c"/>
+        <arg flag="-180"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:att[2]:57.325"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:att_ref[2]:57.325"/>
+        <arg flag="-g" constant="1050x300+0+600"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="u"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:u[0]"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:u[1]"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:u[2]"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:u[3]"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:u[4]"/>
+        <arg flag=""/>
+        <arg flag="-g" constant="1050x300+0+900"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="u"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:u[5]"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:u[6]"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:u[7]"/>
+        <arg flag="-c" constant="*:telemetry:STAB_ATTITUDE:u[8]"/>
+        <arg flag="-g" constant="1050x300+0+1200"/>
+      </program>
+      <program name="Real-time Plotter">
+        <arg flag="-m" constant="1000"/>
+        <arg flag="-u" constant="0.05"/>
+        <arg flag="-t" constant="Skew"/>
+        <arg flag="-c" constant="*:telemetry:ROTATING_WING_STATE:meas_skew_angle"/>
+        <arg flag="-c" constant="*:telemetry:ROTATING_WING_STATE:sp_skew_angle"/>
+        <arg flag="-g" constant="1050x300+0+1500"/>
+      </program>
+      <program name="Environment Simulator"/>
+      <program name="Real-time Plotter">
+        <arg flag="-g" constant="1050x300+0+1000"/>
       </program>
       <program name="RotWingStatus"/>
     </session>

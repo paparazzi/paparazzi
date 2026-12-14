@@ -1,0 +1,9 @@
+<program command="sw/misc/link/herelink_wifi.sh" name="Herelink WiFi">
+  <doc>
+    <description>
+      Switches the Wi-Fi hotspot on the Herelink handheld over adb if needed (needs the USB cable), waits for the laptop's address, then checks the whole link (herelink_check.sh).
+    </description>
+    <usage>usage: herelink_tether.sh usb|wifi [--wait SECONDS]   (or herelink_usb.sh / herelink_wifi.sh)</usage>
+    <option flag="--wait SECONDS" description="how long to wait for Paparazzi's link agent and telemetry (default 20 s)"/>
+  </doc>
+</program>

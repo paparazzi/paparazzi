@@ -16,7 +16,20 @@ while [ $# -gt 0 ]; do
   case "$1" in
     usb|wifi|net) MODE=$1; shift ;;
     --wait) WAIT=${2:?--wait needs seconds}; shift 2 ;;
-    -h|--help) sed -n '2,9p' "$0"; exit 0 ;;
+    -h|--help) cat <<'HELP'
+usage: herelink_check.sh [usb|wifi|net] [--wait SECONDS]
+
+Check that the Herelink link to Paparazzi is healthy. Only checks: it does not start or restart anything.
+Exit code 0 when everything needed for telemetry is OK.
+
+positional arguments:
+  usb|wifi|net    usb: USB tethering, wifi: the handheld's hotspot, net: same Wi-Fi network (default: detected)
+
+options:
+  -h, --help      show this help message and exit
+  --wait SECONDS  how long to wait for Paparazzi's link agent and telemetry (default 15 s)
+HELP
+      exit 0 ;;
     *) echo "Unknown argument $1 (usage: $0 [usb|wifi|net] [--wait SECONDS])"; exit 2 ;;
   esac
 done

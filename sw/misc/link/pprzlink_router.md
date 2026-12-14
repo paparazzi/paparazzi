@@ -228,11 +228,13 @@ then check the whole link. They never start a router (the app does that):
 | `link_stats.py` | Live loss per leg (UART, radio, Wi-Fi) and direction, see Statistics |
 
 They end with `HEALTHY (usb)` or with `[FAIL]` lines that say what to do. Use `--wait SECONDS` when they
-start together with a Paparazzi session (default 20/15 s for the link agent and telemetry). They can be added
-as tools to a Paparazzi Center control panel, for example:
+start together with a Paparazzi session (default 20/15 s for the link agent and telemetry). They are
+Paparazzi Center tools (Herelink USB, Herelink WiFi, Herelink Check), so a session can start them, for example:
 
 ```
-<program name="Herelink USB" command="sw/misc/link/herelink_usb.sh"/>
+<program name="Herelink USB">
+  <arg flag="--wait" constant="30"/>
+</program>
 ```
 
 Paparazzi side: `link -udp` (it receives on port 4242 and answers to port 4243).
