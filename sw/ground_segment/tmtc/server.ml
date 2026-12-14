@@ -113,10 +113,28 @@ let expand_aicraft x =
 
 let make_element = fun t a c -> Xml.Element (t,a,c)
 
+(** Archived configurations (var/conf) used by A/C that run another build than the one in var/:
+ * A/C name -> (<conf> of the archive, <protocol> of the archive) *)
+let archived_confs = Hashtbl.create 3
+
+(** An aircraft of conf.xml expanded from its archived configuration, as [expand_aicraft] does,
+ * with the messages of its build (a log has the messages of var/ for the other A/C) *)
+let expand_archived_aircraft = fun x (conf, protocol) ->
+  let fp_dir = Filename.dirname (Env.paparazzi_conf // ExtXml.attrib x "flight_plan") in
+  let children = List.map (fun e ->
+      match Xml.tag e with
+      | "flight_plan" -> Fp_proc.process_includes fp_dir e
+      | _ -> e) (Xml.children conf) in
+  let settings = try [Xml.Element ("generated_settings", [], Xml.children (ExtXml.child conf "settings"))] with _ -> [] in
+  Xml.Element (Xml.tag x, Xml.attribs x, children @ settings @ [protocol])
+
 let log_xml = fun timeofday data_file ->
   let conf_children =
     List.map
-      (fun x ->   if Xml.tag x = "aircraft" then expand_aicraft x else x)
+      (fun x ->
+        if Xml.tag x <> "aircraft" then x
+        else try expand_archived_aircraft x (Hashtbl.find archived_confs (ExtXml.attrib x "name"))
+        with Not_found -> expand_aicraft x)
       (Xml.children conf_xml) in
   let expanded_conf = make_element (Xml.tag conf_xml) (Xml.attribs conf_xml) conf_children in
   make_element
@@ -126,6 +144,9 @@ let log_xml = fun timeofday data_file ->
 
 
 let start_time = U.gettimeofday ()
+
+(* Name of the log header, the build version and the name of the data file *)
+let log_header = ref None
 
 (* Opens the log files *)
 let logger = fun () ->
@@ -150,7 +171,19 @@ let logger = fun () ->
   output_string f ("<!-- logged with build paparazzi_version " ^ build_str ^ " -->\n");
   output_string f (Xml.to_string_fmt (log_xml start_time data_name));
   close_out f;
+  log_header := Some (logs_path // log_name, build_str, data_name);
   open_out (logs_path // data_name)
+
+(** Write the header of the log again, e.g. after an archived configuration is used *)
+let rewrite_log_header = fun () ->
+  match !log_header with
+  | None -> ()
+  | Some (file, build_str, data_name) ->
+    let f = open_out file in
+    output_string f ("<!-- logged with runtime paparazzi_version " ^  Env.get_paparazzi_version () ^ " -->\n");
+    output_string f ("<!-- logged with build paparazzi_version " ^ build_str ^ " -->\n");
+    output_string f (Xml.to_string_fmt (log_xml start_time data_name));
+    close_out f
 
 let time_of_timestamp = function
   | Some x -> x
@@ -643,15 +676,95 @@ let check_md5sum = fun ac_name alive_md5sum aircraft_conf_dir ->
       end
 
 
+(* Root folder of the configuration used by each registered A/C, when not var/ (see [replayed]) *)
+let aircrafts_root_dir = Hashtbl.create 5
+
+(* Name and MD5 of the build in var/ when each A/C was registered, to reload it after a rebuild *)
+let aircrafts_var_md5 = Hashtbl.create 5
+
+let write_xml = fun file xml ->
+  ignore (Sys.command (sprintf "mkdir -p %s" (Filename.quote (Filename.dirname file))));
+  let f = open_out file in
+  output_string f (Xml.to_string_fmt xml);
+  close_out f
+
+(** Unpack an archived configuration (see Conf_archive) in var/archive/<md5>/, with the same
+ * layout as var/ and conf/ (like var/replay/), returns this root folder *)
+let unpack_archive = fun conf md5 archive_xml ->
+  let root_dir = Conf_archive.unpack_dir md5 ^ "/" in
+  let root = Env.paparazzi_home // root_dir in
+  let ac_name = ExtXml.attrib conf "name" in
+  let ac_dir = root // "var" // "aircrafts" // ac_name in
+  let fp_dump = ac_dir // "flight_plan.xml" in
+  (* the dumped flight plan is written last, an unpacked archive has it *)
+  if not (Sys.file_exists fp_dump) then begin
+    let archived = ExtXml.child archive_xml "conf" in
+    let write = fun attrib tag ->
+      try
+        let xml = ExtXml.child archived tag in
+        let file = ExtXml.attrib conf attrib in
+        write_xml (root // "conf" // file) xml;
+        write_xml (ac_dir // "conf" // file) xml
+      with Not_found | ExtXml.Error _ -> () in
+    write "airframe" "airframe";
+    write "radio" "radio";
+    write_xml (ac_dir // "settings.xml") (ExtXml.child archived "settings");
+    write_xml (root // "var" // "messages.xml") (ExtXml.child archive_xml "protocol");
+    let f = open_out (ac_dir // "conf" // "aircraft.md5") in
+    fprintf f "%s\n" md5;
+    close_out f;
+    (* the flight plan is dumped (indexes of blocks and waypoints) as gen_aircraft does;
+     * procedures are already included, except in older archives (then from the current conf/) *)
+    let fp_attrib = ExtXml.attrib conf "flight_plan" in
+    let fp_dir = Filename.dirname (Env.paparazzi_conf // fp_attrib) in
+    let fp = Fp_proc.process_includes fp_dir (ExtXml.child archived "flight_plan") in
+    let fp_file = root // "conf" // fp_attrib in
+    write_xml fp_file fp;
+    let tmp = fp_dump ^ ".tmp" in
+    let c = sprintf "%s %s %s" Env.dump_fp (Filename.quote fp_file) (Filename.quote tmp) in
+    if Sys.command c <> 0 then failwith c;
+    Sys.rename tmp fp_dump
+  end;
+  root_dir
+
+(** Root folder of the configuration of an A/C: the archived configuration of the build it
+ * runs if it is not the build in var/ (MD5 mismatch) and it has been archived, else [root_dir] *)
+let root_dir_of_build = fun real_id conf root_dir alive_md5sum ->
+  let ac_name = ExtXml.attrib conf "name" in
+  let live_md5 = hex_of_md5sum alive_md5sum in
+  Hashtbl.remove archived_confs ac_name;
+  match Conf_archive.for_aircraft ac_name live_md5 with
+  | None -> root_dir
+  | Some archive ->
+    try
+      let archive_xml = Conf_archive.load archive in
+      let root_dir = unpack_archive conf live_md5 archive_xml in
+      Hashtbl.replace archived_confs ac_name
+        (ExtXml.child archive_xml "conf", ExtXml.child archive_xml "protocol");
+      if (try Hashtbl.find md5_mismatch_reported real_id <> live_md5 with Not_found -> true) then begin
+        Hashtbl.replace md5_mismatch_reported real_id live_md5;
+        warn_operators (sprintf "A/C %s runs another build than the one in var/ (MD5 mismatch), using its archived configuration of %s" real_id (Conf_archive.date_of_file archive))
+      end;
+      root_dir
+    with e ->
+      fprintf stderr "Could not use the archived configuration %s: %s\n%!" archive (Printexc.to_string e);
+      root_dir
+
 let new_aircraft = fun get_alive_md5sum real_id ->
   let is_replayed, id, root_dir, conf_xml = replayed real_id in
   let conf = get_conf real_id id conf_xml in
   let ac_name = ExtXml.attrib conf "name" in
+  let was_archived = Hashtbl.mem archived_confs ac_name in
+  let root_dir =
+    if is_replayed then root_dir
+    else root_dir_of_build real_id conf root_dir (get_alive_md5sum ()) in
+  if root_dir <> "" then Hashtbl.replace aircrafts_root_dir real_id root_dir
+  else Hashtbl.remove aircrafts_root_dir real_id;
+  (* the log header describes the configuration the A/C runs *)
+  if was_archived || Hashtbl.mem archived_confs ac_name then rewrite_log_header ();
+  if not is_replayed then
+    Hashtbl.replace aircrafts_var_md5 real_id (ac_name, Conf_archive.current_md5 ac_name);
   let var_aircraft_dir = Env.paparazzi_home // root_dir // "var" // "aircrafts" // ac_name in
-
-  if not (Sys.file_exists var_aircraft_dir) then begin
-  (* Let's look for a backup configuration with the md5 signature *)
-  end;
 
   let fp_file =  var_aircraft_dir // "flight_plan.xml" in
   let xml_fp = ExtXml.child (ExtXml.parse_file fp_file) "flight_plan" in
@@ -679,7 +792,11 @@ let new_aircraft = fun get_alive_md5sum real_id ->
 
   ac.periodic_callbacks <- Glib.Timeout.add ~ms:1000 ~callback:(fun _ -> update (); true) :: ac.periodic_callbacks;
 
-  let messages_xml = ExtXml.parse_file (Env.paparazzi_home // root_dir // "var" // "messages.xml") in
+  (* messages of the A/C in a replayed log if it ran another build (see sw/logalizer/play_core.ml) *)
+  let messages_file =
+    if Sys.file_exists (var_aircraft_dir // "messages.xml") then var_aircraft_dir // "messages.xml"
+    else Env.paparazzi_home // root_dir // "var" // "messages.xml" in
+  let messages_xml = ExtXml.parse_file messages_file in
   ac, messages_xml
 
 let wind_clear = fun _sender vs ->
@@ -714,6 +831,7 @@ let unregister_aircraft = fun name ->
   Hashtbl.remove aircrafts_binding name;
   Hashtbl.remove aircrafts_md5 name;
   Hashtbl.remove aircrafts_new_md5 name;
+  Hashtbl.remove aircrafts_var_md5 name;
   Hashtbl.remove reboot_states name;
   Hashtbl.remove aircrafts name
 
@@ -728,9 +846,22 @@ let ident_msg = fun log timestamp name vs ->
     let confirmed = changed && (try Hashtbl.find aircrafts_new_md5 name = live_md5 with Not_found -> false) in
     if changed && not confirmed then Hashtbl.replace aircrafts_new_md5 name live_md5
     else Hashtbl.remove aircrafts_new_md5 name;
+    (* The build in var/ changed (rebuilt) while the A/C still runs its build: reload its configuration
+     * from var/ or its archive. Not when it can't be found, the A/C would not be registered again *)
+    let rebuilt = not changed && Hashtbl.mem aircrafts name &&
+      (try
+        let (ac_name, var_md5) = Hashtbl.find aircrafts_var_md5 name in
+        let new_var_md5 = Conf_archive.current_md5 ac_name in
+        new_var_md5 <> var_md5 && new_var_md5 <> "" &&
+        (Hashtbl.replace aircrafts_var_md5 name (ac_name, new_var_md5); (* only once *)
+         live_md5 = new_var_md5 || Conf_archive.for_aircraft ac_name live_md5 <> None)
+      with Not_found -> false) in
     (* A/C rebooted with another build: reload its configuration, GCSs reload it on NEW_AIRCRAFT *)
-    if confirmed then begin
-      warn_operators (sprintf "A/C %s runs another build (MD5 changed), reloading its configuration" name);
+    if confirmed || rebuilt then begin
+      if confirmed then
+        warn_operators (sprintf "A/C %s runs another build (MD5 changed), reloading its configuration" name)
+      else
+        warn_operators (sprintf "A/C %s: the build in var/ changed, reloading its configuration" name);
       Hashtbl.replace aircrafts_md5 name live_md5; (* only once *)
       (* not from within this Ivy callback, the A/C binding also matches this message;
        * the A/C is registered again on its next ALIVE *)
@@ -834,6 +965,7 @@ let send_config = fun http _asker args ->
   let real_id = PprzLink.string_assoc "ac_id" args in
   try
     let _is_replayed, ac_id, root_dir, conf_xml = replayed real_id in
+    let root_dir = try Hashtbl.find aircrafts_root_dir real_id with Not_found -> root_dir in
 
     let conf = ExtXml.child conf_xml "aircraft" ~select:(fun x -> ExtXml.attrib x "ac_id" = ac_id) in
     let ac_name = ExtXml.attrib conf "name" in
@@ -844,7 +976,7 @@ let send_config = fun http _asker args ->
         sprintf "file://%s" Env.paparazzi_home in
     let prefix = fun s -> sprintf "%s/%s%s" protocol root_dir s in
 
-    (** Expanded flight plan and settings have been compiled in var/ *)
+    (** Expanded flight plan and settings have been compiled in var/ (or unpacked from an archive) *)
     let fp = prefix ("var" // "aircrafts" // ac_name // "flight_plan.xml")
     and af = prefix ("conf" // ExtXml.attrib conf "airframe")
     and rc = prefix ("conf" // ExtXml.attrib conf "radio")
