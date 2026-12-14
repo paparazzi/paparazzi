@@ -8,7 +8,7 @@ from PyQt5 import QtCore
 from PyQt5.QtCore import QProcess
 from PyQt5.QtGui import QIcon
 import utils,shlex
-from typing import List
+from typing import List, Optional
 from enum import Enum
 
 
@@ -26,13 +26,30 @@ class ProgramWidget(QWidget, Ui_Program):
     finished = QtCore.pyqtSignal(int, QProcess.ExitStatus)
     remove = QtCore.pyqtSignal()
 
-    def __init__(self, shortname: str, cmd: List[str], icon=None, parent=None):
+    SHELL = "bash"
+
+    def __init__(self, shortname: str, cmd: List[str], icon=None, parent=None,
+                 shell: bool = False, command_line: Optional[str] = None, program=None):
+        """
+        :param cmd: the command and its arguments
+        :param shell: if True, the command line is run by the shell (pipes, variables, ... are available)
+        :param command_line: the command line to display and run, used in place of cmd if given
+        :param program: the Program (from programs_conf) this widget was launched from, if any
+        """
         QWidget.__init__(self, parent=parent)
         self.setupUi(self)
-        self.cmd = cmd
         self.shortname = shortname
+        self.shell = shell
+        self.program = program
+        self.aircraft = None
+        if command_line is None:
+            # in shell mode, the arguments are taken as raw shell text
+            command_line = " ".join(cmd) if shell else shlex.join(cmd)
+        self.initial_command_line = command_line
+        self.cmd: List[str] = []
         self.process = QProcess(self)
-        self.program_lineedit.setText(" ".join(cmd))
+        self.program_lineedit.setText(command_line)
+        self.update_cmd()
         self.program_lineedit.returnPressed.connect(self.handle_cmd_return)
         self.run_button.clicked.connect(self.handle_run)
         self.remove_button.clicked.connect(self.handle_remove)
@@ -47,7 +64,29 @@ class ProgramWidget(QWidget, Ui_Program):
         self.icon_label.setPixmap(i.pixmap(20, 20))
         self.icon_label.setToolTip(shortname)
 
+    def command_line(self) -> str:
+        return self.program_lineedit.text()
+
+    def is_edited(self) -> bool:
+        """True if the command line was modified by the user since the program was launched."""
+        return self.command_line() != self.initial_command_line
+
+    def update_cmd(self) -> bool:
+        """Update self.cmd from the command line. Return False if it can't be parsed."""
+        text = self.command_line()
+        if self.shell:
+            self.cmd = [self.SHELL, "-c", text] if text.strip() else []
+        else:
+            try:
+                self.cmd = shlex.split(text)
+            except ValueError:  # e.g. unbalanced quotes
+                self.cmd = []
+        return len(self.cmd) > 0
+
     def start_program(self):
+        if not self.cmd:
+            self.program_lineedit.setStyleSheet("background: #f56464")
+            return
         self.program_lineedit.setStyleSheet("")
         if self.process.state() == QProcess.NotRunning:
             self.process.start(self.cmd[0], self.cmd[1:])
@@ -55,14 +94,14 @@ class ProgramWidget(QWidget, Ui_Program):
 
     def handle_cmd_return(self):
         if self.process.state() == QProcess.NotRunning:
-            self.cmd = shlex.split(self.program_lineedit.text())
+            self.update_cmd()
             self.start_program()
         elif self.process.state() == QProcess.Running:
             self.terminate()
 
     def handle_run(self):
         if self.process.state() == QProcess.NotRunning:
-            self.cmd = shlex.split(self.program_lineedit.text())
+            self.update_cmd()
             self.start_program()
         elif self.process.state() == QProcess.Running:
             self.process.terminate()
