@@ -64,14 +64,31 @@ static void settings_send_dl_value(struct link_device *dev, struct transport_tx 
 }
 
 
+#if USE_PERSISTENT_SETTINGS
+/** stored settings read at init, applied once all modules are initialized */
+static bool settings_load_pending = false;
+#endif
+
 void settings_init(void)
 {
 #if USE_PERSISTENT_SETTINGS
-  if (persistent_read((void *)&pers_settings, sizeof(struct PersistentSettings))) {
-    return;  // return -1 ?
+  settings_load_pending = (persistent_read((void *)&pers_settings, sizeof(struct PersistentSettings)) == 0);
+#endif
+}
+
+/** Apply the stored settings at the first event, after all module inits:
+ * the init functions of the other modules set the airframe values, which
+ * would otherwise overwrite the stored ones, and some handlers need an
+ * initialized module.
+ */
+void settings_event(void)
+{
+#if USE_PERSISTENT_SETTINGS
+  if (settings_load_pending) {
+    settings_load_pending = false;
+    /* from generated/settings.h */
+    persistent_settings_load();
   }
-  /* from generated/settings.h */
-  persistent_settings_load();
 #endif
 }
 
