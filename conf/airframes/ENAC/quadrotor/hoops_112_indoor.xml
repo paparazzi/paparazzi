@@ -191,7 +191,7 @@
 
   <section name="GUIDANCE_H" prefix="GUIDANCE_H_">
     <define name="MAX_BANK" value="45" unit="deg"/>
-    <define name="REF_MAX_SPEED" value="2.5"/>
+    <define name="REF_MAX_SPEED" value="1"/>
     <define name="REF_MAX_ACCEL" value="5."/>
     <define name="REF_TAU" value="0.01"/>
   </section>
@@ -203,7 +203,7 @@
   </section>
 
   <section name="NAV">
-    <define name="ARRIVED_AT_WAYPOINT" value="0.8"/>
+    <define name="ARRIVED_AT_WAYPOINT" value="0.2"/>
     <define name="NAV_CLIMB_VSPEED" value="0.8"/>
     <define name="NAV_DESCEND_VSPEED" value="-0.8"/>
     <define name="NAV_CARROT_DIST" value="3"/>
@@ -249,4 +249,3 @@
   </section>
 
 </airframe>
-

@@ -57,10 +57,10 @@
   </firmware>
 
   <servos driver="DShot">
-    <servo name="FR" no="4" min="0" neutral="100" max="2000"/>
-    <servo name="BR" no="2" min="0" neutral="100" max="2000"/>
-    <servo name="BL" no="1" min="0" neutral="100" max="2000"/>
-    <servo name="FL" no="3" min="0" neutral="100" max="2000"/>
+    <servo name="FR" no="2" min="0" neutral="100" max="2000"/>
+    <servo name="BR" no="1" min="0" neutral="100" max="2000"/>
+    <servo name="BL" no="3" min="0" neutral="100" max="2000"/>
+    <servo name="FL" no="4" min="0" neutral="100" max="2000"/>
   </servos>
 
   <commands>
@@ -103,7 +103,7 @@
     </define>
     <define name="BODY_TO_IMU_PHI" value="0." unit="deg"/>
     <define name="BODY_TO_IMU_THETA" value="0." unit="deg"/>
-    <define name="BODY_TO_IMU_PSI" value="90." unit="deg"/>
+    <define name="BODY_TO_IMU_PSI" value="0." unit="deg"/>
   </section>
 
   <include href="conf/mag/toulouse_muret.xml"/>
@@ -140,11 +140,11 @@
     <define name="G1" type="matrix">
       <field value="{ -11.0,  -11.0,  11.0,  11.0 }"/>
       <field value="{  9.0,  -9.0, -9.0,  9.0 }"/>
-      <field value="{  -1.6, 1.6, -1.6, 1.6}"/>
+      <field value="{  1.6, -1.6, 1.6, -1.6}"/>
       <field value="{ -0.85, -0.85, -0.85, -0.85}"/>
     </define>
     <!--Counter torque effect of spinning up a rotor-->
-    <define name="G2"        value="{-80, 80, -80, 80.0 }"/>
+    <define name="G2"        value="{80, -80, 80, -80.0 }"/>
     <!-- first order actuator dynamics -->
     <define name="ACT_FREQ" value="{26.8, 26.8,26.8, 26.8}"/>
     <define name="ESTIMATION_FILT_CUTOFF" value="4.0"/>
@@ -213,4 +213,3 @@
   </section>
 
 </airframe>
-

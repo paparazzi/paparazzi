@@ -1,0 +1,136 @@
+<?xml version="1.0"?>
+<!DOCTYPE flight_plan SYSTEM "../flight_plan.dtd">
+<flight_plan alt="148.5" ground_alt="146" lat0="43.5640917" lon0="1.4829201" wp_frame="ltp" max_dist_from_home="20" name="Rotorcraft Basic (Enac)" security_height="0.3">
+  <header>
+    #include "autopilot.h"
+
+    #define FP_NONE       0
+    //#define FP_HOTSPOT    1
+    #define FP_SEARCH     1
+
+    #define THERMAL_PWR_OFF  1
+    #define THERMAL_REC      2
+    #define THERMAL_STOP_REC 3
+
+    #ifdef NAV_C
+
+    #ifdef SITL
+    #define thermal_ctl_thermal_ctl_handler(_x) {}
+    #endif
+
+    #endif
+  </header>
+  <waypoints>
+    <waypoint name="HOME" x="0.0" y="0.0"/>
+    <waypoint name="CLIMB" x="0.0" y="1.0"/>
+    <waypoint name="STDBY" x="-1.0" y="0.0"/>
+    <waypoint name="TD" x="-2" y="-2"/>
+
+    <waypoint name="_HERE" x="0" y="0"/>
+    <waypoint name="SEARCH" x="-1" y="0"/>
+    <waypoint name="FIRE" x="-1" y="0"/>
+
+
+    <waypoint name="_N1" x="4.5" y="5.2"/>
+    <waypoint name="_N2" x="4.5" y="-5.2"/>
+    <waypoint name="_N3" x="-4.5" y="-5.2"/>
+    <waypoint name="_N4" x="-4.5" y="5.2"/>
+  </waypoints>
+
+  <sectors>
+    <sector color="red" name="Net">
+      <corner name="_N1"/>
+      <corner name="_N2"/>
+      <corner name="_N3"/>
+      <corner name="_N4"/>
+    </sector>
+  </sectors>
+  <variables>
+    <variable init="0" type="int" var="mission_nb"/>
+    <variable init="3." var="search_radius" min="-1." max="8." step="0.5"/>
+    <variable init="1." var="search_sweep" min="0.5" max="2." step="0.1"/>
+    <variable init="2.5" var="fp_search_height" min="0.5" max="5." step="0.2"/>
+    <variable init="0.5" var="mark_fire_height" min="0.3" max="5." step="0.1"/>
+  </variables>
+  <modules>
+    <!--module name="nav" type="survey_rectangle_rotorcraft"/-->
+  </modules>
+
+  <blocks>
+    <block name="Wait GPS">
+      <call_once fun="NavKillThrottle()"/>
+      <while cond="!GpsFixValid()"/>
+    </block>
+    <block name="Holding point">
+      <call_once fun="NavKillThrottle()"/>
+      <attitude pitch="0" roll="0" throttle="0" vmode="throttle" until="FALSE"/>
+    </block>
+    <block name="Start Engine">
+      <call_once fun="NavResurrect()"/>
+      <attitude pitch="0" roll="0" throttle="0" vmode="throttle" until="FALSE"/>
+    </block>
+
+
+    <block name="Takeoff" strip_button="Takeoff" strip_icon="takeoff.png" group="home">
+      <exception cond="stateGetPositionEnu_f() @DEREF z @GT 1.0 @AND mission_nb == FP_NONE" deroute="Standby"/>
+      <exception cond="stateGetPositionEnu_f() @DEREF z @GT 1.0 @AND mission_nb == FP_SEARCH" deroute="Run Search"/>
+      <!--call_once fun="NavSetWaypointHere(WP_LANDPAD)"/-->
+      <call_once fun="NavResurrect()"/>
+      <attitude pitch="0" roll="0" throttle="0.1" until="stage_time @GT 2" vmode="throttle"/>
+      <call_once fun="NavSetWaypointHere(WP__HERE)"/>
+      <call_once fun="NavSetWaypointHere(WP_TD)"/>
+      <stay climb="nav.climb_vspeed" vmode="climb" wp="_HERE"/>
+    </block>
+
+
+    <block name="Standby" strip_button="Standby" strip_icon="home.png">
+      <stay wp="STDBY"/>
+    </block> 
+
+
+
+
+    <block group="mission" name="Start Search" strip_button="Search">
+      <set var="mission_nb" value="FP_SEARCH"/>
+      <deroute block="Takeoff"/>
+    </block>
+    <block name="Run Search">
+      <go wp="SEARCH" height="fp_search_height"/>
+      <for var="i" from="1" to="search_radius/search_sweep">
+        <circle wp="SEARCH" radius="search_sweep*$i" height="fp_search_height" until="NavCircleCount() @GT 0.9"/>
+      </for>
+      <deroute block="Goto Fire"/>
+    </block>
+    <block name="Goto Fire">
+      <set var="mission_nb" value="FP_NONE"/>
+      <call_once fun="NavSetWaypointHere(WP__HERE)"/>
+      <go wp="FIRE" from="_HERE" hmode="route" height="fp_search_height"/>
+      <stay wp="FIRE" until="stage_time @GT 2"/>
+      <!-- descend to mark the fire (10s timeout) -->
+      <stay climb="nav.descend_vspeed" vmode="climb" wp="FIRE" until="(GetPosHeight() - mark_fire_height) @LT 0.2"/>
+      <stay wp="FIRE" height="mark_fire_height" until="stage_time @GT 3"/>
+      <!-- climb back (10s timeout) -->
+      <stay wp="FIRE" height="fp_search_height" until="stage_time @GT 5"/>
+      <deroute block="land"/>
+    </block>
+
+
+
+    <block name="land here" strip_button="Land Here" strip_icon="land-right.png">
+      <call_once fun="NavSetWaypointHere(WP_TD)"/>
+    </block>
+    <block name="land">
+      <go wp="TD"/>
+    </block>
+    <block name="flare">
+      <!--exception cond="NavDetectGround()" deroute="Holding point"/-->
+      <exception cond="!nav_is_in_flight()" deroute="landed"/>
+      <!--call_once fun="NavStartDetectGround()"/-->
+      <stay climb="nav.descend_vspeed" vmode="climb" wp="TD"/>
+    </block>
+    <block name="landed">
+      <call_once fun="NavKillThrottle()"/>
+      <attitude pitch="0" roll="0" throttle="0" vmode="throttle" until="FALSE"/>
+    </block>
+  </blocks>
+</flight_plan>

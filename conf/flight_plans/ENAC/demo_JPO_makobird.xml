@@ -1,0 +1,97 @@
+<!DOCTYPE flight_plan SYSTEM "../flight_plan.dtd">
+
+<flight_plan alt="148" ground_alt="146" lat0="43.5640917" lon0="1.4829201" wp_frame="ltp" max_dist_from_home="20" name="Rotorcraft Basic (Enac)" security_height="0.3">
+  <header>
+    #include "autopilot.h"
+    #define FP_NONE       0
+    #define FP_CIRCLE     1
+  </header>
+  <waypoints>
+    <waypoint name="HOME" x="0.0" y="0.0"/>
+    <waypoint name="CLIMB" x="0.0" y="1.0"/>
+    <waypoint name="STDBY" x="-1.0" y="0.0"/>
+    <waypoint name="CIRCLE" x="-1.0" y="0.0"/>
+    <waypoint name="TD" x="0" y="-0"/>
+
+    <waypoint name="_N1" x="4.5" y="5.2"/>
+    <waypoint name="_N2" x="4.5" y="-5.2"/>
+    <waypoint name="_N3" x="-4.5" y="-5.2"/>
+    <waypoint name="_N4" x="-4.5" y="5.2"/>
+  </waypoints>
+  <sectors>
+    <sector color="red" name="Net">
+      <corner name="_N1"/>
+      <corner name="_N2"/>
+      <corner name="_N3"/>
+      <corner name="_N4"/>
+    </sector>
+  </sectors>
+  <variables>
+    <variable init="0" type="int" var="mission_nb"/>
+    <variable init="2.2" var="fp_radius" min="-3." max="3." step="0.1"/>
+  </variables>
+
+  <modules>
+    <module name="nav" type="survey_rectangle_rotorcraft"/>
+  </modules>
+
+  <blocks>
+    <block name="Wait GPS">
+      <call_once fun="NavKillThrottle()"/>
+      <while cond="!GpsFixValid()"/>
+    </block>
+    <block name="Holding point">
+      <call_once fun="NavKillThrottle()"/>
+      <attitude pitch="0" roll="0" throttle="0" vmode="throttle" until="FALSE"/>
+    </block>
+    <block name="Start Engine">
+      <call_once fun="NavResurrect()"/>
+      <attitude pitch="0" roll="0" throttle="0" vmode="throttle" until="FALSE"/>
+    </block>
+    <block name="Takeoff" strip_button="Takeoff" strip_icon="takeoff.png">
+      <exception cond="stateGetPositionEnu_f() @DEREF z @GT 1.0 @AND mission_nb == FP_NONE" deroute="Standby"/>
+      <exception cond="stateGetPositionEnu_f() @DEREF z @GT 1.0 @AND mission_nb == FP_CIRCLE" deroute="circle JPO Makohybrid"/>
+
+      <call_once fun="NavResurrect()"/>
+      <call_once fun="NavSetWaypointHere(WP_TD)"/>
+      <attitude pitch="0" roll="0" throttle="0.1" vmode="throttle" until="stage_time>2"/>
+      <call_once fun="NavSetWaypointHere(WP_STDBY)"/>
+      <stay vmode="climb" climb="nav.climb_vspeed" wp="STDBY"/> 
+    </block>
+    <block name="Standby" strip_button="Standby" strip_icon="home.png">
+      <call_once fun="SwitchServoOff()"/>
+      <stay wp="STDBY"/>
+    </block> 
+
+    <block group="mission" name="Start Circle" strip_button="Circle JPO">
+      <set var="mission_nb" value="FP_CIRCLE"/>
+      <deroute block="Takeoff"/>
+    </block>
+
+    <block name="circle JPO Makohybrid" pre_call="nav_set_heading_towards_target()">
+      <call_once fun="SwitchServoOn()"/>
+      <set var="mission_nb" value="FP_NONE"/>
+      <circle radius="fp_radius" wp="CIRCLE" until="NavCircleCount() @GT 3"/>
+      <deroute block="land"/>
+    </block>
+
+    <block name="land here" strip_button="Land Here" strip_icon="land-right.png">
+      <call_once fun="SwitchServoOff()"/>
+      <call_once fun="NavSetWaypointHere(WP_TD)"/>
+    </block>
+    <block name="land">
+      <call_once fun="SwitchServoOff()"/>
+      <go wp="TD"/>
+    </block>
+    <block name="flare">
+      <!--exception cond="NavDetectGround()" deroute="Holding point"/-->
+      <exception cond="!nav_is_in_flight()" deroute="landed"/>
+      <!--call_once fun="NavStartDetectGround()"/-->
+      <stay climb="nav.descend_vspeed" vmode="climb" wp="TD"/>
+    </block>
+    <block name="landed">
+      <call_once fun="NavKillThrottle()"/>
+      <attitude pitch="0" roll="0" throttle="0" vmode="throttle" until="FALSE"/>
+    </block>
+  </blocks>
+</flight_plan>

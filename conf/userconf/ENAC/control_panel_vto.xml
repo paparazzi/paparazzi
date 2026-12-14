@@ -3,6 +3,24 @@
     <program name="Gstreamer" command="/usr/bin/gst-launch-1.0"/>
   </section>
   <section name="sessions">
+    <session name="Flight AntoNoir">
+      <program name="Data Link">
+        <arg flag="-d" constant="/dev/ttyUSB0"/>
+        <arg flag="-transport" constant="xbee"/>
+        <arg flag="-s" constant="57600"/>
+      </program>
+      <program name="Server"/>
+      <program name="PprzGCS"/>
+      <program name="NatNet3">
+        <arg flag="--up_axis" constant="z_up"/>
+        <arg flag="--long_edge" constant="near"/>
+        <arg flag="--x_side" constant="right"/>
+        <arg flag="--ac_nose" constant="far"/>
+        <arg flag="-ac" constant="1"/>
+        <arg flag="1"/>
+        <arg flag="-s" constant="192.168.1.240"/>
+      </program>
+    </session>
     <session name="Flight Bebop2_215">
       <program name="Data Link">
         <arg flag="-udp"/>
@@ -229,6 +247,58 @@
       <program name="Joystick">
         <arg flag="-ac" constant="Octave_102"/>
         <arg flag="xbox_gamepad.xml"/>
+      </program>
+    </session>
+    <session name="Flight djIR">
+      <program name="Data Link">
+        <arg flag="-d" constant="/dev/ttyUSB0"/>
+        <arg flag="-transport" constant="xbee"/>
+        <arg flag="-s" constant="57600"/>
+      </program>
+      <program name="Server"/>
+      <program name="PprzGCS"/>
+      <program name="NatNet3">
+        <arg flag="--up_axis" constant="z_up"/>
+        <arg flag="--long_edge" constant="near"/>
+        <arg flag="--x_side" constant="right"/>
+        <arg flag="--ac_nose" constant="far"/>
+        <arg flag="-ac" constant="3"/>
+        <arg flag="3"/>
+        <arg flag="-s" constant="192.168.1.240"/>
+      </program>
+      <program name="Thermal Viewer">
+        <arg flag="--connect" constant="tcp://octir:5555"/>
+        <arg flag="--min-temp" constant="15"/>
+        <arg flag="--max-temp" constant="30"/>
+        <arg flag="--rotate" constant="270"/>
+      </program>
+    </session>
+    <session name="JPO 2026">
+      <program name="Data Link">
+        <arg flag="-d" constant="/dev/ttyUSB0"/>
+        <arg flag="-transport" constant="xbee"/>
+        <arg flag="-s" constant="57600"/>
+      </program>
+      <program name="Server"/>
+      <program name="PprzGCS"/>
+      <program name="NatNet3">
+        <arg flag="--up_axis" constant="z_up"/>
+        <arg flag="--long_edge" constant="near"/>
+        <arg flag="--x_side" constant="right"/>
+        <arg flag="--ac_nose" constant="far"/>
+        <arg flag="-ac" constant="1"/>
+        <arg flag="1"/>
+        <arg flag="-ac" constant="3"/>
+        <arg flag="3"/>
+        <arg flag="-ac" constant="36"/>
+        <arg flag="36"/>
+        <arg flag="-s" constant="192.168.1.240"/>
+      </program>
+      <program name="Thermal Viewer">
+        <arg flag="--connect" constant="tcp://octir:5555"/>
+        <arg flag="--min-temp" constant="10"/>
+        <arg flag="--max-temp" constant="40"/>
+        <arg flag="--rotate" constant="270"/>
       </program>
     </session>
   </section>

@@ -48,6 +48,10 @@
 float guidance_indi_max_h_thrust = GUIDANCE_INDI_MAX_H_THRUST;
 float guidance_indi_max_v_thrust = GUIDANCE_INDI_MAX_V_THRUST;
 
+/** Roll and pitch setpoints (rad) when not set from RC, e.g. from the flight plan */
+float guidance_indi_phi_sp = 0.f;
+float guidance_indi_theta_sp = 0.f;
+
 /**
  * @param Gmat array to write the matrix to [3x6]
  *
@@ -109,6 +113,9 @@ void guidance_indi_set_wls_settings(struct WLS_t *wls, const struct FloatQuat *a
 #if GUIDANCE_INDI_RC_SWITCH_EULER
   euler_yxz_ref.phi = (radio_control_get(RADIO_ROLL) / MAX_PPRZ) * guidance_indi_max_bank;
   euler_yxz_ref.theta = (radio_control_get(RADIO_PITCH) / MAX_PPRZ) * guidance_indi_max_bank;
+#else
+  euler_yxz_ref.phi = guidance_indi_phi_sp;
+  euler_yxz_ref.theta = guidance_indi_theta_sp;
 #endif
   euler_yxz_ref.psi = heading_sp;
 

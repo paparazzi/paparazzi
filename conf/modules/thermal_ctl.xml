@@ -10,6 +10,8 @@
       Payload is controlled via PAYLOAD_COMMAND messages.
       Designed for IMAV2026 competition.
     </description>
+    <define name="NB_SPOTS" value="3" description="number of best (hottest or coldest) spots kept and redrawn"/>
+    <define name="THERMAL_WP" value="WP_xxx" description="if defined, this waypoint is moved to the best spot (altitude kept), WP_MOVED sent immediately"/>
   </doc>
   <settings>
   <dl_settings>
