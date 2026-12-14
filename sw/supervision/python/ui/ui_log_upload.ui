@@ -1,105 +1,53 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version='1.0' encoding='UTF-8'?>
 <ui version="4.0">
  <class>LogUpload</class>
  <widget class="QWidget" name="LogUpload">
+  <property name="windowTitle">
+   <string>Log upload</string>
+  </property>
   <property name="geometry">
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>640</width>
-    <height>400</height>
+    <width>1000</width>
+    <height>640</height>
    </rect>
-  </property>
-  <property name="windowTitle">
-   <string>Log upload</string>
   </property>
   <layout class="QVBoxLayout" name="verticalLayout">
    <item>
-    <widget class="QGroupBox" name="server_box">
-     <property name="title">
-      <string>Log server</string>
-     </property>
-     <layout class="QHBoxLayout" name="settings_layout">
-       <item>
-        <widget class="QLabel" name="server_label">
-         <property name="text">
-          <string>URL</string>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QLineEdit" name="server_edit">
-         <property name="sizePolicy">
-          <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
-           <horstretch>2</horstretch>
-           <verstretch>0</verstretch>
-          </sizepolicy>
-         </property>
-         <property name="placeholderText">
-          <string>https://logs.example.org</string>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QLabel" name="key_label">
-         <property name="text">
-          <string>API key</string>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QLineEdit" name="key_edit">
-         <property name="sizePolicy">
-          <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
-           <horstretch>1</horstretch>
-           <verstretch>0</verstretch>
-          </sizepolicy>
-         </property>
-         <property name="toolTip">
-          <string>Create an API key on your account page of the log server. Enter the key, or the path of a file holding it (starting with / or ~)</string>
-         </property>
-         <property name="echoMode">
-          <enum>QLineEdit::Password</enum>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QPushButton" name="save_button">
-         <property name="toolTip">
-          <string>Save the server URL and API key and check for logs to upload. Clear both to stop uploading.</string>
-         </property>
-         <property name="text">
-          <string>Save</string>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QLabel" name="connection_label">
-         <property name="text">
-          <string/>
-         </property>
-        </widget>
-       </item>
-     </layout>
-    </widget>
-   </item>
-   <item>
     <layout class="QHBoxLayout" name="status_layout">
      <item>
-      <widget class="QLabel" name="summary_label">
-       <property name="sizePolicy">
-        <sizepolicy hsizetype="Ignored" vsizetype="Preferred">
-         <horstretch>1</horstretch>
-         <verstretch>0</verstretch>
-        </sizepolicy>
-       </property>
+      <widget class="QLabel" name="connection_label">
        <property name="text">
-        <string/>
-       </property>
-       <property name="wordWrap">
-        <bool>true</bool>
+        <string />
        </property>
       </widget>
+     </item>
+     <item>
+      <widget class="QLabel" name="auto_label">
+       <property name="text">
+        <string />
+       </property>
+       <property name="toolTip">
+        <string>What is uploaded automatically, click to change it in the Settings</string>
+       </property>
+       <property name="textFormat">
+        <enum>Qt::RichText</enum>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <spacer name="spacer_1">
+       <property name="orientation">
+        <enum>Qt::Horizontal</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
+        <size>
+         <width>0</width>
+         <height>0</height>
+        </size>
+       </property>
+      </spacer>
      </item>
      <item>
       <widget class="QPushButton" name="pause_button">
@@ -124,12 +72,186 @@
        </property>
       </widget>
      </item>
+     <item>
+      <widget class="QPushButton" name="settings_button">
+       <property name="text">
+        <string>Settings</string>
+       </property>
+       <property name="checkable">
+        <bool>true</bool>
+       </property>
+       <property name="autoExclusive">
+        <bool>true</bool>
+       </property>
+       <property name="toolTip">
+        <string>Log server, what is uploaded automatically, transcription and storage</string>
+       </property>
+      </widget>
+     </item>
     </layout>
    </item>
    <item>
-    <widget class="QLabel" name="help_label">
+    <layout class="QHBoxLayout" name="view_layout">
+     <item>
+      <widget class="QPushButton" name="flights_button">
+       <property name="toolTip">
+        <string>The flights of this computer's logs with their log, videos, transcript and audio on the server</string>
+       </property>
+       <property name="checked">
+        <bool>true</bool>
+       </property>
+       <property name="text">
+        <string>Flights</string>
+       </property>
+       <property name="checkable">
+        <bool>true</bool>
+       </property>
+       <property name="autoExclusive">
+        <bool>true</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="local_button">
+       <property name="text">
+        <string>On this computer</string>
+       </property>
+       <property name="checkable">
+        <bool>true</bool>
+       </property>
+       <property name="autoExclusive">
+        <bool>true</bool>
+       </property>
+       <property name="toolTip">
+        <string>The logs, videos and audio files on this computer: what is not uploaded yet and why, and what is on the log server and can be deleted</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <spacer name="spacer_2">
+       <property name="orientation">
+        <enum>Qt::Horizontal</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
+        <size>
+         <width>0</width>
+         <height>0</height>
+        </size>
+       </property>
+      </spacer>
+     </item>
+     <item>
+      <widget class="QComboBox" name="period_combo">
+       <property name="toolTip">
+        <string>Which logs to look for flights in (by the time they were written)</string>
+       </property>
+       <item>
+        <property name="text">
+         <string>Last 7 days</string>
+        </property>
+       </item>
+       <item>
+        <property name="text">
+         <string>Last 30 days</string>
+        </property>
+       </item>
+       <item>
+        <property name="text">
+         <string>Last 90 days</string>
+        </property>
+       </item>
+       <item>
+        <property name="text">
+         <string>All</string>
+        </property>
+       </item>
+      </widget>
+     </item>
+     <item>
+      <widget class="QComboBox" name="local_filter_combo">
+       <property name="toolTip">
+        <string>Which files to list</string>
+       </property>
+       <item>
+        <property name="text">
+         <string>Not uploaded</string>
+        </property>
+       </item>
+       <item>
+        <property name="text">
+         <string>On the log server</string>
+        </property>
+       </item>
+       <item>
+        <property name="text">
+         <string>All</string>
+        </property>
+       </item>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QFrame" name="notice_frame">
+     <property name="frameShape">
+      <enum>QFrame::StyledPanel</enum>
+     </property>
+     <layout class="QHBoxLayout" name="notice_layout">
+      <property name="leftMargin">
+       <number>6</number>
+      </property>
+      <property name="topMargin">
+       <number>6</number>
+      </property>
+      <property name="rightMargin">
+       <number>6</number>
+      </property>
+      <property name="bottomMargin">
+       <number>6</number>
+      </property>
+      <item>
+       <widget class="QLabel" name="notice_label">
+        <property name="text">
+         <string />
+        </property>
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+        <property name="sizePolicy">
+         <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
+          <horstretch>1</horstretch>
+          <verstretch>0</verstretch>
+         </sizepolicy>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="sd_button">
+        <property name="text">
+         <string>Extract SD logs</string>
+        </property>
+        <property name="toolTip">
+         <string>Extract the logs of the SD card (Utilities, SD logs): they are uploaded after the extraction</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="review_next_button">
+        <property name="text">
+         <string>Review next</string>
+        </property>
+        <property name="toolTip">
+         <string>Open the next flight whose transcript waits for its review</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="flights_hint">
      <property name="text">
-      <string/>
+      <string />
      </property>
      <property name="wordWrap">
       <bool>true</bool>
@@ -137,77 +259,9 @@
     </widget>
    </item>
    <item>
-    <layout class="QHBoxLayout" name="view_layout">
-     <item>
-      <widget class="QPushButton" name="pending_button">
-       <property name="toolTip">
-        <string>Logs which are not uploaded yet, and why</string>
-       </property>
-       <property name="text">
-        <string>Pending</string>
-       </property>
-       <property name="checkable">
-        <bool>true</bool>
-       </property>
-       <property name="checked">
-        <bool>true</bool>
-       </property>
-       <property name="autoExclusive">
-        <bool>true</bool>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <widget class="QPushButton" name="history_button">
-       <property name="toolTip">
-        <string>What happened to the last uploads</string>
-       </property>
-       <property name="text">
-        <string>History</string>
-       </property>
-       <property name="checkable">
-        <bool>true</bool>
-       </property>
-       <property name="autoExclusive">
-        <bool>true</bool>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <widget class="QPushButton" name="videos_button">
-       <property name="toolTip">
-        <string>The videos recorded by PprzGCS (var/logs/video), to upload per flight or in full</string>
-       </property>
-       <property name="text">
-        <string>Videos</string>
-       </property>
-       <property name="checkable">
-        <bool>true</bool>
-       </property>
-       <property name="autoExclusive">
-        <bool>true</bool>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <spacer name="view_spacer">
-       <property name="orientation">
-        <enum>Qt::Horizontal</enum>
-       </property>
-       <property name="sizeHint" stdset="0">
-        <size>
-         <width>40</width>
-         <height>20</height>
-        </size>
-       </property>
-      </spacer>
-     </item>
-    </layout>
-   </item>
-   <item>
     <widget class="QStackedWidget" name="views">
-     <widget class="QWidget" name="pending_page">
-      <layout class="QVBoxLayout" name="pending_layout">
+     <widget class="QWidget" name="flights_page">
+      <layout class="QVBoxLayout" name="flights_layout">
        <property name="leftMargin">
         <number>0</number>
        </property>
@@ -221,7 +275,7 @@
         <number>0</number>
        </property>
        <item>
-        <widget class="QTableWidget" name="pending_table">
+        <widget class="QTableWidget" name="flights_table">
          <property name="editTriggers">
           <set>QAbstractItemView::NoEditTriggers</set>
          </property>
@@ -239,7 +293,82 @@
          </attribute>
          <column>
           <property name="text">
-           <string>Log</string>
+           <string>Flight</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>Aircraft</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>Duration</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>Logs</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>Video</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>Transcript</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>Audio</string>
+          </property>
+         </column>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+     <widget class="QWidget" name="local_page">
+      <layout class="QVBoxLayout" name="local_layout">
+       <property name="leftMargin">
+        <number>0</number>
+       </property>
+       <property name="topMargin">
+        <number>0</number>
+       </property>
+       <property name="rightMargin">
+        <number>0</number>
+       </property>
+       <property name="bottomMargin">
+        <number>0</number>
+       </property>
+       <item>
+        <widget class="QTableWidget" name="local_table">
+         <property name="editTriggers">
+          <set>QAbstractItemView::NoEditTriggers</set>
+         </property>
+         <property name="selectionBehavior">
+          <enum>QAbstractItemView::SelectRows</enum>
+         </property>
+         <property name="wordWrap">
+          <bool>false</bool>
+         </property>
+         <attribute name="horizontalHeaderStretchLastSection">
+          <bool>true</bool>
+         </attribute>
+         <attribute name="verticalHeaderVisible">
+          <bool>false</bool>
+         </attribute>
+         <column>
+          <property name="text">
+           <string>Kind</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>File</string>
           </property>
          </column>
          <column>
@@ -259,7 +388,7 @@
          </column>
          <column>
           <property name="text">
-           <string>Uploads</string>
+           <string>Details</string>
           </property>
          </column>
         </widget>
@@ -321,8 +450,8 @@
        </item>
       </layout>
      </widget>
-     <widget class="QWidget" name="videos_page">
-      <layout class="QVBoxLayout" name="videos_layout">
+     <widget class="QWidget" name="settings_page">
+      <layout class="QHBoxLayout" name="settings_page_layout">
        <property name="leftMargin">
         <number>0</number>
        </property>
@@ -336,48 +465,442 @@
         <number>0</number>
        </property>
        <item>
-        <widget class="QTableWidget" name="videos_table">
-         <property name="editTriggers">
-          <set>QAbstractItemView::NoEditTriggers</set>
-         </property>
-         <property name="selectionBehavior">
-          <enum>QAbstractItemView::SelectRows</enum>
-         </property>
-         <property name="wordWrap">
-          <bool>false</bool>
-         </property>
-         <attribute name="horizontalHeaderStretchLastSection">
-          <bool>true</bool>
-         </attribute>
-         <attribute name="verticalHeaderVisible">
-          <bool>false</bool>
-         </attribute>
-         <column>
-          <property name="text">
-           <string>Video</string>
-          </property>
-         </column>
-         <column>
-          <property name="text">
-           <string>Size</string>
-          </property>
-         </column>
-         <column>
-          <property name="text">
-           <string>Length</string>
-          </property>
-         </column>
-         <column>
-          <property name="text">
-           <string>Flights</string>
-          </property>
-         </column>
-         <column>
-          <property name="text">
-           <string>State</string>
-          </property>
-         </column>
-        </widget>
+        <layout class="QVBoxLayout" name="settings_left">
+         <item>
+          <widget class="QGroupBox" name="auto_box">
+           <property name="title">
+            <string>After flying, automatically</string>
+           </property>
+           <layout class="QGridLayout" name="auto_layout">
+            <item row="0" column="0" rowspan="1" colspan="3">
+             <widget class="QLabel" name="auto_logs_label">
+              <property name="text">
+               <string>Logs with a flight are uploaded when a session stops, after an SD log extraction and every hour, unless paused.</string>
+              </property>
+              <property name="wordWrap">
+               <bool>true</bool>
+              </property>
+             </widget>
+            </item>
+            <item row="1" column="0" rowspan="1" colspan="3">
+             <widget class="QCheckBox" name="auto_check">
+              <property name="toolTip">
+               <string>Also upload what is ticked automatically, after the log of a flight is uploaded and no session is running. Only for flights from when Auto was switched on: use Complete for older flights.</string>
+              </property>
+              <property name="text">
+               <string>Then upload per flight:</string>
+              </property>
+             </widget>
+            </item>
+            <item row="2" column="0">
+             <widget class="QCheckBox" name="include_transcript_check">
+              <property name="text">
+               <string>Transcript</string>
+              </property>
+              <property name="toolTip">
+               <string>The transcript of the audio around the flight (transcribed first when needed)</string>
+              </property>
+             </widget>
+            </item>
+            <item row="2" column="1">
+             <widget class="QComboBox" name="transcript_mode_combo">
+              <property name="toolTip">
+               <string>Right away: the transcript is uploaded as transcribed. After I review it: it is transcribed, then waits as Review in the Flights view until you open it and press Save and upload.</string>
+              </property>
+              <item>
+               <property name="text">
+                <string>right away</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>after I review it</string>
+               </property>
+              </item>
+             </widget>
+            </item>
+            <item row="3" column="0">
+             <widget class="QCheckBox" name="include_video_check">
+              <property name="text">
+               <string>Video</string>
+              </property>
+              <property name="toolTip">
+               <string>A clip per camera with the margin before and after (large files)</string>
+              </property>
+             </widget>
+            </item>
+            <item row="4" column="0">
+             <widget class="QCheckBox" name="include_audio_check">
+              <property name="text">
+               <string>Audio</string>
+              </property>
+              <property name="toolTip">
+               <string>The audio around the flight, a file per microphone</string>
+              </property>
+             </widget>
+            </item>
+            <item row="5" column="0" rowspan="1" colspan="2">
+             <widget class="QCheckBox" name="auto_cleanup_check">
+              <property name="toolTip">
+               <string>Delete these files automatically after the automatic upload checks (start-up, after a session, hourly), when no session runs. Only files on the log server, never others.</string>
+              </property>
+              <property name="text">
+               <string>Free space: delete the local files on the log server</string>
+              </property>
+             </widget>
+            </item>
+            <item row="5" column="2">
+             <widget class="QComboBox" name="cleanup_days_combo">
+              <property name="toolTip">
+               <string>Only files not changed for this long</string>
+              </property>
+              <item>
+               <property name="text">
+                <string>older than 7 days</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>older than 14 days</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>older than 30 days</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>older than 90 days</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>older than 180 days</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>older than 365 days</string>
+               </property>
+              </item>
+             </widget>
+            </item>
+            <item row="6" column="0" rowspan="1" colspan="3">
+             <widget class="QCheckBox" name="cleanup_noflight_check">
+              <property name="toolTip">
+               <string>Also delete what has no flight, once older than the days: logs which were not uploaded because they have no flight (e.g. calibrations on the ground), are of a simulation or replay, or are empty, and videos and audio recorded when no flight was in the logs. They are not on the log server: they are lost.</string>
+              </property>
+              <property name="text">
+               <string>Also delete files without a flight (not on the log server: they are lost)</string>
+              </property>
+             </widget>
+            </item>
+           </layout>
+          </widget>
+         </item>
+         <item>
+          <spacer name="spacer_4">
+           <property name="orientation">
+            <enum>Qt::Vertical</enum>
+           </property>
+           <property name="sizeHint" stdset="0">
+            <size>
+             <width>0</width>
+             <height>0</height>
+            </size>
+           </property>
+          </spacer>
+         </item>
+        </layout>
+       </item>
+       <item>
+        <layout class="QVBoxLayout" name="settings_right">
+         <item>
+          <widget class="QGroupBox" name="server_box">
+           <property name="title">
+            <string>Log server</string>
+           </property>
+           <layout class="QHBoxLayout" name="settings_layout">
+            <item>
+             <widget class="QLabel" name="server_label">
+              <property name="text">
+               <string>URL</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QLineEdit" name="server_edit">
+              <property name="sizePolicy">
+               <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                <horstretch>2</horstretch>
+                <verstretch>0</verstretch>
+               </sizepolicy>
+              </property>
+              <property name="placeholderText">
+               <string>https://logs.example.org</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QLabel" name="key_label">
+              <property name="text">
+               <string>API key</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QLineEdit" name="key_edit">
+              <property name="sizePolicy">
+               <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                <horstretch>1</horstretch>
+                <verstretch>0</verstretch>
+               </sizepolicy>
+              </property>
+              <property name="toolTip">
+               <string>Create an API key on your account page of the log server. Enter the key, or the path of a file holding it (starting with / or ~)</string>
+              </property>
+              <property name="echoMode">
+               <enum>QLineEdit::Password</enum>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QPushButton" name="save_button">
+              <property name="toolTip">
+               <string>Save the server URL and API key and check for logs to upload. Clear both to stop uploading.</string>
+              </property>
+              <property name="text">
+               <string>Save</string>
+              </property>
+             </widget>
+            </item>
+           </layout>
+          </widget>
+         </item>
+         <item>
+          <widget class="QGroupBox" name="transcription_box">
+           <property name="title">
+            <string>Transcription</string>
+           </property>
+           <layout class="QFormLayout" name="transcription_layout">
+            <item row="0" column="0">
+             <widget class="QLabel" name="engine_label">
+              <property name="text">
+               <string>Engine</string>
+              </property>
+             </widget>
+            </item>
+            <item row="0" column="1">
+             <widget class="QComboBox" name="engine_combo">
+              <property name="toolTip">
+               <string>Local: faster-whisper on this computer, offline (the model is downloaded once). OpenAI API: the audio is sent to OpenAI (needs an API key and internet).</string>
+              </property>
+              <item>
+               <property name="text">
+                <string>Local (faster-whisper)</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>OpenAI API</string>
+               </property>
+              </item>
+             </widget>
+            </item>
+            <item row="1" column="0">
+             <widget class="QLabel" name="model_label">
+              <property name="text">
+               <string>Model</string>
+              </property>
+             </widget>
+            </item>
+            <item row="1" column="1">
+             <widget class="QComboBox" name="model_combo">
+              <property name="toolTip">
+               <string>faster-whisper model: larger is more accurate and slower. small runs about twice real time on a laptop CPU.</string>
+              </property>
+              <property name="editable">
+               <bool>true</bool>
+              </property>
+              <item>
+               <property name="text">
+                <string>tiny</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>base</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>small</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>medium</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>large-v3</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>turbo</string>
+               </property>
+              </item>
+             </widget>
+            </item>
+            <item row="2" column="0">
+             <widget class="QLabel" name="openai_key_label">
+              <property name="text">
+               <string>OpenAI key</string>
+              </property>
+             </widget>
+            </item>
+            <item row="2" column="1">
+             <widget class="QLineEdit" name="openai_key_edit">
+              <property name="toolTip">
+               <string>The OpenAI API key, or the path of a file holding it (starting with / or ~)</string>
+              </property>
+              <property name="echoMode">
+               <enum>QLineEdit::Password</enum>
+              </property>
+             </widget>
+            </item>
+            <item row="3" column="0">
+             <widget class="QLabel" name="language_label">
+              <property name="text">
+               <string>Language</string>
+              </property>
+             </widget>
+            </item>
+            <item row="3" column="1">
+             <widget class="QComboBox" name="language_combo">
+              <property name="toolTip">
+               <string>auto: detected per speech segment (e.g. Dutch, English and French mixed), or a language code like en, nl or fr</string>
+              </property>
+              <property name="editable">
+               <bool>true</bool>
+              </property>
+              <item>
+               <property name="text">
+                <string>auto</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>en</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>nl</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>fr</string>
+               </property>
+              </item>
+             </widget>
+            </item>
+            <item row="4" column="0">
+             <widget class="QLabel" name="words_label">
+              <property name="text">
+               <string>Extra words</string>
+              </property>
+             </widget>
+            </item>
+            <item row="4" column="1">
+             <widget class="QLineEdit" name="words_edit">
+              <property name="toolTip">
+               <string>Extra words for the transcription, comma separated, only for what is still misheard. The names of the flight plans, modes and settings in the logs of the recording, the fixes learned from reviews and common flying words are added automatically.</string>
+              </property>
+              <property name="placeholderText">
+               <string>names, places (the flight plans and settings are added automatically)</string>
+              </property>
+             </widget>
+            </item>
+            <item row="5" column="1">
+             <widget class="QLabel" name="words_hint">
+              <property name="text">
+               <string>The flight plans, modes and settings in the logs of the recording, the fixes learned from reviews and common flying words are given as hints automatically.</string>
+              </property>
+              <property name="wordWrap">
+               <bool>true</bool>
+              </property>
+             </widget>
+            </item>
+           </layout>
+          </widget>
+         </item>
+         <item>
+          <widget class="QGroupBox" name="media_box">
+           <property name="title">
+            <string>Videos and audio per flight</string>
+           </property>
+           <layout class="QHBoxLayout" name="media_layout">
+            <item>
+             <widget class="QLabel" name="margin_label">
+              <property name="text">
+               <string>Margin before takeoff and after landing</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QSpinBox" name="margin_spin">
+              <property name="toolTip">
+               <string>Seconds of video and audio kept before takeoff and after landing when cutting per flight. Flights closer together than twice this are kept in one clip. Videos are cut without encoding again, so a video clip starts on the keyframe before (up to a few seconds more); audio is cut exactly.</string>
+              </property>
+              <property name="suffix">
+               <string> s</string>
+              </property>
+              <property name="maximum">
+               <number>3600</number>
+              </property>
+              <property name="singleStep">
+               <number>10</number>
+              </property>
+              <property name="value">
+               <number>30</number>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <spacer name="spacer_3">
+              <property name="orientation">
+               <enum>Qt::Horizontal</enum>
+              </property>
+              <property name="sizeHint" stdset="0">
+               <size>
+                <width>0</width>
+                <height>0</height>
+               </size>
+              </property>
+             </spacer>
+            </item>
+           </layout>
+          </widget>
+         </item>
+         <item>
+          <spacer name="spacer_5">
+           <property name="orientation">
+            <enum>Qt::Vertical</enum>
+           </property>
+           <property name="sizeHint" stdset="0">
+            <size>
+             <width>0</width>
+             <height>0</height>
+            </size>
+           </property>
+          </spacer>
+         </item>
+        </layout>
        </item>
       </layout>
      </widget>
@@ -388,113 +911,208 @@
      <item>
       <widget class="QLabel" name="selection_label">
        <property name="text">
-        <string/>
+        <string />
        </property>
       </widget>
      </item>
      <item>
-      <spacer name="actions_spacer">
+      <widget class="QPushButton" name="delete_button">
+       <property name="toolTip">
+        <string>Delete the files of the selection from this computer (a flight: its log, videos and audio). Files not on the log server need an extra confirmation.</string>
+       </property>
+       <property name="text">
+        <string>Delete...</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="review_button">
+       <property name="text">
+        <string>Review transcript</string>
+       </property>
+       <property name="toolTip">
+        <string>Read the transcript of the selected flight with the lines around it, and choose and correct what is uploaded (transcribed first when needed)</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="logbook_button">
+       <property name="text">
+        <string>Open in logbook</string>
+       </property>
+       <property name="toolTip">
+        <string>Open the flight's page in the logbook (once its log is on the server)</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <spacer name="spacer_6">
        <property name="orientation">
         <enum>Qt::Horizontal</enum>
        </property>
        <property name="sizeHint" stdset="0">
         <size>
-         <width>40</width>
-         <height>20</height>
+         <width>0</width>
+         <height>0</height>
         </size>
        </property>
       </spacer>
      </item>
      <item>
-      <widget class="QPushButton" name="force_button">
-       <property name="toolTip">
-        <string>Upload the selected logs now, also the ones still waiting until they are unchanged for an hour. Only for logs which are no longer being recorded.</string>
-       </property>
-       <property name="text">
-        <string>Upload selected</string>
-       </property>
-      </widget>
-     </item>
-     <item>
       <widget class="QPushButton" name="ignore_button">
-       <property name="toolTip">
-        <string>Never upload the selected logs (unless they change). The files are not deleted.</string>
-       </property>
        <property name="text">
         <string>Don't upload</string>
        </property>
+       <property name="toolTip">
+        <string>Never upload the selected logs (unless they change). The files are not deleted.</string>
+       </property>
       </widget>
      </item>
      <item>
-      <widget class="QPushButton" name="ignore_all_button">
+      <widget class="QPushButton" name="transcribe_button">
        <property name="toolTip">
-        <string>Never upload any of the pending logs (unless they change). The files are not deleted.</string>
+        <string>Transcribe the selected audio files now, without uploading. The transcript is kept next to the audio file (.txt), double-click a file to open it.</string>
        </property>
        <property name="text">
-        <string>Don't upload all</string>
+        <string>Transcribe</string>
        </property>
       </widget>
      </item>
      <item>
-      <widget class="QLabel" name="margin_label">
+      <widget class="QPushButton" name="upload_full_button">
        <property name="text">
-        <string>Margin</string>
+        <string>Upload whole files</string>
+       </property>
+       <property name="toolTip">
+        <string>Upload the selected videos and audio as they are, linked to every flight they overlap (also without a flight in the logs, when the server finds one within an hour)</string>
        </property>
       </widget>
      </item>
      <item>
-      <widget class="QSpinBox" name="margin_spin">
+      <widget class="QPushButton" name="upload_selected_button">
+       <property name="text">
+        <string>Upload</string>
+       </property>
        <property name="toolTip">
-        <string>Seconds of video kept before takeoff and after landing when cutting per flight. Flights closer together than twice this are kept in one clip.</string>
-       </property>
-       <property name="suffix">
-        <string> s</string>
-       </property>
-       <property name="maximum">
-        <number>3600</number>
-       </property>
-       <property name="singleStep">
-        <number>10</number>
-       </property>
-       <property name="value">
-        <number>30</number>
+        <string>Upload the selected files now: logs also without a flight or still changing; videos and audio cut per flight, with the margin (their flight logs first)</string>
        </property>
       </widget>
      </item>
      <item>
-      <widget class="QPushButton" name="video_flights_button">
+      <widget class="QPushButton" name="missing_button">
        <property name="toolTip">
-        <string>Cut the flights out of the selected videos (with the margin before and after) and upload a clip per flight, linked to the flight on the server. The flight logs must be uploaded first.</string>
+        <string>Upload what the selected flights still miss on the server: the log first, then what is ticked above. Flights the server is still parsing are tried again for up to an hour (Stop or a session start ends it).</string>
        </property>
        <property name="text">
-        <string>Upload flights</string>
+        <string>Complete selected</string>
        </property>
       </widget>
      </item>
      <item>
-      <widget class="QPushButton" name="video_full_button">
-       <property name="toolTip">
-        <string>Upload the selected videos as they are, linked to every flight they overlap (also without a flight in the logs, when the server finds one within an hour)</string>
-       </property>
+      <widget class="QPushButton" name="complete_all_button">
        <property name="text">
-        <string>Upload full</string>
+        <string>Complete all</string>
        </property>
-      </widget>
-     </item>
-     <item>
-      <widget class="QPushButton" name="requeue_button">
        <property name="toolTip">
-        <string>Upload the selected logs which were marked Don't upload or skipped (no flight, simulation)</string>
-       </property>
-       <property name="text">
-        <string>Upload anyway</string>
+        <string>Upload what every flight in the list still misses: its log first, then what is ticked in the Settings</string>
        </property>
       </widget>
      </item>
     </layout>
    </item>
+   <item>
+    <widget class="QFrame" name="activity_frame">
+     <property name="frameShape">
+      <enum>QFrame::StyledPanel</enum>
+     </property>
+     <layout class="QHBoxLayout" name="activity_layout">
+      <property name="leftMargin">
+       <number>8</number>
+      </property>
+      <property name="topMargin">
+       <number>8</number>
+      </property>
+      <property name="rightMargin">
+       <number>8</number>
+      </property>
+      <property name="bottomMargin">
+       <number>8</number>
+      </property>
+      <item>
+       <widget class="QLabel" name="summary_label">
+        <property name="sizePolicy">
+         <sizepolicy hsizetype="Ignored" vsizetype="Preferred">
+          <horstretch>1</horstretch>
+          <verstretch>0</verstretch>
+         </sizepolicy>
+        </property>
+        <property name="text">
+         <string />
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QProgressBar" name="activity_bar">
+        <property name="maximum">
+         <number>100</number>
+        </property>
+        <property name="value">
+         <number>0</number>
+        </property>
+        <property name="textVisible">
+         <bool>false</bool>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QLabel" name="task_label">
+        <property name="text">
+         <string />
+        </property>
+        <property name="sizePolicy">
+         <sizepolicy hsizetype="Ignored" vsizetype="Preferred">
+          <horstretch>1</horstretch>
+          <verstretch>0</verstretch>
+         </sizepolicy>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QLabel" name="waiting_label">
+        <property name="text">
+         <string />
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="history_button">
+        <property name="toolTip">
+         <string>What happened to the last uploads</string>
+        </property>
+        <property name="text">
+         <string>History</string>
+        </property>
+        <property name="checkable">
+         <bool>true</bool>
+        </property>
+        <property name="autoExclusive">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="stop_button">
+        <property name="toolTip">
+         <string>Stop the video or audio upload or transcription which is running (after the file it is busy with)</string>
+        </property>
+        <property name="text">
+         <string>Stop</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
   </layout>
  </widget>
- <resources/>
- <connections/>
 </ui>
