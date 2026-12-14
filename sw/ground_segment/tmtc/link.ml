@@ -76,15 +76,83 @@ let time_sync_period = ref 10000 (** ms, 0 to disable *)
 *)
 let dead_aircraft_time_ms = ref 5000
 
-let send_message_over_ivy = fun sender name vs ->
+(*********** Messages of the build each A/C runs *************************)
+
+(* An A/C that runs another build than the one in var/ (MD5 mismatch) is decoded and encoded
+ * with the messages of the archived configuration of its build, if any (see Conf_archive) *)
+type ac_messages = {
+  tm : (module PprzLink.MESSAGES);
+  dl : (module PprzLink.MESSAGES)
+}
+
+let (//) = Filename.concat
+
+let default_messages = { tm = (module Tm_Pprz); dl = (module Dl_Pprz) }
+
+(* Messages of the archives already loaded, by file *)
+let archived_messages = Hashtbl.create 3
+
+(* Live MD5, MD5 of the build in var/ and messages of each A/C *)
+let aircraft_messages = Hashtbl.create 3
+
+let ac_names = lazy (
+  try
+    let conf = ExtXml.parse_file (Env.paparazzi_home // "conf" // "conf.xml") in
+    List.fold_left (fun l x ->
+        try (int_of_string (ExtXml.attrib x "ac_id"), ExtXml.attrib x "name") :: l with _ -> l)
+      [] (Xml.children conf)
+  with _ -> [])
+
+let messages_of_build = fun ac_id live_md5 ->
+  match (try Some (List.assoc ac_id (Lazy.force ac_names)) with Not_found -> None) with
+  | None -> default_messages
+  | Some ac_name ->
+    match Conf_archive.for_aircraft ac_name live_md5 with
+    | None -> default_messages
+    | Some archive ->
+      try Hashtbl.find archived_messages archive with Not_found ->
+        let m =
+          try
+            let protocol = ExtXml.child (Conf_archive.load archive) "protocol" in
+            let module Tm = PprzLink.MessagesOfXml (struct let xml = protocol let name = "telemetry" end) in
+            let module Dl = PprzLink.MessagesOfXml (struct let xml = protocol let name = "datalink" end) in
+            { tm = (module Tm); dl = (module Dl) }
+          with e ->
+            eprintf "link: could not load the messages of %s: %s\n%!" archive (Printexc.to_string e);
+            default_messages in
+        Hashtbl.add archived_messages archive m;
+        m
+
+(* On ALIVE: the messages of the build the A/C runs, again if it or the build in var/ changed *)
+let update_build = fun ac_id values ->
+  let live_md5 = try Conf_archive.hex_of_md5sum (PprzLink.assoc "md5sum" values) with Not_found -> "" in
+  let ac_name = try List.assoc ac_id (Lazy.force ac_names) with Not_found -> "" in
+  let var_md5 = if ac_name = "" then "" else Conf_archive.current_md5 ac_name in
+  let previous = try Some (Hashtbl.find aircraft_messages ac_id) with Not_found -> None in
+  let changed = match previous with
+    | Some (l, v, _) -> l <> live_md5 || v <> var_md5
+    | None -> true in
+  if changed then begin
+    let m = messages_of_build ac_id live_md5 in
+    let same = match previous with Some (_, _, p) -> p == m | None -> false in
+    if m != default_messages && not same then
+      eprintf "link: A/C %d runs another build than the one in var/, using the messages of its archived configuration\n%!" ac_id;
+    Hashtbl.replace aircraft_messages ac_id (live_md5, var_md5, m)
+  end
+
+let messages_of_ac = fun ac_id ->
+  try let (_, _, m) = Hashtbl.find aircraft_messages ac_id in m
+  with Not_found -> default_messages
+
+let send_message_over_ivy = fun (module Tm : PprzLink.MESSAGES) sender name vs ->
   let timestamp =
     match !add_timestamp with
       | None -> None
       | Some start_time -> Some (Unix.gettimeofday () -. start_time) in
   if !red_link then
-    Tm_Pprz.message_send ?timestamp ~link_id:!link_id sender name vs
+    Tm.message_send ?timestamp ~link_id:!link_id sender name vs
   else
-    Tm_Pprz.message_send ?timestamp sender name vs
+    Tm.message_send ?timestamp sender name vs
 
 let send_ground_over_ivy = fun sender name vs ->
   let timestamp =
@@ -238,10 +306,14 @@ let use_tele_message = fun ?udp_peername ?raw_data_size payload ->
   let buf = Protocol.string_of_payload payload in
   Debug.call 'l' (fun f ->  fprintf f "pprz receiving: %s\n" (Debug.xprint buf));
   try
-    let (header, values) = Tm_Pprz.values_of_payload payload in
+    (* the sender id is the first byte of a PprzLink 2 payload, decoded with the messages of its build *)
+    let ac_id = if String.length buf > 0 then Char.code buf.[0] else -1 in
+    let (module Tm : PprzLink.MESSAGES) = (messages_of_ac ac_id).tm in
+    let (header, values) = Tm.values_of_payload payload in
     let ac_id = header.PprzLink.sender_id in
-    let msg = Tm_Pprz.message_of_id header.PprzLink.message_id in
-    send_message_over_ivy (string_of_int ac_id) msg.PprzLink.name values;
+    let msg = Tm.message_of_id header.PprzLink.message_id in
+    if msg.PprzLink.name = "ALIVE" then update_build ac_id values;
+    send_message_over_ivy (module Tm) (string_of_int ac_id) msg.PprzLink.name values;
     update_status ?udp_peername ac_id raw_data_size (msg.PprzLink.name = "PONG")
   with
       exc ->
@@ -473,8 +545,9 @@ let message_uplink = fun device ->
   let forwarder = fun name _sender vs ->
     Debug.call 'f' (fun f -> fprintf f "forward %s\n" name);
     let ac_id = PprzLink.int_assoc "ac_id" vs in
-    let msg_id, _ = Dl_Pprz.message_of_name name in
-    let s = Dl_Pprz.payload_of_values msg_id my_id ac_id vs in
+    let (module Dl : PprzLink.MESSAGES) = (messages_of_ac ac_id).dl in
+    let msg_id, _ = Dl.message_of_name name in
+    let s = Dl.payload_of_values msg_id my_id ac_id vs in
     send ac_id device s High in
   let set_forwarder = fun name ->
     ignore (Dl_Pprz.message_bind name (forwarder name)) in
@@ -498,20 +571,22 @@ let message_uplink = fun device ->
     Dl_Pprz.messages
 
 let send_ping = fun device ac_id status ->
-  let msg_id, _ = Dl_Pprz.message_of_name "PING" in
-  let s = Dl_Pprz.payload_of_values msg_id my_id ac_id [] in
+  let (module Dl : PprzLink.MESSAGES) = (messages_of_ac ac_id).dl in
+  let msg_id, _ = Dl.message_of_name "PING" in
+  let s = Dl.payload_of_values msg_id my_id ac_id [] in
   send ac_id device s High;
   status.last_ping <- Unix.gettimeofday ()
 
 (* ground time for the aircraft, corrected with half the last round trip *)
 let send_time_sync = fun device ac_id status ->
-  let msg_id, _ = Dl_Pprz.message_of_name "TIME_SYNC" in
+  let (module Dl : PprzLink.MESSAGES) = (messages_of_ac ac_id).dl in
+  let msg_id, _ = Dl.message_of_name "TIME_SYNC" in
   let rtt = status.last_pong -. status.last_ping in
   let t = Unix.gettimeofday () +. (if rtt > 0. && rtt < 2. then rtt /. 2. else 0.) in
   let sec = floor t in
   let values = [ "unix_time", PprzLink.Int64 (Int64.of_float sec);
                  "unix_ms", PprzLink.Int (truncate ((t -. sec) *. 1000.)) ] in
-  let s = Dl_Pprz.payload_of_values msg_id my_id ac_id values in
+  let s = Dl.payload_of_values msg_id my_id ac_id values in
   send ac_id device s Normal
 
 let send_ping_msg = fun device ->
