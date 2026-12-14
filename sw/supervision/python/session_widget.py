@@ -147,14 +147,16 @@ class SessionWidget(QWidget, Ui_Session):
         if self.console is None:
             raise Exception("Console not set!")
         tool = self.tools[program.name]
-        args = [arg.args(self.ac) for arg in program.args]
-        flat_args = [item for sublist in args for item in sublist]
-        if tool.command.startswith("$"):
-            cmd = [tool.command[1:]] + flat_args
+        if program.command_line is not None:
+            # command line edited by the user: run it as is
+            cmd = []
         else:
-            cmd = [os.path.join(utils.PAPARAZZI_SRC, tool.command)] + flat_args
+            args = [arg.args(self.ac) for arg in program.args]
+            flat_args = [item for sublist in args for item in sublist]
+            cmd = [tool.executable()] + flat_args
 
-        pw = ProgramWidget(tool.name, cmd, tool.icon, self.programs_widget)
+        pw = ProgramWidget(tool.name, cmd, tool.icon, self.programs_widget, shell=tool.shell,
+                           command_line=program.command_line, program=program)
         pw.aircraft = self.ac
         self.program_widgets.append(pw)
         lay: QVBoxLayout = self.programs_widget.layout()
@@ -306,24 +308,13 @@ class SessionWidget(QWidget, Ui_Session):
 
     def get_programs(self):
         programs = []
-        for p in self.program_widgets:
-            name = p.shortname
-            args = []
-            if len(p.cmd) > 0:
-                arg = None
-                for param in p.cmd[1:]:
-                    if param.startswith("-"):
-                        # if it start with "-", make a new arg
-                        arg = Arg(param, None)
-                        args.append(arg)
-                    else:
-                        if arg is not None and arg.flag.startswith("-") and arg.constant is None:
-                            # if it don't starts with -, but the previous did, and the constant is not yet filled, fill the constant
-                            arg.constant = param
-                        else:
-                            # if it don't starts with -, nor the previous, its probably a mandatory argument
-                            arg = Arg(param, None)
-                            args.append(arg)
-            program = Program(name, args)
-            programs.append(program)
+        for pw in self.program_widgets:
+            if pw.program is not None and pw.program.command_line is None and not pw.is_edited():
+                # unchanged: keep the program as defined, with @AIRCRAFT and @AC_ID set to the aircraft it ran for
+                programs.append(pw.program.resolved(pw.aircraft))
+            elif pw.shortname in self.tools:
+                # edited by the user: save the args, or the whole command line if the executable was changed
+                programs.append(Program.from_command_line(self.tools[pw.shortname], pw.command_line()))
+            else:
+                programs.append(Program(pw.shortname, command_line=pw.command_line()))
         return programs
