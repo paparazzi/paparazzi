@@ -492,8 +492,8 @@ static double unix_time_of_tow_week(int tow_s, int week)
 
 static int gps_tow_of_utc(int wday, int hour, int min, int sec)
 {
-  /* Keep parity with sw/lib/ocaml/latlong.ml leap_seconds constant. */
-  const int leap_seconds = 16;
+  /* Current GPS-UTC offset, same as leap_seconds in sw/lib/ocaml/latlong.ml. */
+  const int leap_seconds = (int)(sizeof(gps_leaps) / sizeof(gps_leaps[0]));
   return ((wday * 24 + hour) * 60 + min) * 60 + sec + leap_seconds;
 }
 
