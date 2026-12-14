@@ -105,7 +105,7 @@ def collect(server, margin=vu.DEFAULT_MARGIN, cancel=None):
 
 def for_flights(items, flights):
     """The items of these flights: their log and the videos and audio around them."""
-    names = {("Log", f["log"]) for f in flights}
+    names = {("Log", p["log"]) for f in flights for p in f["logs"]}
     names |= {("Video", v["name"]) for f in flights for v in f["videos"]}
     names |= {("Audio", a["name"]) for f in flights for a in f["audio"]}
     return [i for i in items if (i["kind"], i["name"]) in names]

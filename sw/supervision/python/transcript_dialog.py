@@ -6,7 +6,7 @@ Shows the transcribed lines of the flight with the margin, and the lines around 
 to extend the transcript, untick them to leave them out, edit the speaker or the text, add or delete lines, play a
 line (only the channel of its speaker). The preview is the text which is uploaded. Word fixes in the edited
 lines are offered as fixes for the next transcripts when saving (vocabulary.py). Saved per flight
-(audio_upload.save_edit), used by Upload missing; "Save and upload" uploads it right away.
+(audio_upload.save_edit), used by Complete; "Save and upload" uploads it right away.
 """
 import subprocess
 import time
@@ -91,7 +91,7 @@ class TranscriptDialog(QDialog):
             actions.addWidget(b)
         actions.addStretch(1)
         self.save_button = QPushButton("Save")
-        self.save_button.setToolTip("Keep this review for the flight: Upload missing uploads it")
+        self.save_button.setToolTip("Keep this review for the flight: Complete uploads it")
         self.save_button.clicked.connect(self.save)
         self.upload_button = QPushButton("Save and upload")
         self.upload_button.setToolTip("Keep this review and upload it now (again when it was uploaded before)")
@@ -203,7 +203,7 @@ class TranscriptDialog(QDialog):
                  if any(a["name"] in names for a in run) for a in run]
         missing = [a["name"] for a in files if not a["transcript"]]
         if missing:
-            QMessageBox.information(self, "Whole recording", "Not transcribed yet (press Transcribe in the Audio view "
+            QMessageBox.information(self, "Whole recording", "Not transcribed yet (press Transcribe in On this computer "
                                     "first):\n" + "\n".join(missing))
         known = {(round(s["start"], 2), s["speaker"]) for s in self.lines}
         for s in au.flight_lines(files, float("-inf"), float("inf")):

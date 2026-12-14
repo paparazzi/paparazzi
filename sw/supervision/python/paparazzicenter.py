@@ -83,6 +83,7 @@ class PprzCenter(QMainWindow, Ui_SupervisionWindow):
         self.log_upload_widget.set_session(self.operation_panel.session)
         self.log_upload_widget.status.connect(self.set_upload_status)
         self.log_widget.extracted.connect(self.log_upload_widget.add_finished_log)
+        self.log_upload_widget.sd_requested.connect(self.show_sd_logs)
 
         self.header.set_changed.connect(self.handle_set_changed)
         self.header.ac_changed.connect(self.handle_ac_changed)
@@ -562,6 +563,10 @@ class PprzCenter(QMainWindow, Ui_SupervisionWindow):
     def show_log_upload(self):
         self.tabwidget.setCurrentWidget(self.tab)
         self.tabWidget.setCurrentWidget(self.log_upload_widget)
+
+    def show_sd_logs(self):
+        self.tabwidget.setCurrentWidget(self.tab)
+        self.tabWidget.setCurrentWidget(self.tab_log)
 
     def quit(self, interactive=True):
         quit_accepted = True

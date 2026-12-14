@@ -12,16 +12,22 @@ extracted from an SD card right after extraction; other logs (e.g. from a server
 started elsewhere) only after they were unchanged for QUIET_TIME, or right away when
 selected and uploaded with "Upload selected".
 Logs without a flight (no ROTORCRAFT_STATUS ap_in_flight, no BAT or NAVIGATION flight_time, the messages the
-logbook detects flights with) are skipped, unless uploaded with "Upload selected" or "Upload anyway".
+logbook detects flights with) are skipped, unless uploaded with Upload in On this computer.
 So are logs recorded during a session of this Paparazzi Center which ran the simulator or the log file player
 (a replay logs the old flight again); these sessions are remembered in the state file.
 Uploaded, skipped, rejected and ignored ("Don't upload") pairs are remembered in
 $PAPARAZZI_HOME/var/log_upload_state.json so they are not hashed or sent again.
-The tab lists the pending logs and why they wait, and uploading can be paused.
-Its Flights view lists the flights of this computer's logs with their log, videos, transcript and audio
-on the server, and uploads what is missing (flight_media.py). Its Videos view uploads the videos recorded by PprzGCS on request, cut per flight or in full (video_upload.py).
-Its Audio view transcribes the audio recorded by PprzGCS and uploads the transcripts (and optionally the audio)
-per flight or in full (audio_upload.py).
+The tab has these views:
+- Flights: the flights of the ground station and SD logs (one row when both have it) with their logs, videos,
+  transcript and audio on the server, as chips; Complete uploads what is missing, the logs first (flight_media.py).
+  A line above them says what waits for you: an SD card to extract (SD logs tab), transcripts to review.
+- On this computer: every log, video and audio file, filtered on not uploaded (with why: waiting, skipped, no
+  flight) or on the log server (to delete and free space); upload, transcribe or delete the selected files
+  (video_upload.py, audio_upload.py, cleanup.py).
+- Settings: the server, what is uploaded automatically (transcripts right away or after their review), the
+  clean up, the transcription and the margin; the line at the top says what is automatic and opens them.
+The activity bar at the bottom shows the log upload state or the running task with its progress, and opens the
+History of what was uploaded, skipped, deleted or failed.
 """
 import hashlib
 import http.client
@@ -33,8 +39,10 @@ import time
 import uuid
 from urllib.parse import urlsplit
 from PyQt5 import QtCore
-from PyQt5.QtGui import QBrush, QColor, QDesktopServices
-from PyQt5.QtWidgets import QWidget, QTableWidgetItem, QHeaderView, QMessageBox
+from PyQt5.QtCore import QRectF
+from PyQt5.QtGui import QBrush, QColor, QDesktopServices, QPainter
+from PyQt5.QtWidgets import (QWidget, QTableWidgetItem, QHeaderView, QMessageBox, QStyledItemDelegate, QStyle,
+                             QStyleOptionViewItem, QButtonGroup, QComboBox)
 import utils
 from generated.ui_log_upload import Ui_LogUpload
 
@@ -50,6 +58,16 @@ SIM_PROGRAMS = ("Simulator", "Log File Player")    # programs which make a sessi
 SIM_SESSIONS_SIZE = 200
 STATE_COLORS = {"Ready": "#2e7d32", "Failed": "#c62828"}    # other states in grey
 STATE_GREY = "#757575"
+WAIT_COLOR = "#b45309"            # not uploaded yet
+BUSY_COLOR = "#1d4ed8"          # a flight's transcript being transcribed
+TRANSCRIBING_RE = re.compile(r"Transcription: (\S+) (\d+)%$")     # the progress of the transcription of a file
+ACTIVITY_STYLE = ("#activity_frame { background: #1f2937; border-radius: 6px; }"
+                  "#activity_frame QLabel { color: #f3f4f6; }"
+                  "#activity_frame QProgressBar { background: #374151; border: 0; border-radius: 3px;"
+                  " max-height: 8px; }"
+                  "#activity_frame QProgressBar::chunk { background: #60a5fa; border-radius: 3px; }")
+NOTICE_STYLE = "#notice_frame { background: #fff7e6; border: 1px solid #f3d9a8; border-radius: 6px; }"
+LOCAL_FILTERS = ("Not uploaded", "On the log server", "All")
 CAPACITY_WAIT = 60 * 60         # seconds to wait for server capacity before retrying in a later run
 RETRY_STATUS = (401, 403, 408, 409, 429)    # HTTP errors on upload which are not about the log itself
 
@@ -483,6 +501,50 @@ def human_size(n):
     return f"{value:.1f} {unit}" if value < 100 and unit != "kB" else f"{value:.0f} {unit}"
 
 
+def activity_text(text):
+    """A status line as it is shown in the activity bar: the audio file as its microphone and time."""
+    m = TRANSCRIBING_RE.match(text)
+    name = re.match(r"^(\d\d)_(\d\d)_(\d\d)__(\d\d)_(\d\d)_\d\d__audio__(.+)\.\w+$", m.group(1)) if m else None
+    if name:
+        speaker = name.group(6).replace("_", " ")
+        return f"Transcribing the {speaker} audio of {name.group(4)}:{name.group(5)} · {m.group(2)}%"
+    return text
+
+
+class ChipDelegate(QStyledItemDelegate):
+    """Draws the state of a flight's log, video, transcript and audio as a coloured chip (the item's foreground)."""
+    def paint(self, painter, option, index):
+        text, fg = index.data(), index.data(QtCore.Qt.ForegroundRole)
+        if not text or text == "–" or fg is None:
+            QStyledItemDelegate.paint(self, painter, option, index)
+            return
+        opt = QStyleOptionViewItem(option)
+        self.initStyleOption(opt, index)
+        opt.text = ""
+        opt.widget.style().drawControl(QStyle.CE_ItemViewItem, opt, painter, opt.widget)
+        selected = option.state & QStyle.State_Selected
+        color = option.palette.highlightedText().color() if selected else fg.color()
+        fm = option.fontMetrics
+        w = min(fm.horizontalAdvance(text) + 20, option.rect.width() - 6)
+        h = fm.height() + 4
+        r = QRectF(option.rect.x() + 3, option.rect.center().y() - h / 2 + 1, w, h)
+        painter.save()
+        painter.setRenderHint(QPainter.Antialiasing)
+        bg = QColor(color)
+        bg.setAlpha(70 if selected else 36)
+        painter.setPen(QtCore.Qt.NoPen)
+        painter.setBrush(bg)
+        painter.drawRoundedRect(r, h / 2, h / 2)
+        painter.setPen(color)
+        painter.drawText(r.adjusted(8, 0, -6, 0), QtCore.Qt.AlignVCenter | QtCore.Qt.AlignLeft,
+                         fm.elidedText(text, QtCore.Qt.ElideRight, int(w - 14)))
+        painter.restore()
+
+    def sizeHint(self, option, index):
+        size = QStyledItemDelegate.sizeHint(self, option, index)
+        return QtCore.QSize(size.width() + 24, size.height())
+
+
 class LogUploadWidget(QWidget, Ui_LogUpload):
     """Utilities tab which uploads new logs in a background thread when a server URL and API key
     are set, and shows the pending logs and what happened."""
@@ -497,7 +559,8 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
     scanned = QtCore.pyqtSignal(str, object)
     pending_scanned = QtCore.pyqtSignal(object)     # (pending, skipped) or None
     cleanup_done = QtCore.pyqtSignal()
-    auto_cleanup_ready = QtCore.pyqtSignal(list)   # what auto clean up deletes     # "videos"/"audio", the scan
+    sd_requested = QtCore.pyqtSignal()             # open the SD logs tab
+    auto_cleanup_ready = QtCore.pyqtSignal(list)   # what auto clean up deletes
 
     def __init__(self, parent=None):
         QWidget.__init__(self, parent=parent)
@@ -505,19 +568,22 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.timer = QtCore.QTimer(self)
         self.ready_timer = QtCore.QTimer(self)    # run when a waiting log becomes unchanged for QUIET_TIME
         self.ready_timer.setSingleShot(True)
-        for table, stretch in ((self.history_table, 3), (self.pending_table, 4), (self.videos_table, 4),
-                               (self.audio_table, 6), (self.flights_table, 6)):
+        for table, stretch in ((self.history_table, 3), (self.flights_table, 6), (self.local_table, 5)):
             header = table.horizontalHeader()
             for col in range(stretch):
                 header.setSectionResizeMode(col, QHeaderView.ResizeToContents)
+        self.local_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)     # long SD log paths
+        self.local_table.horizontalHeader().setStretchLastSection(False)
+        self.local_table.setTextElideMode(QtCore.Qt.ElideMiddle)
         self.thread = None
         self.video_thread = None
-        self.videos = []
         self.audio_thread = None
         self.flights_thread = None
+        self.cleanup_thread = None
         self.flights = []
         self.media_after_logs = None   # flights whose media wait for their logs
-        self.audio = []
+        self.local_items = []          # the logs, videos and audio on this computer (cleanup.collect)
+        self.local_shown = []          # the ones in the table, by row
         self.rerun = False
         self.cancel = threading.Event()
         self.video_cancel = threading.Event()     # their own: pausing the log upload does not stop them
@@ -534,49 +600,50 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.problem = ""
         self.connection = ""    # result of the last server check: "" (not checked yet), "ok" or the problem
         self.last_status = ""
-        self.help = {
-            "flights": "The flights in this computer's logs and what of them is on the log server. Select flights and "
-                       "press \"Upload missing\" to upload their log and what is ticked; double-click a flight to open "
-                       "it in the logbook.",
-            "pending": f"Logs recorded in a session of this Center are uploaded when the session stops, SD logs after "
-                       f"the extraction; other logs after {QUIET_TIME // 60} min without changes. Logs without a flight "
-                       f"and logs of simulation or replay sessions are skipped. Select logs and press \"Upload selected\" "
-                       f"to upload them earlier, also without a flight. Show skipped lists the logs which were not "
-                       f"uploaded (no flight, simulation, Don't upload), to upload them anyway.",
-            "history": "What was uploaded, skipped or failed, newest first.",
-            "videos": "The videos recorded by PprzGCS. Upload the flights (cut with the margin before and after) or the "
-                      "full files, linked to their flights on the server: upload the flight logs first.",
-            "cleanup": "Free space on this computer: the logs, videos and audio which are on the log server and were "
-                       "not changed for the number of days. Untick what to keep and press Delete ticked; with Auto "
-                       "they are deleted after the automatic upload checks.",
-            "audio": "The audio recorded by PprzGCS, transcribed per pilot. Upload a transcript per flight (with the "
-                     "margin) or per file, optionally with the audio. Double-click a file to read its transcript.",
-        }
+        self.flights_button.setToolTip(
+            "The flights in this computer's logs and what of them is on the log server. Complete uploads their logs, "
+            "then what is ticked in the Settings; double-click a flight to open it in the logbook, its transcript "
+            "to review it.")
+        self.local_button.setToolTip(
+            f"The logs, videos and audio on this computer. Not uploaded: why each waits (logs of a session are "
+            f"uploaded when it stops, SD logs after the extraction, other logs after {QUIET_TIME // 60} min without "
+            f"changes; logs without a flight or of a simulation are skipped). On the log server: what can be deleted "
+            f"to free space.")
+        self.history_button.setToolTip("What was uploaded, skipped, deleted or failed, newest first")
         self.task_label.setStyleSheet(f"color: {STATE_GREY}")
-        for view, button in (("flights", self.flights_button), ("pending", self.pending_button),
-                             ("history", self.history_button), ("videos", self.videos_button),
-                             ("audio", self.audio_button), ("cleanup", self.cleanup_view_button)):
-            button.setToolTip(self.help[view])
-        self.settings_button.toggled.connect(self.show_server_box)
-        self.cleanup_view_button.toggled.connect(self.show_view)
-        self.cleanup_table.itemChanged.connect(lambda *_: self.update_buttons())
-        self.cleanup_delete_button.clicked.connect(self.delete_ticked)
-        self.cleanup_thread = None
-        self.cleanup_items = []
+        self.view_group = QButtonGroup(self)     # one view at a time, History in the activity bar
+        for button in (self.flights_button, self.local_button, self.history_button, self.settings_button):
+            button.setAutoExclusive(False)
+            self.view_group.addButton(button)
+            button.toggled.connect(self.show_view)
+        self.complete_all_button.clicked.connect(self.complete_all)
+        self.sd_button.clicked.connect(self.sd_requested.emit)
+        self.review_next_button.clicked.connect(self.review_next)
+        self.auto_label.linkActivated.connect(lambda _: self.settings_button.setChecked(True))
+        self.transcribing = {}     # audio file name: percent, while transcribed
+        self.activity_frame.setStyleSheet(ACTIVITY_STYLE)
+        self.notice_frame.setStyleSheet(NOTICE_STYLE)
+        self.flights_hint.setStyleSheet(f"color: {STATE_GREY}")
+        self.chips = ChipDelegate(self.flights_table)
+        for col in (3, 4, 5, 6):
+            self.flights_table.setItemDelegateForColumn(col, self.chips)
+        self.flights_table.verticalHeader().setDefaultSectionSize(self.fontMetrics().height() + 14)
+        self.activity_bar.setFixedWidth(220)
+        self.local_table.itemSelectionChanged.connect(self.update_buttons)
+        self.local_table.cellDoubleClicked.connect(self.open_local)
+        self.local_filter_combo.setSizeAdjustPolicy(QComboBox.AdjustToContents)    # its counts change
+        self.local_filter_combo.currentIndexChanged.connect(lambda _: self.fill_local(self.local_items))
+        self.upload_selected_button.clicked.connect(lambda: self.upload_local(full=False))
+        self.upload_full_button.clicked.connect(lambda: self.upload_local(full=True))
+        self.transcribe_button.clicked.connect(lambda: self.upload_audio(None, self.selected_local_names("Audio")))
+        self.ignore_button.clicked.connect(self.ignore_selected)
         settings = utils.get_settings()
         days = settings.value("log_upload/cleanup_days", 30, int)
         self.cleanup_days_combo.setCurrentIndex(min(range(len(CLEANUP_DAYS)), key=lambda i: abs(CLEANUP_DAYS[i] - days)))
         self.auto_cleanup_check.setChecked(settings.value("log_upload/auto_cleanup", False, bool))
         self.cleanup_noflight_check.setChecked(settings.value("log_upload/cleanup_no_flight", False, bool))
-        self.cleanup_noflight_check.toggled.connect(self.save_cleanup_settings)
-        header = self.cleanup_table.horizontalHeader()
-        for col in (0, 1, 3, 4, 5):
-            header.setSectionResizeMode(col, QHeaderView.ResizeToContents)
-        header.setSectionResizeMode(2, QHeaderView.Stretch)
-        header.setStretchLastSection(False)
-        self.cleanup_days_combo.currentIndexChanged.connect(self.save_cleanup_settings)
-        self.auto_cleanup_check.toggled.connect(self.save_cleanup_settings)
-        self.show_server_box()
+        for w in (self.cleanup_days_combo, self.auto_cleanup_check, self.cleanup_noflight_check):
+            (w.currentIndexChanged if w is self.cleanup_days_combo else w.toggled).connect(self.save_cleanup_settings)
         self.delete_button.clicked.connect(self.delete_selected)
         self.stop_button.clicked.connect(self.stop_task)
         self.status.connect(self.handle_status)
@@ -588,19 +655,7 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.server_edit.returnPressed.connect(self.save_settings)
         self.key_edit.returnPressed.connect(self.save_settings)
         self.pause_button.toggled.connect(self.set_paused)
-        self.pending_button.toggled.connect(self.show_view)
-        self.history_button.toggled.connect(self.show_view)
-        self.videos_button.toggled.connect(self.show_view)
-        self.videos_table.itemSelectionChanged.connect(self.update_buttons)
-        self.video_flights_button.clicked.connect(lambda: self.upload_videos("flights"))
-        self.video_full_button.clicked.connect(lambda: self.upload_videos("full"))
-        self.videos_done.connect(self.handle_videos_done)
-        self.audio_button.toggled.connect(self.show_view)
-        self.audio_table.itemSelectionChanged.connect(self.update_buttons)
-        self.audio_table.cellDoubleClicked.connect(self.open_transcript)
-        self.transcribe_button.clicked.connect(lambda: self.upload_audio(None))
-        self.audio_flights_button.clicked.connect(lambda: self.upload_audio("flights"))
-        self.audio_full_button.clicked.connect(lambda: self.upload_audio("full"))
+        self.videos_done.connect(self.handle_media_done)
         self.audio_done.connect(self.handle_audio_done)
         self.scanned.connect(self.handle_scanned)
         self.pending_scanned.connect(self.handle_pending_scanned)
@@ -608,14 +663,16 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.auto_cleanup_ready.connect(self.handle_auto_cleanup_ready)
         self.scanning = {}     # kind: True while scanning, "again" when asked again meanwhile
         self.load_transcription_settings()
-        self.flights_button.toggled.connect(self.show_view)
+        review = utils.get_settings().value("log_upload/transcript_review", False, bool)
+        self.transcript_mode_combo.setCurrentIndex(1 if review else 0)
+        self.transcript_mode_combo.currentIndexChanged.connect(self.save_flights_settings)
         self.flights_table.itemSelectionChanged.connect(self.update_buttons)
         self.flights_table.cellDoubleClicked.connect(
             lambda row, col: self.review_transcript() if col == 5 else self.open_logbook())
         self.review_button.clicked.connect(self.review_transcript)
         self.review_after_transcription = None
         self.logbook_button.clicked.connect(self.open_logbook)
-        self.missing_button.clicked.connect(self.upload_missing)
+        self.missing_button.clicked.connect(lambda: self.upload_missing())
         self.logbook.connect(self.handle_logbook)
         self.flights_done.connect(self.refresh_flights)
         self.flights_done.connect(self.auto_cleanup)     # after the auto upload of the media
@@ -628,10 +685,6 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.period_combo.currentIndexChanged.connect(self.save_flights_settings)
         self.auto_check.setChecked(settings.value("log_upload/flights_auto", False, bool))
         self.auto_check.toggled.connect(self.toggle_auto)
-        self.force_button.clicked.connect(self.force_selected)
-        self.ignore_button.clicked.connect(self.ignore_selected)
-        self.ignore_all_button.clicked.connect(self.ignore_all)
-        self.pending_table.itemSelectionChanged.connect(self.update_buttons)
         self.history_table.itemSelectionChanged.connect(self.update_buttons)
         server, key = self.settings()
         self.server_edit.setText(server)
@@ -647,8 +700,9 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.timer.start(RETRY_INTERVAL * 1000)
         self.ready_timer.timeout.connect(self.start)
         QtCore.QTimer.singleShot(10000, self.start)
-        self.show_skipped_check.setChecked(utils.get_settings().value("log_upload/show_skipped", False, bool))
-        self.show_skipped_check.toggled.connect(self.toggle_skipped)
+        if not self.configured():
+            self.settings_button.setChecked(True)     # the server first
+        self.update_summary()
         self.show_view()
         self.refresh_pending()
 
@@ -675,7 +729,7 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.cancel.set()
         self.video_cancel.set()
         self.audio_cancel.set()
-        self.fill_pending()
+        self.update_pending_status()
 
     def handle_session_stopped(self):
         if self.session_start is not None and not self.session_running():
@@ -703,12 +757,7 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         server, key = self.settings()
         return bool(server and key)
 
-    def show_server_box(self, *_):
-        """The URL and API key only when asked (Server) or not configured: a problem shows on the status line."""
-        self.server_box.setVisible(self.settings_button.isChecked() or not self.configured())
-
     def save_settings(self):
-        self.settings_button.setChecked(False)
         settings = utils.get_settings()
         settings.setValue("log_upload/server", self.server_edit.text().strip())
         settings.setValue("log_upload/api_key", self.key_edit.text().strip())
@@ -717,6 +766,8 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.connection = ""
         self.refresh_pending()
         self.start()
+        if self.configured():
+            self.flights_button.setChecked(True)
 
     def set_paused(self, paused):
         settings = utils.get_settings()
@@ -791,6 +842,11 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         if text.startswith(("Video upload", "Audio", "Transcription", "Scanning", "Flights", "Clean up")):
             self.task_label.setText(text)      # the videos and audio, apart from the log upload
             self.task_label.setToolTip(text)
+            busy = TRANSCRIBING_RE.match(text)
+            transcribing = {busy.group(1): int(busy.group(2))} if busy else {}
+            if transcribing != self.transcribing:
+                self.transcribing = transcribing
+                self.show_transcribing()
             self.update_buttons()
             return
         self.last_status = text
@@ -816,7 +872,7 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         name = entry[1]
         if name and entry[2] != "Failed":
             self.pending = [p for p in self.pending if p["name"] != name]
-            self.fill_pending()
+            self.fill_local(self.local_items)
 
     # --- pending logs
 
@@ -852,7 +908,7 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
             self.refresh_pending()
 
     def show_pending(self):
-        self.fill_pending()
+        self.fill_local(self.local_items)
         waiting = [p["mtime"] + QUIET_TIME for p in self.pending if not p["complete"]]
         if waiting:
             delay = max(min(waiting) - time.time(), 0) + 5
@@ -911,61 +967,9 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
                     failures[name] = self.history_table.item(row, 3).text()
         return failures
 
-    def fill_pending(self):
-        selected = {self.pending_table.item(i.row(), 0).text() for i in self.pending_table.selectionModel().selectedRows()}
-        self.pending_table.setRowCount(0)
-        shown = self.pending + (self.skipped if self.show_skipped_check.isChecked() else [])
-        for p in sorted(shown, key=lambda p: p["name"], reverse=True):
-            row = self.pending_table.rowCount()
-            self.pending_table.insertRow(row)
-            values = (p["name"], human_size(p["size"]),
-                      time.strftime("%Y-%m-%d %H:%M", time.localtime(p["mtime"])), "", "")
-            for col, value in enumerate(values):
-                item = QTableWidgetItem(value)
-                item.setToolTip(value)
-                if col == 1:
-                    item.setTextAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
-                self.pending_table.setItem(row, col, item)
-            if p["name"] in selected:
-                self.pending_table.selectRow(row)
-        self.update_pending_status()
-
-    def toggle_skipped(self, on):
-        settings = utils.get_settings()
-        settings.setValue("log_upload/show_skipped", on)
-        settings.sync()
-        self.fill_pending()
-
     def update_pending_status(self):
-        by_name = {p["name"]: p for p in self.skipped + self.pending}
-        next_check, failures = self.next_check(), self.last_failure
-        reasons = {"No flight": "No flight found in the log (the logbook would not show it)",
-                   "Simulation": "Recorded in a simulation or replay session",
-                   "Ignored": "Marked Don't upload"}
-        for row in range(self.pending_table.rowCount()):
-            p = by_name[self.pending_table.item(row, 0).text()]
-            if p.get("skipped"):
-                state, when = p["skipped"], "not uploaded"
-                why = f"{reasons.get(state, state)}: select it and press Upload selected to upload it anyway"
-                for col in range(3):
-                    self.pending_table.item(row, col).setForeground(QBrush(QColor(STATE_GREY)))
-            else:
-                state, when, why = self.pending_status(p, next_check, failures)
-            for col, text in ((3, state), (4, when)):
-                item = QTableWidgetItem(text)
-                item.setToolTip(why)
-                if col == 3:
-                    item.setForeground(QBrush(QColor(STATE_COLORS.get(state, STATE_GREY))))
-                self.pending_table.setItem(row, col, item)
-        n = len(self.pending)
-        self.pending_button.setText(f"Pending ({n})" if n else "Pending")
-        self.show_skipped_check.setText(f"Show skipped ({len(self.skipped)})")
+        self.fill_local(self.local_items)
         self.update_summary()
-        self.update_buttons()
-
-    def selected_names(self, table):
-        return [table.item(i.row(), 1 if table is self.history_table else 0).text()
-                for i in table.selectionModel().selectedRows()]
 
     def ignore(self, logs):
         server, _ = self.settings()
@@ -975,12 +979,11 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
             self.add_entry(entry)
         names = {log["name"] for log in logs}
         self.pending = [p for p in self.pending if p["name"] not in names]
-        self.fill_pending()
+        self.refresh_local()
 
-    def force_selected(self):
-        """Upload the selected pending logs without waiting for QUIET_TIME, as if they were complete,
-        also when they have no flight, and the selected skipped logs anyway."""
-        names = set(self.selected_names(self.pending_table))
+    def force_logs(self, names):
+        """Upload these logs without waiting for QUIET_TIME, as if they were complete, also when they have no
+        flight, and the skipped ones anyway."""
         skipped = [p["name"] for p in self.skipped if p["name"] in names]
         if skipped:
             server, _ = self.settings()
@@ -994,11 +997,8 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.start()
 
     def ignore_selected(self):
-        names = set(self.selected_names(self.pending_table))
+        names = set(self.selected_local_names("Log"))
         self.ignore([p for p in self.pending if p["name"] in names])
-
-    def ignore_all(self):
-        self.ignore(list(self.pending))
 
     # --- videos
 
@@ -1010,8 +1010,8 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
             self.refresh_flights()     # which media are around a flight
 
     def scan(self, kind):
-        """Scan the videos or audio files and the flights of their time in a thread (ffprobe and the .data logs
-        take seconds), then fill the table (handle_scanned)."""
+        """Scan the flights ("flights") or the files on this computer ("local") in a thread (ffprobe and the .data
+        logs take seconds), then fill the table (handle_scanned)."""
         if self.scanning.get(kind):
             self.scanning[kind] = "again"
             return
@@ -1023,27 +1023,13 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
             self.task_label.setText("Flights: reading the logs...")
 
         def run():
-            import audio_upload as au
-            import video_upload as vu
             try:
-                if kind == "cleanup":
+                if kind == "local":
                     import cleanup
                     self.scanned.emit(kind, (cleanup.collect(server, margin)[0],))
-                    return
-                if kind == "flights":
+                else:
                     import flight_media as fm
-                    flights = fm.scan_flights(days)
-                    self.scanned.emit(kind, (fm.status(server, flights, margin),))
-                    return
-                m = vu if kind == "videos" else au
-                done = m.handled(server) if server else {}
-                items = vu.scan_videos() if kind == "videos" else au.scan_audio()
-                flights = {}
-                if items:
-                    found = vu.find_flights(min(x["start"] for x in items), max(x["end"] for x in items))
-                    for x in items:
-                        flights[x["name"]] = sum(1 for a, b in found if b >= x["start"] and a <= x["end"])
-                self.scanned.emit(kind, (items, flights, done))
+                    self.scanned.emit(kind, (fm.status(server, fm.scan_flights(days), margin),))
             except Exception as e:
                 self.status.emit(f"Scanning the {kind}: failed, {e}")
                 self.scanned.emit(kind, None)
@@ -1053,50 +1039,14 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
     def handle_scanned(self, kind, result):
         again = self.scanning.pop(kind, None) == "again"
         if result is not None:
-            {"videos": self.fill_videos, "audio": self.fill_audio, "flights": self.fill_flights,
-             "cleanup": self.fill_cleanup}[kind](*result)
+            (self.fill_local if kind == "local" else self.fill_flights)(*result)
         if again:
             self.scan(kind)
 
-    def refresh_videos(self):
-        self.scan("videos")
-
-    def fill_videos(self, videos, flights, done):
-        self.videos = videos
-        selected = set(self.selected_names(self.videos_table))
-        self.videos_table.setRowCount(0)
-        for v in sorted(self.videos, key=lambda v: v["name"], reverse=True):
-            row = self.videos_table.rowCount()
-            self.videos_table.insertRow(row)
-            minutes, seconds = divmod(int(v["end"] - v["start"]), 60)
-            entry = done.get(v["name"])
-            if v["recording"]:
-                state, why = "Recording", "Still being written by PprzGCS"
-            elif entry and entry["sig"] == v["sig"]:
-                state, why = entry["result"], "See the History for the uploaded clips"
-            else:
-                state, why = "Not uploaded", "Select it and press Upload flights or Upload full"
-            values = (v["name"], human_size(v["size"]), f"{minutes}:{seconds:02d}", str(flights.get(v["name"], 0)), state)
-            for col, value in enumerate(values):
-                item = QTableWidgetItem(value)
-                item.setToolTip(why if col == 4 else value)
-                if col in (1, 2, 3):
-                    item.setTextAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
-                if col == 4:
-                    color = STATE_COLORS["Ready"] if state == "Uploaded" else STATE_GREY
-                    item.setForeground(QBrush(QColor(color)))
-                self.videos_table.setItem(row, col, item)
-            if v["name"] in selected:
-                self.videos_table.selectRow(row)
-        n = len(self.videos)
-        self.videos_button.setText(f"Videos ({n})" if n else "Videos")
-        self.update_buttons()
-
-    def upload_videos(self, mode):
-        """Upload the selected videos, cut per flight (mode "flights") or full, in a background thread."""
+    def upload_videos(self, mode, names):
+        """Upload the videos with these names, cut per flight (mode "flights") or full, in a background thread."""
         import video_upload as vu
         server, key = self.settings()
-        names = set(self.selected_names(self.videos_table))
         if not server or not key or not names or self.session_running():
             return
         try:
@@ -1120,8 +1070,10 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.video_thread.start()
         self.update_buttons()
 
-    def handle_videos_done(self):
-        self.refresh_videos()
+    def handle_media_done(self):
+        if self.local_button.isChecked():
+            self.refresh_local()
+        self.update_buttons()
 
     # --- audio
 
@@ -1132,13 +1084,11 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.language_combo.setCurrentText(settings.value("log_upload/transcribe_language", "auto", str))
         self.openai_key_edit.setText(settings.value("log_upload/openai_key", "", str))
         self.words_edit.setText(settings.value("log_upload/transcribe_words", "", str))
-        self.with_audio_check.setChecked(settings.value("log_upload/upload_audio", False, bool))
         self.engine_combo.currentIndexChanged.connect(self.save_transcription_settings)
         self.model_combo.currentTextChanged.connect(self.save_transcription_settings)
         self.language_combo.currentTextChanged.connect(self.save_transcription_settings)
         self.openai_key_edit.editingFinished.connect(self.save_transcription_settings)
         self.words_edit.editingFinished.connect(self.save_transcription_settings)
-        self.with_audio_check.toggled.connect(self.save_transcription_settings)
         self.show_engine()
 
     def save_transcription_settings(self, *_):
@@ -1148,7 +1098,6 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         settings.setValue("log_upload/transcribe_language", self.language_combo.currentText().strip())
         settings.setValue("log_upload/openai_key", self.openai_key_edit.text().strip())
         settings.setValue("log_upload/transcribe_words", self.words_edit.text().strip())
-        settings.setValue("log_upload/upload_audio", self.with_audio_check.isChecked())
         settings.sync()
         self.show_engine()
         self.update_buttons()
@@ -1165,69 +1114,18 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
                 "openai_key": self.openai_key_edit.text().strip(),
                 "words": self.words_edit.text().strip()}
 
-    def refresh_audio(self):
-        self.scan("audio")
-
-    def fill_audio(self, audio, flights, done):
-        self.audio = audio
-        selected = set(self.selected_names(self.audio_table))
-        self.audio_table.setRowCount(0)
-        for a in sorted(self.audio, key=lambda a: a["name"], reverse=True):
-            row = self.audio_table.rowCount()
-            self.audio_table.insertRow(row)
-            minutes, seconds = divmod(int(a["end"] - a["start"]), 60)
-            t = a["transcript"]
-            if a["recording"]:
-                transcript, ttip = "-", "Still being recorded"
-            elif t:
-                transcript = f"{len(t['segments'])} lines" if t["segments"] else "no speech"
-                ttip = f"Transcribed with {t['engine']}, double-click to open it"
-            else:
-                transcript, ttip = "Not yet", "Press Transcribe, or it is transcribed when uploaded"
-            entry = done.get(a["name"])
-            if a["recording"]:
-                state, why = "Recording", "Still being written by PprzGCS"
-            elif entry and entry["sig"] == a["sig"]:
-                state, why = entry["result"], "See the History for the uploaded transcripts"
-            else:
-                state, why = "Not uploaded", "Select it and press Upload flights or Upload full"
-            values = (a["name"], human_size(a["size"]), f"{minutes}:{seconds:02d}", ", ".join(a["speakers"]),
-                      str(flights.get(a["name"], 0)), transcript, state)
-            for col, value in enumerate(values):
-                item = QTableWidgetItem(value)
-                item.setToolTip(why if col == 6 else ttip if col == 5 else value)
-                if col in (1, 2, 4):
-                    item.setTextAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
-                if col in (5, 6):
-                    good = state == "Uploaded" if col == 6 else t is not None
-                    item.setForeground(QBrush(QColor(STATE_COLORS["Ready"] if good else STATE_GREY)))
-                self.audio_table.setItem(row, col, item)
-            if a["name"] in selected:
-                self.audio_table.selectRow(row)
-        n = len(self.audio)
-        self.audio_button.setText(f"Audio ({n})" if n else "Audio")
-        self.update_buttons()
-
     def handle_audio_done(self):
-        self.refresh_audio()
+        self.handle_media_done()
         if self.review_after_transcription:
             self.flights_after_scan = self.review_after_transcription     # open the review once rescanned
             self.review_after_transcription = None
             self.refresh_flights()
 
-    def open_transcript(self, row, _col):
-        import audio_upload as au
-        name = self.audio_table.item(row, 0).text()
-        path = os.path.splitext(os.path.join(au.AUDIO_DIR, name))[0] + ".txt"
-        if os.path.exists(path):
-            QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(path))
-
-    def upload_audio(self, mode):
-        """Transcribe the selected audio files (mode None), or transcribe and upload them per flight (mode "flights")
-        or in full, in a background thread."""
+    def upload_audio(self, mode, names):
+        """Transcribe the audio files with these names (mode None), or transcribe and upload them per flight (mode
+        "flights") or in full, in a background thread."""
         import audio_upload as au
         server, key = self.settings()
-        names = set(self.selected_names(self.audio_table))
         if not names or self.session_running() or mode and (not server or not key):
             return
         if mode:
@@ -1238,7 +1136,7 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
                 return
         settings = self.transcription_settings()
         margin = self.margin_spin.value()
-        with_audio = self.with_audio_check.isChecked()
+        with_audio = self.include_audio_check.isChecked()
 
         def run():
             try:
@@ -1272,9 +1170,30 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         settings.setValue("log_upload/flights_period", self.period_combo.currentIndex())
         settings.setValue("log_upload/flights_kinds",
                           ",".join(k for k, c in self.include_checks().items() if c.isChecked()))
+        settings.setValue("log_upload/transcript_review", self.review_first())
         settings.sync()
-        if self.sender() is self.period_combo:
+        if self.sender() in (self.period_combo, self.transcript_mode_combo):
             self.refresh_flights()
+        self.update_auto_label()
+
+    def review_first(self):
+        """True when a transcript is uploaded only after its review."""
+        return self.transcript_mode_combo.currentIndex() == 1
+
+    def update_auto_label(self):
+        """The header line saying what is uploaded automatically, a link to the Settings."""
+        if not self.configured():
+            text = "Not set up"
+        elif self.pause_button.isChecked():
+            text = "Paused"
+        else:
+            kinds = [k for k, c in self.include_checks().items() if c.isChecked() and self.auto_check.isChecked()]
+            names = {"transcript": "transcripts" + (" after review" if self.review_first() else ""),
+                     "video": "videos", "audio": "audio"}
+            text = "Auto: logs" + "".join(", " + names[k] for k in kinds)
+            if self.auto_cleanup_check.isChecked():
+                text += ", clean up"
+        self.auto_label.setText(f"<a href='settings'>{text}</a>")
 
     def toggle_auto(self, on):
         settings = utils.get_settings()
@@ -1282,6 +1201,7 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         if on:
             settings.setValue("log_upload/flights_auto_since", time.time())   # not the flights before
         settings.sync()
+        self.update_auto_label()
         self.auto_media()
 
     def auto_media(self):
@@ -1300,7 +1220,7 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         except OSError:
             return
         since = utils.get_settings().value("log_upload/flights_auto_since", time.time(), float)
-        settings, margin = self.transcription_settings(), self.margin_spin.value()
+        settings, margin, review = self.transcription_settings(), self.margin_spin.value(), self.review_first()
         self.audio_cancel.clear()
 
         def run():
@@ -1309,7 +1229,8 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
                 if flights:
                     self.status.emit(f"Flights: auto upload for {len(flights)} flight(s)...")
                     fm.upload_flight_media(server, key, flights, margin, kinds, settings, cancel=self.audio_cancel,
-                                           report=self.status.emit, add_entry=self.recorded.emit, patience=600)
+                                           report=self.status.emit, add_entry=self.recorded.emit, patience=600,
+                                           review=review)
                     self.status.emit("Flights: auto upload done")
             except Exception as e:     # not to lose the thread silently
                 self.status.emit(f"Flights: auto upload failed, {e}")
@@ -1334,11 +1255,13 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
             row = self.flights_table.rowCount()
             self.flights_table.insertRow(row)
             minutes, seconds = divmod(int(f["landing"] - f["takeoff"]), 60)
-            log_ok = f["log_state"] in ("Uploaded", "On server")
             n = len(f["cameras"])
             cams = f"{n} camera{'s' if n > 1 else ''}"
             if f["audio"] and f["lines"] is None:
-                transcript = ("not transcribed", todo, "Transcribed when uploaded, or press Transcribe in the Audio view")
+                transcript = ("not transcribed", todo, "Transcribed when uploaded or reviewed")
+            elif f["audio"] and self.review_first() and not f["transcript_done"] and not f.get("reviewed"):
+                transcript = (f"review {f['lines']} lines", todo, "Double-click to review it: it is uploaded once "
+                              "reviewed (Settings: transcripts after review)")
             elif f["audio"]:
                 transcript = (("✓ " if f["transcript_done"] else "") + f"{f['lines']} lines"
                               + (" (reviewed)" if f.get("reviewed") else ""),
@@ -1346,10 +1269,11 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
             else:
                 transcript = ("–", grey, "No audio recorded during this flight")
             cells = [
-                (time.strftime("%d %b %H:%M", time.localtime(f["takeoff"])), None, f["log"]),
+                (time.strftime("%d %b %H:%M", time.localtime(f["takeoff"])), None,
+                 "\n".join(p["log"] for p in f["logs"])),
                 (f["aircraft"], None, ""),
                 (f"{minutes}:{seconds:02d}", None, ""),
-                ("✓ on server" if log_ok else f["log_state"].lower(), ok if log_ok else todo, f["log"]),
+                self.logs_cell(f, ok, todo),
                 ((("✓ " if f["video_done"] else "") + cams) if n else "–", ok if f["video_done"] else todo if n else grey,
                  ", ".join(f["cameras"])),
                 transcript,
@@ -1368,6 +1292,8 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
             if f["key"] in selected:
                 self.flights_table.selectRow(row)
         self.flights_button.setText(f"Flights ({len(flights)})" if flights else "Flights")
+        self.show_transcribing()
+        self.update_notice()
         self.update_buttons()
         key, self.flights_after_scan = getattr(self, "flights_after_scan", None), None
         if key:
@@ -1377,22 +1303,104 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
                     self.review_transcript()
                     break
 
+    def show_transcribing(self):
+        """The transcript cell of the flights whose audio is being transcribed."""
+        if not self.transcribing:
+            return
+        for row in range(self.flights_table.rowCount()):
+            key = self.flights_table.item(row, 0).data(QtCore.Qt.UserRole)
+            f = next((f for f in self.flights if f["key"] == key), None)
+            percent = next((p for a in (f or {}).get("audio", []) for n, p in self.transcribing.items()
+                            if a["name"] == n), None)
+            if percent is not None:
+                item = self.flights_table.item(row, 5)
+                item.setText(f"transcribing {percent}%")
+                item.setForeground(QBrush(QColor(BUSY_COLOR)))
+
+    @staticmethod
+    def logs_cell(f, ok, todo):
+        """(text, color, tooltip) of the logs of a flight: ground and SD, which is on the server, which is missing."""
+        import flight_media as fm
+        have = {p["source"]: p for p in f["logs"]}
+        parts, tips = [], []
+        for source, label in fm.SOURCES.items():
+            p = have.get(source)
+            if p is None:
+                parts.append(f"no {label}")
+                tips.append(f"{label} log: none" + (" (extract the SD card in the SD logs tab)" if source == "sd" else
+                                                    " (recorded by another computer?)"))
+            else:
+                parts.append(f"✓ {label}" if p["state"] in fm.LOG_OK else f"{label} to upload")
+                tips.append(f"{label} log {p['log']}: {p['state'].lower()}")
+        done = all(p["state"] in fm.LOG_OK for p in f["logs"])
+        return " · ".join(parts), ok if done and len(have) == len(fm.SOURCES) else todo, "\n".join(tips)
+
+    def incomplete_keys(self):
+        """The flights which miss their log or a media ticked in the Settings on the server."""
+        import flight_media as fm
+        kinds = {k for k, c in self.include_checks().items() if c.isChecked()}
+        return [f["key"] for f in self.flights if "log_state" in f and
+                (f["log_state"] not in ("Uploaded", "On server") or fm.missing(f, kinds))]
+
+    def complete_all(self):
+        self.upload_missing(set(self.incomplete_keys()))
+
+    def update_notice(self):
+        """The line above the flights when something waits for you: an SD card to extract, transcripts to review."""
+        try:
+            from log_widget import detect_cards
+            cards = detect_cards()
+        except Exception:
+            cards = []
+        review = self.flights_to_review()
+        parts = []
+        if cards:
+            parts.append(f"SD card inserted ({', '.join(os.path.basename(c) for c in cards)}): extract its logs, "
+                         f"they are uploaded after.")
+        if review:
+            parts.append(f"{len(review)} transcript(s) wait for your review before they are uploaded.")
+        self.notice_label.setText(" ".join(parts))
+        self.sd_button.setVisible(bool(cards))
+        self.review_next_button.setVisible(bool(review))
+        incomplete = len(self.incomplete_keys())
+        self.flights_hint.setText(
+            (f"{incomplete} of {len(self.flights)} flights miss something on the log server: Complete uploads the "
+             f"logs first, then the media ticked in the Settings. " if incomplete else
+             "Every flight has what is ticked in the Settings on the log server. " if self.flights else "")
+            + "Double-click a transcript to review it, another column to open the flight in the logbook.")
+
+    def flights_to_review(self):
+        """The keys of the flights whose transcript waits for its review (Settings: after I review it)."""
+        if not self.review_first():
+            return []
+        return [f["key"] for f in self.flights if f.get("audio") and f.get("lines") is not None
+                and not f["transcript_done"] and not f.get("reviewed")]
+
+    def review_next(self):
+        keys = self.flights_to_review()
+        for row in range(self.flights_table.rowCount()):
+            if keys and self.flights_table.item(row, 0).data(QtCore.Qt.UserRole) == keys[0]:
+                self.flights_table.selectRow(row)
+                self.review_transcript()
+                return
+
     def selected_keys(self):
         return [self.flights_table.item(i.row(), 0).data(QtCore.Qt.UserRole)
                 for i in self.flights_table.selectionModel().selectedRows()]
 
-    def upload_missing(self):
-        """Upload the logs of the selected flights which are not on the server (as with Upload selected), then
-        the ticked media of the flights."""
-        keys = set(self.selected_keys())
+    def upload_missing(self, keys=None):
+        """Upload the logs of the selected flights (or these keys) which are not on the server (as with Upload
+        selected), then the ticked media of the flights."""
+        keys = set(self.selected_keys()) if not keys else keys
         flights = [f for f in self.flights if f["key"] in keys]
         if not flights or self.session_running():
             return
-        logs = [f for f in flights if f["log_state"] not in ("Uploaded", "On server")]
-        for f in logs:
-            path = os.path.realpath(f["data"])
-            self.finished[path] = f["log_sig"]
-            self.forced[path] = f["log_sig"]
+        import flight_media as fm
+        logs = [p for f in flights for p in f["logs"] if p["state"] not in fm.LOG_OK]
+        for p in logs:
+            path = os.path.realpath(p["data"])
+            self.finished[path] = p["log_sig"]
+            self.forced[path] = p["log_sig"]
         if logs:
             if self.pause_button.isChecked():
                 self.task_label.setText("Flights: the log upload is paused, resume it to upload the logs")
@@ -1461,12 +1469,13 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
             return
         settings = self.transcription_settings()
         margin = self.margin_spin.value()
+        review = self.review_first() and not force     # Save and upload of a review: force
         self.audio_cancel.clear()
 
         def run():
             try:
                 fm.upload_flight_media(server, key, flights, margin, kinds, settings, cancel=self.audio_cancel,
-                                       report=self.status.emit, add_entry=self.recorded.emit)
+                                       report=self.status.emit, add_entry=self.recorded.emit, review=review)
                 self.status.emit("Flights: done")
             except Exception as e:     # not to lose the thread silently
                 self.status.emit(f"Flights: failed, {e}")
@@ -1506,16 +1515,13 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
     # --- delete
 
     def delete_selected(self):
-        """Delete the files of the selection in the current view."""
-        if self.flights_button.isChecked():
-            keys = set(self.selected_keys())
-            self.delete_files(lambda items, flights: __import__("cleanup").for_flights(
-                items, [f for f in flights if f["key"] in keys]))
+        """Delete the files of the selected flights (in the dialog) or of the selected files."""
+        if self.local_button.isChecked():
+            self.delete_local()
             return
-        kind, table = ("Log", self.pending_table) if self.pending_button.isChecked() else \
-            ("Video", self.videos_table) if self.videos_button.isChecked() else ("Audio", self.audio_table)
-        names = set(self.selected_names(table))
-        self.delete_files(lambda items, flights: [i for i in items if i["kind"] == kind and i["name"] in names])
+        keys = set(self.selected_keys())
+        self.delete_files(lambda items, flights: __import__("cleanup").for_flights(
+            items, [f for f in flights if f["key"] in keys]))
 
     def save_cleanup_settings(self, *_):
         settings = utils.get_settings()
@@ -1523,69 +1529,31 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         settings.setValue("log_upload/auto_cleanup", self.auto_cleanup_check.isChecked())
         settings.setValue("log_upload/cleanup_no_flight", self.cleanup_noflight_check.isChecked())
         settings.sync()
-        if self.sender() in (self.cleanup_days_combo, self.cleanup_noflight_check):
-            self.fill_cleanup(self.cleanup_items)
-        elif self.auto_cleanup_check.isChecked():
+        self.update_auto_label()
+        self.update_buttons()
+        if self.auto_cleanup_check.isChecked():
             self.auto_cleanup()
 
     def cleanup_days(self):
         return CLEANUP_DAYS[max(self.cleanup_days_combo.currentIndex(), 0)]
 
-    def refresh_cleanup(self):
-        self.scan("cleanup")
-
-    def cleanup_candidates(self, items):
-        import cleanup
-        return cleanup.candidates(items, self.cleanup_days(), self.cleanup_noflight_check.isChecked())
-
-    def fill_cleanup(self, items):
-        self.cleanup_items = items
-        shown = self.cleanup_candidates(items)
-        unticked = {self.cleanup_table.item(r, 2).text() for r in range(self.cleanup_table.rowCount())
-                    if self.cleanup_table.item(r, 0).checkState() != QtCore.Qt.Checked}
-        self.cleanup_shown = shown
-        self.cleanup_table.blockSignals(True)
-        self.cleanup_table.setRowCount(0)
-        for row, i in enumerate(shown):
-            self.cleanup_table.insertRow(row)
-            check = QTableWidgetItem()
-            check.setFlags(QtCore.Qt.ItemIsUserCheckable | QtCore.Qt.ItemIsEnabled | QtCore.Qt.ItemIsSelectable)
-            check.setCheckState(QtCore.Qt.Unchecked if i["name"] in unticked else QtCore.Qt.Checked)
-            cells = [check, QTableWidgetItem(i["kind"]), QTableWidgetItem(i["name"]),
-                     QTableWidgetItem(human_size(i["size"])),
-                     QTableWidgetItem(time.strftime("%Y-%m-%d", time.localtime(i["mtime"]))),
-                     QTableWidgetItem(("✓ " if i["uploaded"] else "✖ not on the server: ") + i["why"])]
-            cells[2].setToolTip("\n".join(i["paths"]))
-            cells[3].setTextAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
-            cells[5].setForeground(QBrush(QColor(STATE_COLORS["Ready"] if i["uploaded"] else "#e65100")))
-            for col, cell in enumerate(cells):
-                self.cleanup_table.setItem(row, col, cell)
-        self.cleanup_table.blockSignals(False)
-        total = sum(i["size"] for i in shown)
-        self.cleanup_view_button.setText(f"Clean up ({human_size(total)})" if shown else "Clean up")
-        self.update_buttons()
-
-    def cleanup_ticked(self):
-        shown = getattr(self, "cleanup_shown", [])
-        return [i for row, i in enumerate(shown) if row < self.cleanup_table.rowCount()
-                and self.cleanup_table.item(row, 0).checkState() == QtCore.Qt.Checked]
-
-    def delete_ticked(self):
-        ticked = self.cleanup_ticked()
-        if not ticked or self.session_running() or self.task_running():
+    def delete_local(self):
+        """Delete the selected files, permanently, after a confirmation."""
+        items = self.selected_local()
+        if not items or self.session_running() or self.task_running():
             return
-        files = sum(len(i["paths"]) for i in ticked)
-        local = sum(not i["uploaded"] for i in ticked)
-        text = (f"Permanently delete {files} file(s), {human_size(sum(i['size'] for i in ticked))}, from this "
+        files = sum(len(i["paths"]) for i in items)
+        local = sum(not i["uploaded"] for i in items)
+        text = (f"Permanently delete {files} file(s), {human_size(sum(i['size'] for i in items))}, from this "
                 f"computer? This cannot be undone.")
-        text += (f"\n\n{local} file(s) without a flight are not on the log server: they are lost." if local else
+        text += (f"\n\n{local} of them are not on the log server: they are lost." if local else
                  " They stay on the log server.")
-        box = QMessageBox(QMessageBox.Warning if local else QMessageBox.Question, "Clean up", text,
+        box = QMessageBox(QMessageBox.Warning if local else QMessageBox.Question, "Delete", text,
                           QMessageBox.Yes | QMessageBox.Cancel, self)
         box.button(QMessageBox.Yes).setText("Delete")
         box.setDefaultButton(QMessageBox.Cancel)
         if box.exec_() == QMessageBox.Yes:
-            self.run_cleanup(ticked)
+            self.run_cleanup(items)
 
     def run_cleanup(self, items, auto=False):
         """Delete the items in a thread (a shared or slow disk)."""
@@ -1637,8 +1605,8 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
 
     def handle_cleanup_done(self):
         self.refresh_pending()
-        if self.cleanup_view_button.isChecked():
-            self.refresh_cleanup()
+        if self.local_button.isChecked():
+            self.refresh_local()
 
     def delete_files(self, select):
         """Clean up (select None) or delete the selected files, in the dialog."""
@@ -1658,103 +1626,182 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.refresh_pending()
         self.show_view()
 
+    # --- on this computer
+
+    def refresh_local(self):
+        self.scan("local")
+
+    def local_state(self, item, pending, skipped, next_check, failures):
+        """(state, details, color) of a file on this computer: where it is, or why it is not uploaded."""
+        if item["uploaded"]:
+            details = "" if item["why"] == "on the server" else item["why"]
+            return "✓ on the log server", details, STATE_COLORS["Ready"]
+        if item["kind"] == "Log" and item["name"] in skipped:
+            reason = skipped[item["name"]]["skipped"]
+            why = {"No flight": "no flight in the log, the logbook would not show it",
+                   "Simulation": "recorded in a simulation or replay session",
+                   "Ignored": "marked Don't upload"}.get(reason, reason)
+            return f"skipped: {reason.lower()}", why + " (Upload to upload it anyway)", STATE_GREY
+        if item["kind"] == "Log" and item["name"] in pending:
+            state, when, why = self.pending_status(pending[item["name"]], next_check, failures)
+            color = STATE_COLORS.get(state, WAIT_COLOR)
+            return f"{state.lower()}, {when}", "" if state == "Ready" else why, color
+        details = [] if item["why"] == "not uploaded" else [item["why"]]
+        if item["kind"] == "Audio":
+            lines = item.get("lines")
+            details.append("not transcribed" if lines is None else f"transcribed, {lines} lines")
+        details = " · ".join(details)
+        return "not uploaded", details, WAIT_COLOR
+
+    def fill_local(self, items):
+        self.local_items = items
+        uploaded = [i for i in items if i["uploaded"]]
+        counts = (len(items) - len(uploaded), f"{len(uploaded)}, {human_size(sum(i['size'] for i in uploaded))}",
+                  len(items))
+        for n, (text, count) in enumerate(zip(LOCAL_FILTERS, counts)):
+            self.local_filter_combo.setItemText(n, f"{text} ({count})")
+        mode = self.local_filter_combo.currentIndex()
+        shown = [i for i in items if mode == 2 or i["uploaded"] == (mode == 1)]
+        shown.sort(key=lambda i: i["mtime"], reverse=mode != 1)     # on the server: the oldest first, to delete
+        selected = {(i["kind"], i["name"]) for i in self.selected_local()}
+        pending = {p["name"]: p for p in self.pending}
+        skipped = {p["name"]: p for p in self.skipped}
+        next_check, failures = self.next_check(), self.last_failure
+        self.local_shown = shown
+        self.local_table.setRowCount(0)
+        for row, i in enumerate(shown):
+            self.local_table.insertRow(row)
+            state, details, color = self.local_state(i, pending, skipped, next_check, failures)
+            kind = ("SD log" if "_SD" in os.path.basename(i["name"]) else "Ground log") if i["kind"] == "Log" \
+                else i["kind"]
+            cells = [QTableWidgetItem(kind), QTableWidgetItem(i["name"]), QTableWidgetItem(human_size(i["size"])),
+                     QTableWidgetItem(time.strftime("%Y-%m-%d %H:%M", time.localtime(i["mtime"]))),
+                     QTableWidgetItem(state), QTableWidgetItem(details)]
+            cells[1].setToolTip("\n".join(i["paths"]))
+            cells[2].setTextAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
+            cells[4].setForeground(QBrush(QColor(color)))
+            cells[4].setToolTip(details or state)
+            cells[5].setToolTip(details)
+            for col, cell in enumerate(cells):
+                self.local_table.setItem(row, col, cell)
+            if (i["kind"], i["name"]) in selected:
+                self.local_table.selectRow(row)
+        self.update_buttons()
+
+    def selected_local(self):
+        rows = sorted({i.row() for i in self.local_table.selectionModel().selectedRows()})
+        return [self.local_shown[r] for r in rows if r < len(self.local_shown)]
+
+    def selected_local_names(self, kind):
+        return {i["name"] for i in self.selected_local() if i["kind"] == kind}
+
+    def upload_local(self, full):
+        """Upload the selected files: the logs now, the videos and audio per flight or whole (full)."""
+        if not full:
+            logs = self.selected_local_names("Log")
+            if logs:
+                self.force_logs(logs)
+        mode = "full" if full else "flights"
+        if self.selected_local_names("Video"):
+            self.upload_videos(mode, self.selected_local_names("Video"))
+        if self.selected_local_names("Audio"):
+            self.upload_audio(mode, self.selected_local_names("Audio"))
+
+    def open_local(self, row, _col):
+        """Double-click: the transcript of an audio file, as text."""
+        import audio_upload as au
+        i = self.local_shown[row] if row < len(self.local_shown) else None
+        if i and i["kind"] == "Audio":
+            path = os.path.splitext(os.path.join(au.AUDIO_DIR, i["name"]))[0] + ".txt"
+            if os.path.exists(path):
+                QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(path))
+
     # --- view
 
     def show_view(self, *_):
-        view = "flights" if self.flights_button.isChecked() else "videos" if self.videos_button.isChecked() else \
-            "audio" if self.audio_button.isChecked() else "pending" if self.pending_button.isChecked() else \
-            "cleanup" if self.cleanup_view_button.isChecked() else "history"
-        if view == "flights":
-            self.views.setCurrentWidget(self.flights_page)
+        sender = self.sender()
+        if sender in self.view_group.buttons() and not sender.isChecked():
+            return      # the button which was unchecked: the checked one calls again
+        pages = ((self.flights_button, self.flights_page), (self.local_button, self.local_page),
+                 (self.history_button, self.history_page), (self.settings_button, self.settings_page))
+        page = next((p for b, p in pages if b.isChecked()), self.flights_page)
+        self.views.setCurrentWidget(page)
+        if page is self.flights_page:
             self.refresh_flights()
-        elif view == "cleanup":
-            self.views.setCurrentWidget(self.cleanup_page)
-            self.refresh_cleanup()
-        elif self.videos_button.isChecked():
-            self.views.setCurrentWidget(self.videos_page)
-            self.refresh_videos()
-        elif self.audio_button.isChecked():
-            self.views.setCurrentWidget(self.audio_page)
-            self.refresh_audio()
-        else:
-            self.views.setCurrentWidget(self.pending_page if self.pending_button.isChecked() else self.history_page)
+        elif page is self.local_page:
+            self.refresh_local()
         self.update_buttons()
 
     def update_buttons(self):
-        pending_view = self.pending_button.isChecked()
-        videos_view = self.videos_button.isChecked()
-        configured = self.configured()
-        self.force_button.setVisible(pending_view)
-        self.ignore_button.setVisible(pending_view)
-        self.ignore_all_button.setVisible(pending_view)
-        self.show_skipped_check.setVisible(pending_view)
-        audio_view = self.audio_button.isChecked()
         flights_view = self.flights_button.isChecked()
-        for w in (self.period_combo, self.include_label, self.include_transcript_check, self.include_video_check,
-                  self.include_audio_check, self.auto_check):
+        local_view = self.local_button.isChecked()
+        configured = self.configured()
+        session = self.session_running()
+        busy = session or self.task_running()
+        for w in (self.period_combo, self.flights_hint, self.review_button, self.logbook_button, self.missing_button,
+                  self.complete_all_button):
             w.setVisible(flights_view)
-        for w in (self.engine_label, self.engine_combo, self.language_label, self.language_combo, self.words_label,
-                  self.words_edit):
-            w.setVisible(audio_view)
+        for w in (self.local_filter_combo, self.ignore_button, self.transcribe_button, self.upload_full_button,
+                  self.upload_selected_button):
+            w.setVisible(local_view)
+        self.notice_frame.setVisible(flights_view and bool(self.notice_label.text()))
+        self.delete_button.setVisible(flights_view or local_view)
         openai = self.engine_combo.currentIndex() == 1
-        self.model_label.setVisible(audio_view and not openai)
-        self.model_combo.setVisible(audio_view and not openai)
-        self.openai_key_label.setVisible(audio_view and openai)
-        self.openai_key_edit.setVisible(audio_view and openai)
+        for w, on in ((self.model_label, not openai), (self.model_combo, not openai),
+                      (self.openai_key_label, openai), (self.openai_key_edit, openai)):
+            w.setVisible(on)
+        self.transcript_mode_combo.setEnabled(self.include_transcript_check.isChecked())
+        for w in (self.cleanup_days_combo, self.cleanup_noflight_check):
+            w.setEnabled(self.auto_cleanup_check.isChecked())
         self.stop_button.setVisible(self.task_running() or self.media_after_logs is not None)
-        self.logbook_button.setVisible(flights_view)
-        self.review_button.setVisible(flights_view)
-        cleanup_view = self.cleanup_view_button.isChecked()
-        self.delete_button.setVisible(not self.history_button.isChecked() and not cleanup_view)
-        for w in (self.cleanup_days_combo, self.cleanup_noflight_check, self.auto_cleanup_check,
-                  self.cleanup_delete_button):
-            w.setVisible(cleanup_view)
-        ticked = self.cleanup_ticked()
-        size = sum(i["size"] for i in ticked)
-        self.cleanup_delete_button.setText(f"Delete {len(ticked)} ({human_size(size)})" if ticked else "Delete ticked")
-        self.cleanup_delete_button.setEnabled(bool(ticked) and not self.session_running() and not self.task_running())
-        selection = self.flights_table if flights_view else self.pending_table if pending_view else \
-            self.videos_table if videos_view else self.audio_table
-        busy = self.session_running() or self.task_running()
-        self.delete_button.setEnabled(bool(selection.selectionModel().selectedRows()) and not busy)
 
+        # flights
+        rows = len(self.flights_table.selectionModel().selectedRows())
         flight = self.selected_flight() if flights_view else None
-        self.review_button.setEnabled(bool(flight and flight["audio"]))
-        self.missing_button.setVisible(flights_view)
-        flights_selected = bool(self.flights_table.selectionModel().selectedRows())
         flights_busy = self.flights_thread is not None and self.flights_thread.is_alive() or \
             self.media_after_logs is not None
-        self.logbook_button.setEnabled(configured and len(self.flights_table.selectionModel().selectedRows()) == 1)
-        self.missing_button.setEnabled(configured and flights_selected and not flights_busy and not self.session_running())
-        for w in (self.video_flights_button, self.video_full_button):
-            w.setVisible(videos_view)
-        for w in (self.margin_label, self.margin_spin):
-            w.setVisible(videos_view or audio_view or flights_view)
-        for w in (self.transcribe_button, self.with_audio_check, self.audio_flights_button, self.audio_full_button):
-            w.setVisible(audio_view)
-        audio_selected = bool(self.audio_table.selectionModel().selectedRows())
+        self.review_button.setEnabled(bool(flight and flight["audio"]))
+        self.logbook_button.setEnabled(configured and rows == 1)
+        self.missing_button.setEnabled(configured and rows > 0 and not flights_busy and not session)
+        incomplete = self.incomplete_keys()
+        self.complete_all_button.setText(f"Complete all {len(incomplete)}" if incomplete else "Complete all")
+        self.complete_all_button.setEnabled(configured and bool(incomplete) and not flights_busy and not session)
+
+        # on this computer
+        items = self.selected_local() if local_view else []
+        todo = [i for i in items if not i["uploaded"]]
+        media_busy = any(t is not None and t.is_alive() for t in (self.video_thread, self.audio_thread))
         audio_busy = self.audio_thread is not None and self.audio_thread.is_alive()
-        can_transcribe = audio_selected and not audio_busy and not self.session_running()
-        self.transcribe_button.setEnabled(can_transcribe)
-        self.audio_flights_button.setEnabled(configured and can_transcribe)
-        self.audio_full_button.setEnabled(configured and can_transcribe)
-        videos_selected = bool(self.videos_table.selectionModel().selectedRows())
-        busy = self.video_thread is not None and self.video_thread.is_alive()
-        can_upload = configured and videos_selected and not busy and not self.session_running()
-        self.video_flights_button.setEnabled(can_upload)
-        self.video_full_button.setEnabled(can_upload)
-        table = self.pending_table if pending_view else self.videos_table if videos_view else \
-            self.audio_table if audio_view else self.flights_table if flights_view else \
-            self.cleanup_table if self.cleanup_view_button.isChecked() else self.history_table
-        n = len(table.selectionModel().selectedRows())
+        self.upload_selected_button.setEnabled(configured and bool(todo) and not session and not media_busy)
+        self.upload_full_button.setEnabled(configured and any(i["kind"] != "Log" for i in todo) and not session
+                                           and not media_busy)
+        self.transcribe_button.setEnabled(any(i["kind"] == "Audio" for i in items) and not session and not audio_busy)
+        pending = {p["name"] for p in self.pending}
+        self.ignore_button.setEnabled(configured and any(i["kind"] == "Log" and i["name"] in pending for i in items))
+
+        n = rows if flights_view else len(items)
         self.selection_label.setText(f"{n} selected:" if n else "")
-        selected = bool(self.pending_table.selectionModel().selectedRows())
-        self.force_button.setEnabled(configured and selected and not self.pause_button.isChecked())
-        self.ignore_button.setEnabled(configured and any(p["name"] in set(self.selected_names(self.pending_table))
-                                                         for p in self.pending))
-        self.ignore_all_button.setEnabled(configured and bool(self.pending))
+        self.delete_button.setEnabled(n > 0 and not busy)
         self.upload_button.setEnabled(configured and not self.pause_button.isChecked())
         self.pause_button.setEnabled(configured)
+        self.update_activity()
+
+    def update_activity(self):
+        """The activity bar: the log upload state, and the video, audio or flights task running with its progress."""
+        running = self.task_running() or self.media_after_logs is not None
+        text = self.task_label.text()
+        percent = re.search(r"(\d+)%", text) if running else None
+        if percent:
+            self.activity_bar.setRange(0, 100)
+            self.activity_bar.setValue(int(percent.group(1)))
+        elif running:
+            self.activity_bar.setRange(0, 0)    # busy, without a measure
+        self.activity_bar.setVisible(running)
+        self.summary_label.setVisible(not running or not self.configured())   # the log upload, when nothing else runs
+        self.task_label.setText(activity_text(text) if running else text)
+        self.task_label.setVisible(bool(self.task_label.text()))
+        self.task_label.setStyleSheet("" if running else f"color: {STATE_GREY}")
+        self.waiting_label.setText("then the media of the flights" if self.media_after_logs is not None else "")
 
     def update_summary(self):
         server, key = self.settings()
@@ -1795,11 +1842,11 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
                                              f"{self.connection} (press Server to change the URL or API key)"
                                              if self.connection else server)
         self.summary_label.setText(text)
+        self.update_auto_label()
         self.summary_label.setToolTip(
             f"Server: {server or '-'}\nLogs folder: {LOGS_DIR}\n"
             f"Checks run when a session stops, after an SD log extraction, at start-up, when a waiting log "
             f"becomes ready and every {RETRY_INTERVAL // 60} minutes.")
-        self.show_server_box()
         self.update_buttons()
 
     def add_entry(self, entry):

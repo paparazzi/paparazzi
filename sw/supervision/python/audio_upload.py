@@ -8,7 +8,7 @@ PprzGCS writes a file per microphone, a new one every few minutes, named <yy_mm_
 label as the speaker; a speech segment heard louder on another channel (crosstalk) is dropped. Otherwise the
 channels are mixed and the labels are the speaker.
 The transcription runs locally with faster-whisper (offline, the model is downloaded once) or with the OpenAI
-API (audio/transcriptions, the audio is sent to OpenAI), chosen in the Audio view. It is kept next to the audio
+API (audio/transcriptions, the audio is sent to OpenAI), chosen in the Settings of the log upload. It is kept next to the audio
 file (<name>.transcript.json, and <name>.txt to read), so it runs only once per file. The names of the flight
 plans, modes and settings in the logs of that time are given to it as hints, and the fixes learned from reviewed
 transcripts are applied to the text (vocabulary.py).

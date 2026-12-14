@@ -2,16 +2,19 @@
 # released under GNU GPLv2 or later. See COPYING file.
 """The flights of this computer's logs with what was recorded around them, for the Flights view of the log upload.
 
-A flight is found in the .data logs of the logs folder (not below it: the logs of this computer, with the same
-clock as the PprzGCS videos and audio), like video_upload.find_flights, one row per flight (not merged). Per
-flight: the state of its log on the server, the video segments and audio files around it (with the margin), their
-transcripts, and what of them was uploaded. The flights found in a log are cached per log signature in
-$PAPARAZZI_HOME/var/log_flights_cache.json, reading the .data logs is slow.
+A flight is found in the ground station logs (the .data logs of the logs folder, recorded by this computer) and in
+the SD logs extracted below it (named ..._SD.data, with the time of their GPS). The ground and SD logs of the same
+aircraft (ac_id) whose flights overlap are one flight, like the logbook joins them; an SD log without GPS time
+(..._SD_no_GPS) has no usable time and is not listed. Per flight: the state of each of its logs on the server,
+the video segments and audio files around it (with the margin), their transcripts, and what of them was uploaded.
+The flights found in a log are cached per log signature in $PAPARAZZI_HOME/var/log_flights_cache.json, reading the
+.data logs is slow.
 What the Flights view uploaded per flight is kept in the log upload state, "flights": {server: {flight key:
 {"video": result, "transcript": result, "audio": result}}}.
 """
 import json
 import os
+import re
 import threading
 import time
 
@@ -20,12 +23,16 @@ import log_upload as lu
 import video_upload as vu
 
 CACHE_FILE = os.path.join(lu.utils.PAPARAZZI_HOME, "var", "log_flights_cache.json")
+SD_RE = re.compile(r"^(\d\d_\d\d_\d\d__\d\d_\d\d_\d\d)_SD(?!.*no_GPS).*\.data$")
+LOG_OK = ("Uploaded", "On server")
+SOURCES = {"ground": "ground", "sd": "SD"}
 _cache_lock = threading.Lock()
 
 
-def aircraft_name(data, log):
-    """The name of the aircraft which flew in the log: the .log lists every aircraft of the conf, the one sending
-    the in-flight messages (by ac_id) is in the first lines of the .data."""
+def aircraft(data, log):
+    """(name, ac_id) of the aircraft which flew in the log: the .log of the ground station lists every aircraft of
+    the conf, the one of an SD log only its airframe; the one sending the in-flight messages is in the first lines
+    of the .data."""
     try:
         fields = lu.flight_fields(log)
         with open(log, encoding="utf-8", errors="replace") as f:
@@ -34,8 +41,8 @@ def aircraft_name(data, log):
                 conf += line
                 if "</conf>" in line:
                     break
-            names = dict((i, n) for n, i in lu.re.findall(
-                r'<aircraft\b[^>]*\bname="([^"]+)"[^>]*\bac_id="(\d+)"', conf))
+        names = dict((i, n) for n, i in re.findall(r'<aircraft\b[^>]*\bname="([^"]+)"[^>]*\bac_id="(\d+)"', conf))
+        airframe = re.search(r'<airframe\b[^>]*\bname="([^"]+)"', conf)
         counts = {}
         with open(data, "rb") as f:
             for n, line in enumerate(f):
@@ -45,9 +52,19 @@ def aircraft_name(data, log):
                 if n > 20000:
                     break
     except OSError:
-        return ""
+        return "", None
     ac = max(counts, key=counts.get) if counts else None
-    return names.get(ac, f"ac {ac}" if ac else "")
+    name = names.get(ac) or (airframe.group(1) if airframe and not names else "") or (f"ac {ac}" if ac else "")
+    return name, ac
+
+
+def log_source(name):
+    """("ground" or "sd", start time text) of a .data log by its file name, (None, None) for other logs."""
+    m = vu.LOG_RE.match(name)
+    if m:
+        return "ground", m.group(1)
+    m = SD_RE.match(name)
+    return ("sd", m.group(1)) if m else (None, None)
 
 
 def flight_key(f):
@@ -55,8 +72,9 @@ def flight_key(f):
 
 
 def scan_flights(days=30, folder=None, cancel=None):
-    """The flights of the .data logs of folder started in the last days (None: all), newest first, as dicts:
-    log (name), data, aircraft, takeoff, landing, log_sig."""
+    """The flights of the ground and SD logs below folder started in the last days (None: all), newest first, as
+    dicts: aircraft, takeoff, landing, logs (per log: source, log (name), data, log_sig, takeoff, landing) and of
+    its main log (the ground log, else the SD log) log, data, log_sig."""
     folder = folder or lu.LOGS_DIR
     since = time.time() - days * 86400 if days else 0
     with _cache_lock:
@@ -66,29 +84,27 @@ def scan_flights(days=30, folder=None, cancel=None):
         except (OSError, ValueError):
             cache = {}
     changed = False
-    flights = []
-    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else ():
-        m = vu.LOG_RE.match(name)
-        if not m or (cancel is not None and cancel.is_set()):
+    parts = []      # a flight in one log
+    for name, data, log, ds, ls in lu.find_pairs(folder) if os.path.isdir(folder) else ():
+        if cancel is not None and cancel.is_set():
+            break
+        source, started = log_source(os.path.basename(name))
+        if source is None or ds.st_mtime < since:
             continue
-        data = os.path.join(folder, name)
-        log = data[:-5] + ".log"
         try:
-            start = vu.parse_time(m.group(1))
-            ds, ls = os.stat(data), os.stat(log)
-        except (OSError, ValueError):
-            continue
-        if ds.st_mtime < since:
+            start = vu.parse_time(started)
+        except ValueError:
             continue
         sig = lu.signature(ds, ls)
         entry = cache.get(name)
-        if not entry or entry.get("sig") != sig:
-            entry = {"sig": sig, "aircraft": aircraft_name(data, log), "windows": vu.flight_windows(data, log, start)}
+        if not entry or entry.get("sig") != sig or "ac_id" not in entry:
+            ac, ac_id = aircraft(data, log)
+            entry = {"sig": sig, "aircraft": ac, "ac_id": ac_id, "windows": vu.flight_windows(data, log, start)}
             cache[name] = entry
             changed = True
         for a, b in entry["windows"]:
-            flights.append({"log": name, "data": data, "aircraft": entry["aircraft"], "takeoff": a, "landing": b,
-                            "log_sig": sig})
+            parts.append({"source": source, "log": name, "data": data, "log_sig": sig, "takeoff": a, "landing": b,
+                          "aircraft": entry["aircraft"], "ac_id": entry["ac_id"]})
     if changed:
         with _cache_lock:
             try:
@@ -97,9 +113,28 @@ def scan_flights(days=30, folder=None, cancel=None):
                 os.replace(CACHE_FILE + ".tmp", CACHE_FILE)
             except OSError:
                 pass
-    flights.sort(key=lambda f: f["takeoff"], reverse=True)
+    flights = join(parts)
+    return sorted(flights, key=lambda f: f["takeoff"], reverse=True)
+
+
+def join(parts):
+    """One flight per group of flights of the same aircraft which overlap, in its ground and SD logs (one long
+    flight in the SD log joins the two flights the ground log splits it in), with each log once."""
+    flights = []
+    for p in sorted(parts, key=lambda p: p["takeoff"]):
+        same = next((f for f in flights if f["ac_id"] == p["ac_id"] and p["takeoff"] < f["landing"]), None)
+        if same is None:
+            flights.append({"aircraft": p["aircraft"], "ac_id": p["ac_id"], "takeoff": p["takeoff"],
+                            "landing": p["landing"], "logs": [p]})
+            continue
+        if p["log"] not in {x["log"] for x in same["logs"]}:
+            same["logs"].append(p)
+        same["landing"] = max(same["landing"], p["landing"])
     for f in flights:
-        f["key"] = flight_key(f)
+        f["logs"].sort(key=lambda p: p["source"] != "ground")       # the ground log first
+        main = f["logs"][0]
+        f.update(log=main["log"], data=main["data"], log_sig=main["log_sig"], aircraft=main["aircraft"])
+        f["key"] = flight_key(main)     # of its main log: it stays when the SD log is extracted later
     return flights
 
 
@@ -128,8 +163,12 @@ def status(server, flights, margin):
     audio = [a for a in au.scan_audio() if not a["recording"]]
     for f in flights:
         a, b = f["takeoff"] - margin, f["landing"] + margin
-        entry = logs.get(f["log"])
-        f["log_state"] = entry["result"] if entry and entry.get("sig") == f["log_sig"] else "Not uploaded"
+        for p in f["logs"]:
+            entry = logs.get(p["log"])
+            p["state"] = entry["result"] if entry and entry.get("sig") == p["log_sig"] else "Not uploaded"
+        # log_state: all its logs on the server, else the first missing; on_server: the server knows the flight
+        f["log_state"] = next((p["state"] for p in f["logs"] if p["state"] not in LOG_OK), "On server")
+        f["on_server"] = any(p["state"] in LOG_OK for p in f["logs"])
         f["videos"] = [v for v in videos if v["end"] > a and v["start"] < b]
         f["cameras"] = sorted({v["label"] for v in f["videos"]})
         f["audio"] = [x for x in audio if x["end"] > a and x["start"] < b]
@@ -155,23 +194,24 @@ def status(server, flights, margin):
 
 
 def upload_flight_media(server, key, flights, margin, kinds, settings, cancel=None, report=print, add_entry=None,
-                        patience=3600, wait=30, max_wait=300):
+                        patience=3600, wait=30, max_wait=300, review=False):
     """Upload the kinds ("video", "transcript", "audio") which are missing for these flights (dicts from status).
     A flight the server does not know yet (its log just uploaded, the server busy parsing) is tried again after
     wait s, doubled each time up to max_wait, for up to patience s (stopped by cancel, e.g. a session start).
-    Only flights whose log is on the server: the server creates the flight from the log, the media are linked to it."""
+    Only flights whose log is on the server: the server creates the flight from the log, the media are linked to it.
+    review: a transcript is uploaded only once reviewed; the others are transcribed, ready for the review."""
     with lu.STATE_LOCK:
         logs = lu.load_state()["servers"].get(lu.server_key(server), {})
     ready = []
     for f in flights:
-        entry = logs.get(f["log"]) or {}
-        if entry.get("result") in ("Uploaded", "On server"):
+        results = [(logs.get(p["log"]) or {}).get("result") for p in f["logs"]]
+        if any(r in LOG_OK for r in results):
             ready.append(f)
         elif add_entry:
-            add_entry(lu.new_entry(f["log"], "Waiting", "flight media not uploaded: its log is not on the server ("
-                                   + (entry.get("result") or "not uploaded") + "), see the History"))
+            add_entry(lu.new_entry(f["log"], "Waiting", "flight media not uploaded: no log of the flight is on the "
+                                   "server (" + (results[0] or "not uploaded") + "), see the History"))
     if len(ready) < len(flights):
-        report(f"Flights: {len(flights) - len(ready)} flight(s) skipped, their log is not on the server")
+        report(f"Flights: {len(flights) - len(ready)} flight(s) skipped, none of their logs is on the server")
     flights = ready
     give_up = time.time() + patience
     while True:
@@ -189,18 +229,24 @@ def upload_flight_media(server, key, flights, margin, kinds, settings, cancel=No
                 elif res == "Waiting":
                     waiting.append(f)
             want_transcript = "transcript" in kinds and not f["transcript_done"]
+            hold = review and f["audio"] and au.load_edit(f["key"]) is None     # waits for its review
+            if want_transcript and hold:
+                au.transcribe_files(f["audio"], settings, cancel, report)
+                want_transcript = False
             want_audio = "audio" in kinds and not f["audio_done"]
             if f["audio"] and (want_transcript or want_audio):
                 edit = au.load_edit(f["key"])
                 res = au.upload_audio(server, key, {x["name"] for x in f["audio"]}, "flights", margin, settings,
                                       with_audio=want_audio, cancel=cancel, report=report, add_entry=add_entry,
-                                      windows=window, transcript=want_transcript or not f["transcript_done"],
+                                      windows=window,
+                                      transcript=want_transcript or not (f["transcript_done"] or hold),
                                       lines=edit["lines"] if edit else None)
                 if res == "Uploaded":
-                    record_flight(server, f["key"], "transcript", "Uploaded")
-                    if edit:
-                        au.save_edit(f["key"], edit["lines"], au.lines_hash(edit["lines"]))
-                    f["transcript_done"] = True
+                    if not hold:
+                        record_flight(server, f["key"], "transcript", "Uploaded")
+                        if edit:
+                            au.save_edit(f["key"], edit["lines"], au.lines_hash(edit["lines"]))
+                        f["transcript_done"] = True
                     if want_audio:
                         record_flight(server, f["key"], "audio", "Uploaded")
                         f["audio_done"] = True
@@ -229,7 +275,7 @@ def auto_flights(server, since, margin, kinds):
     """The flights which took off after since, whose log is on the server, still missing one of kinds."""
     days = int((time.time() - since) / 86400) + 2
     flights = status(server, [f for f in scan_flights(days) if f["takeoff"] >= since], margin)
-    return [f for f in flights if f["log_state"] in ("Uploaded", "On server") and missing(f, kinds)]
+    return [f for f in flights if f["on_server"] and missing(f, kinds)]
 
 
 def logbook_url(server, key, f):
