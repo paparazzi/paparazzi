@@ -5,8 +5,9 @@
 PprzGCS writes a file per microphone, a new one every few minutes, named <yy_mm_dd__HH_MM_SS>__audio__<labels>.opus
 (local time), with "start_unix_time=<t> ... channels=<label;label>" in its comment: one label per channel
 (e.g. a DJI Mic receiver, one pilot per channel). A file with a label per channel is transcribed per channel, the
-label as the speaker; a speech segment heard louder on another channel (crosstalk) is dropped. Otherwise the
-channels are mixed and the labels are the speaker.
+label as the speaker; a speech segment heard louder on another channel (crosstalk) is dropped. Otherwise, or
+when the channels are the same (a receiver in mono or merged mode), the channels are mixed and the labels are the
+speaker.
 The transcription runs locally with faster-whisper (offline, the model is downloaded once) or with the OpenAI
 API (audio/transcriptions, the audio is sent to OpenAI), chosen in the Settings of the log upload. It is kept next to the audio
 file (<name>.transcript.json, and <name>.txt to read), so it runs only once per file. What is uploaded is a JSON
@@ -43,6 +44,7 @@ NAME_RE = re.compile(r"^(\d\d_\d\d_\d\d__\d\d_\d\d_\d\d)__audio__(.+)\.(opus|fla
 TRANSCRIPT_EXT = ".transcript.json"
 RATE = 16000                # Hz, what Whisper works with
 CROSSTALK_DB = 6            # a segment heard this much louder on another channel is that channel's
+SAME_DB = 30                # channels which differ this much less than they are loud are the same (mixed)
 SILENCE_DB = -60            # dBFS, quieter segments are hallucinations on silence
 NO_SPEECH = 0.6             # OpenAI segments more likely no speech than this are dropped
 OPENAI_HOST = "api.openai.com"
@@ -135,6 +137,13 @@ def level_db(samples):
     if len(samples) == 0:
         return -120.0
     return 10 * np.log10(float(np.mean(np.square(samples, dtype=np.float64))) + 1e-12)
+
+
+def same_channels(samples):
+    """True when every channel is the same as the first (a receiver in mono or merged mode): a channel per
+    speaker would give each line once per channel."""
+    first = samples[:, 0]
+    return all(level_db(samples[:, c] - first) < level_db(first) - SAME_DB for c in range(1, samples.shape[1]))
 
 
 _models = {}
@@ -278,6 +287,9 @@ def transcribe_file(audio, settings, cancel=None, report=print):
     fixes = vocabulary.load_fixes()
     samples = decode(audio["path"], audio["channels"])
     per_channel = audio["channels"] > 1 and len(audio["speakers"]) == audio["channels"]
+    if per_channel and same_channels(samples):
+        report(f"Transcription: {audio['name']}, the channels are the same (receiver in mono?): mixed")
+        per_channel = False
     tracks = [(audio["speakers"][c], c) for c in range(audio["channels"])] if per_channel else \
         [(", ".join(audio["speakers"]), None)]
     length = len(samples) / RATE
