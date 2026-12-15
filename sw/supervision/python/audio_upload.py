@@ -25,6 +25,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -137,6 +138,50 @@ def level_db(samples):
 
 _models = {}
 _model_lock = threading.Lock()
+WHISPER_PACKAGE = "faster-whisper"
+
+
+def whisper_version():
+    """The installed faster-whisper version, None when it is not installed (for the Python running this Center)."""
+    import importlib.metadata
+    try:
+        return importlib.metadata.version(WHISPER_PACKAGE)
+    except importlib.metadata.PackageNotFoundError:
+        return None
+
+
+def whisper_install_command():
+    """pip for the Python running this Center (not another pip3 in the PATH), for the user only."""
+    return [sys.executable, "-m", "pip", "install", "--user", "--upgrade", WHISPER_PACKAGE]
+
+
+def whisper_install_problem(output):
+    """What to do when the install failed, from the pip output."""
+    command = " ".join(whisper_install_command())
+    if "No module named pip" in output:
+        return "pip is not installed for this Python: install it (Ubuntu: sudo apt install python3-pip) and try again."
+    if "externally-managed-environment" in output:
+        return ("This Python is managed by the system (Ubuntu 23.04 and later). Install it anyway with:\n"
+                f"{command} --break-system-packages")
+    if "No matching distribution" in output or "Could not find a version" in output:
+        return (f"No faster-whisper for Python {sys.version.split()[0]} on this system (it needs 64-bit Python "
+                "3.9 or later); use the OpenAI engine instead.")
+    if "Could not fetch URL" in output or "Failed to establish a new connection" in output:
+        return "No internet connection to the Python package index: connect and try again."
+    if "No space left" in output:
+        return "No space left on the disk."
+    return f"Run in a terminal to see why:\n{command}"
+
+
+def add_user_site():
+    """Make a package installed with --user importable without restarting: the user site folder is only in
+    sys.path when it existed at start-up."""
+    import importlib
+    import site
+    path = site.getusersitepackages()
+    if os.path.isdir(path) and path not in sys.path:
+        site.addsitedir(path)
+    importlib.invalidate_caches()
 
 
 def local_model(name, report):
@@ -145,7 +190,8 @@ def local_model(name, report):
             try:
                 from faster_whisper import WhisperModel
             except ImportError:
-                raise RuntimeError("faster-whisper is not installed (pip3 install --user faster-whisper)")
+                raise RuntimeError("faster-whisper is not installed: install it in the Settings of the log upload, "
+                                   "or use the OpenAI engine")
             report(f"Transcription: loading the {name} model (downloaded the first time)...")
             _models[name] = WhisperModel(name, device="cpu", compute_type="int8")
         return _models[name]

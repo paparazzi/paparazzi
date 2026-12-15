@@ -662,7 +662,11 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.cleanup_done.connect(self.handle_cleanup_done)
         self.auto_cleanup_ready.connect(self.handle_auto_cleanup_ready)
         self.scanning = {}     # kind: True while scanning, "again" when asked again meanwhile
+        self.whisper_process = None
+        self.whisper_ok = False
         self.load_transcription_settings()
+        self.whisper_button.clicked.connect(self.install_whisper)
+        self.notice_label.linkActivated.connect(lambda _: self.settings_button.setChecked(True))
         review = utils.get_settings().value("log_upload/transcript_review", False, bool)
         self.transcript_mode_combo.setCurrentIndex(1 if review else 0)
         self.transcript_mode_combo.currentIndexChanged.connect(self.save_flights_settings)
@@ -700,6 +704,7 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.timer.start(RETRY_INTERVAL * 1000)
         self.ready_timer.timeout.connect(self.start)
         QtCore.QTimer.singleShot(10000, self.start)
+        self.update_whisper()
         if not self.configured():
             self.settings_button.setChecked(True)     # the server first
         self.update_summary()
@@ -1103,8 +1108,64 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.update_buttons()
 
     def show_engine(self):
-        if hasattr(self, "help"):     # (set up after the transcription settings)
+        if hasattr(self, "scanning"):     # (set up after the transcription settings)
             self.update_buttons()
+
+    # --- faster-whisper
+
+    def update_whisper(self):
+        """Whether faster-whisper is installed, below the engine; Install when not."""
+        import audio_upload as au
+        if self.whisper_process is not None:
+            return
+        version = au.whisper_version()
+        if version:
+            self.whisper_label.setText(f"✓ faster-whisper {version} installed")
+            self.whisper_label.setToolTip("")
+            self.whisper_label.setStyleSheet(f"color: {STATE_COLORS['Ready']}")
+        else:
+            self.whisper_label.setText("Not installed, needed to transcribe here")
+            self.whisper_label.setToolTip("faster-whisper transcribes on this computer, offline: about 100 MB, and "
+                                          "the model is downloaded at the first transcription")
+            self.whisper_label.setStyleSheet(f"color: {WAIT_COLOR}")
+        self.whisper_button.setText("Install")
+        self.whisper_button.setEnabled(True)
+        self.whisper_ok = bool(version)
+        self.update_buttons()
+
+    def install_whisper(self):
+        """pip install faster-whisper for this Python and the user, in a process (a minute or more)."""
+        import audio_upload as au
+        command = au.whisper_install_command()
+        self.whisper_process = QtCore.QProcess(self)
+        self.whisper_process.setProcessChannelMode(QtCore.QProcess.MergedChannels)
+        self.whisper_process.finished.connect(self.handle_whisper_installed)
+        self.whisper_label.setText("Installing with pip...")
+        self.whisper_label.setStyleSheet(f"color: {BUSY_COLOR}")
+        self.whisper_button.setEnabled(False)
+        self.task_label.setText("Installing faster-whisper...")
+        self.whisper_process.start(command[0], command[1:])
+
+    def handle_whisper_installed(self, code, _status):
+        import audio_upload as au
+        output = bytes(self.whisper_process.readAll()).decode(errors="replace")
+        self.whisper_process = None
+        au.add_user_site()
+        self.task_label.setText("")
+        if code == 0 and au.whisper_version():
+            self.status.emit(f"Transcription: faster-whisper {au.whisper_version()} installed")
+            self.update_whisper()
+            return
+        self.update_whisper()
+        problem = au.whisper_install_problem(output)
+        self.whisper_label.setText("Install failed: hover for the fix")
+        self.whisper_label.setToolTip(problem)
+        self.whisper_label.setStyleSheet(f"color: {STATE_COLORS['Failed']}")
+        self.whisper_button.setText("Try again")
+        box = QMessageBox(QMessageBox.Warning, "Install faster-whisper", problem,
+                          QMessageBox.Ok, self)
+        box.setDetailedText(output[-4000:])
+        box.exec_()
 
     def transcription_settings(self):
         language = self.language_combo.currentText().strip()
@@ -1359,6 +1420,8 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
                          f"they are uploaded after.")
         if review:
             parts.append(f"{len(review)} transcript(s) wait for your review before they are uploaded.")
+        if self.engine_combo.currentIndex() == 0 and not self.whisper_ok and any(f["audio"] for f in self.flights):
+            parts.append("Transcribing needs faster-whisper: <a href='settings'>install it in the Settings</a>.")
         self.notice_label.setText(" ".join(parts))
         self.sd_button.setVisible(bool(cards))
         self.review_next_button.setVisible(bool(review))
@@ -1747,7 +1810,8 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.notice_frame.setVisible(flights_view and bool(self.notice_label.text()))
         self.delete_button.setVisible(flights_view or local_view)
         openai = self.engine_combo.currentIndex() == 1
-        for w, on in ((self.model_label, not openai), (self.model_combo, not openai),
+        for w, on in ((self.model_label, not openai), (self.model_combo, not openai), (self.whisper_label, not openai),
+                      (self.whisper_button, not openai and not self.whisper_ok),
                       (self.openai_key_label, openai), (self.openai_key_edit, openai)):
             w.setVisible(on)
         self.transcript_mode_combo.setEnabled(self.include_transcript_check.isChecked())
