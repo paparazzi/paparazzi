@@ -310,8 +310,7 @@ class SessionWidget(QWidget, Ui_Session):
         programs = []
         for pw in self.program_widgets:
             if pw.program is not None and pw.program.command_line is None and not pw.is_edited():
-                # unchanged: keep the program as defined, with @AIRCRAFT and @AC_ID set to the aircraft it ran for
-                programs.append(pw.program.resolved(pw.aircraft))
+                programs.append(pw.program)
             elif pw.shortname in self.tools:
                 # edited by the user: save the args, or the whole command line if the executable was changed
                 programs.append(Program.from_command_line(self.tools[pw.shortname], pw.command_line()))

@@ -60,10 +60,6 @@ class Program:
         command_line = xml_program.get("command_line")
         return Program(name, args, command_line)
 
-    def resolved(self, ac: Optional[Aircraft] = None) -> Program:
-        """Copy of this Program, with @AIRCRAFT and @AC_ID replaced in its args."""
-        return Program(self.name, [arg.resolved(ac) for arg in self.args], self.command_line)
-
     @staticmethod
     def from_tool(t: Tool):
         return Program(t.name, deepcopy(t.args))
