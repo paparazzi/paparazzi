@@ -186,8 +186,10 @@ let write_if_changed = fun file text ->
 
 let rec mkdir = fun d ->
   if not (Sys.file_exists d) then begin
-    mkdir (Filename.dirname d);
-    Sys.mkdir d 0o755
+    let parent = Filename.dirname d in
+    if parent <> d then mkdir parent;
+    try Unix.mkdir d 0o755
+    with Unix.Unix_error (Unix.EEXIST, _, _) -> ()
   end
 
 let to_string = fun xml -> "<?xml version=\"1.0\"?>\n" ^ ExtXml.to_string_fmt xml ^ "\n"
