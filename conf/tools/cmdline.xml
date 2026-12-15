@@ -1,7 +1,7 @@
-<program command="$echo" name="Command line (CMD)" icon="terminal-svgrepo-com.svg">
+<program command="$echo" name="Command line (CMD)" icon="terminal-svgrepo-com.svg" shell="true">
   <doc>
     <description>
-      Runs a shell command; the example runs echo.
+      Runs a shell command with bash (pipes, variables, etc. work); the example runs echo.
     </description>
   </doc>
     <arg constant="&quot;Hello world&quot;"/>
