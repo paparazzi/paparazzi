@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.paparazziuav.pprzlinkrouter"
-    android:versionCode="3"
-    android:versionName="1.2">
+    android:versionCode="4"
+    android:versionName="1.3">
 
   <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="23" />
   <uses-permission android:name="android.permission.INTERNET" />
@@ -10,6 +10,8 @@
   <!-- Wi-Fi RSSI for the statistics, and keeping the Wi-Fi out of power save -->
   <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
   <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <!-- Name of the Wi-Fi hotspot, set by herelink_install.sh (its name option) -->
+  <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
   <!-- Radio signal of the handheld from the radio log: granted over adb (pm grant ... READ_LOGS) -->
   <uses-permission android:name="android.permission.READ_LOGS" />
 
@@ -20,6 +22,9 @@
         <action android:name="android.intent.action.BOOT_COMPLETED" />
       </intent-filter>
     </receiver>
+    <!-- Name of the Wi-Fi hotspot, only from adb (the shell has DUMP, apps do not) -->
+    <receiver android:name=".HotspotNameReceiver" android:exported="true"
+        android:permission="android.permission.DUMP" />
     <!-- Keeps the router running -->
     <service android:name=".RouterService" android:exported="false" />
   </application>
