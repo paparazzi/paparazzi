@@ -1085,7 +1085,7 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
     def load_transcription_settings(self):
         settings = utils.get_settings()
         self.engine_combo.setCurrentIndex(1 if settings.value("log_upload/transcribe_engine", "local", str) == "openai" else 0)
-        self.model_combo.setCurrentText(settings.value("log_upload/whisper_model", "small", str))
+        self.model_combo.setCurrentText(settings.value("log_upload/whisper_model", "turbo", str))
         self.language_combo.setCurrentText(settings.value("log_upload/transcribe_language", "auto", str))
         self.openai_key_edit.setText(settings.value("log_upload/openai_key", "", str))
         self.words_edit.setText(settings.value("log_upload/transcribe_words", "", str))
@@ -1170,7 +1170,7 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
     def transcription_settings(self):
         language = self.language_combo.currentText().strip()
         return {"engine": "openai" if self.engine_combo.currentIndex() == 1 else "local",
-                "model": self.model_combo.currentText().strip() or "small",
+                "model": self.model_combo.currentText().strip() or "turbo",
                 "language": "" if language in ("", "auto") else language,
                 "openai_key": self.openai_key_edit.text().strip(),
                 "words": self.words_edit.text().strip()}

@@ -211,7 +211,7 @@ def local_model(name, report):
 
 def transcribe_local(samples, settings, cancel, report, progress):
     """[(start, end, text)] in seconds from the start of the mono samples, with faster-whisper."""
-    model = local_model(settings.get("model") or "small", report)
+    model = local_model(settings.get("model") or "turbo", report)
     language = settings.get("language") or None
     segments, _ = model.transcribe(samples, language=language, multilingual=language is None, vad_filter=True,
                                    beam_size=5, condition_on_previous_text=False, word_timestamps=True,
@@ -289,7 +289,7 @@ def transcribe_openai(samples, settings, cancel, report, progress):
 def engine_name(settings):
     if settings.get("engine") == "openai":
         return f"OpenAI {OPENAI_MODEL}"
-    return f"faster-whisper {settings.get('model') or 'small'}"
+    return f"faster-whisper {settings.get('model') or 'turbo'}"
 
 
 def transcribe_file(audio, settings, cancel=None, report=print):

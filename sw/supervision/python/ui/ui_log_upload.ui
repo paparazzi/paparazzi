@@ -718,7 +718,7 @@
             <item row="2" column="1">
              <widget class="QComboBox" name="model_combo">
               <property name="toolTip">
-               <string>faster-whisper model: larger is more accurate and slower. small runs about twice real time on a laptop CPU.</string>
+               <string>faster-whisper model: larger is more accurate and slower. turbo (the default) catches the most of mixed Dutch and English call-outs, a few minutes per 10 minutes of audio on a laptop CPU.</string>
               </property>
               <property name="editable">
                <bool>true</bool>

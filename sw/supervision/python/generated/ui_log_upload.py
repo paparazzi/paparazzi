@@ -541,7 +541,7 @@ class Ui_LogUpload(object):
         self.whisper_button.setText(_translate("LogUpload", "Install"))
         self.whisper_button.setToolTip(_translate("LogUpload", "Install faster-whisper for this Python with pip, for your user only (no sudo)"))
         self.model_label.setText(_translate("LogUpload", "Model"))
-        self.model_combo.setToolTip(_translate("LogUpload", "faster-whisper model: larger is more accurate and slower. small runs about twice real time on a laptop CPU."))
+        self.model_combo.setToolTip(_translate("LogUpload", "faster-whisper model: larger is more accurate and slower. turbo (the default) catches the most of mixed Dutch and English call-outs, a few minutes per 10 minutes of audio on a laptop CPU."))
         self.model_combo.setItemText(0, _translate("LogUpload", "tiny"))
         self.model_combo.setItemText(1, _translate("LogUpload", "base"))
         self.model_combo.setItemText(2, _translate("LogUpload", "small"))
