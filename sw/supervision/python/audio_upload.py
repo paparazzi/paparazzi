@@ -48,6 +48,8 @@ SAME_DB = 30                # channels which differ this much less than they are
 SILENCE_DB = -60            # dBFS, quieter segments are hallucinations on silence
 PAUSE = 0.8                 # s between two words which starts a new line
 SENTENCE_PAUSE = 0.3        # s after the end of a sentence which starts a new line
+LONG_LINE = 10              # s, a longer line is transcribed again with word timestamps to split it at its pauses
+KEPT_WORDS = 0.9            # the split is used only when it has this part of the words of the line
 NO_SPEECH = 0.6             # OpenAI segments more likely no speech than this are dropped
 OPENAI_HOST = "api.openai.com"
 OPENAI_MODEL = "whisper-1"  # the model which gives timestamps per segment
@@ -213,21 +215,30 @@ def transcribe_local(samples, settings, cancel, report, progress):
     """[(start, end, text)] in seconds from the start of the mono samples, with faster-whisper."""
     model = local_model(settings.get("model") or "turbo", report)
     language = settings.get("language") or None
-    segments, _ = model.transcribe(samples, language=language, multilingual=language is None, vad_filter=True,
-                                   beam_size=5, condition_on_previous_text=False, word_timestamps=True,
-                                   hotwords=settings.get("hints") or None)
+    options = dict(language=language, multilingual=language is None, vad_filter=True, beam_size=5,
+                   condition_on_previous_text=False, hotwords=settings.get("hints") or None)
+    # (not with word_timestamps: they move where the next window starts, and lines are lost)
+    segments, _ = model.transcribe(samples, **options)
     result = []
     for s in segments:      # a generator: transcribed while iterated
         if cancel is not None and cancel.is_set():
             raise InterruptedError
-        result += split_at_pauses(s.words) if s.words else [(s.start, s.end, s.text.strip())]
+        text = s.text.strip()
+        lines = [(s.start, s.end, text)]
+        if s.end - s.start > LONG_LINE:     # several call-outs in one line (turbo above all): split at the pauses
+            a, b = int(s.start * RATE), int(s.end * RATE)
+            words = [w for p in model.transcribe(samples[a:b], word_timestamps=True, **options)[0] for w in p.words]
+            split = split_at_pauses(words, s.start)
+            if len(" ".join(t for _, _, t in split).split()) >= KEPT_WORDS * len(text.split()):
+                lines = split
+        result += lines
         progress(s.end)
     return result
 
 
-def split_at_pauses(words):
-    """[(start, end, text)] of the words of a segment, a line per pause (Whisper, turbo above all, joins several
-    call-outs in one segment): a new line after PAUSE without speech, or SENTENCE_PAUSE after a sentence."""
+def split_at_pauses(words, offset=0.0):
+    """[(start, end, text)] of the words (times from offset), a line per pause: a new line after PAUSE without
+    speech, or SENTENCE_PAUSE after a sentence."""
     lines, current = [], []
     for w in words:
         if current:
@@ -238,7 +249,7 @@ def split_at_pauses(words):
         current.append(w)
     if current:
         lines.append(current)
-    return [(ws[0].start, ws[-1].end, "".join(w.word for w in ws).strip()) for ws in lines]
+    return [(offset + ws[0].start, offset + ws[-1].end, "".join(w.word for w in ws).strip()) for ws in lines]
 
 
 def transcribe_openai(samples, settings, cancel, report, progress):

@@ -28,7 +28,8 @@ MAX_FIX_WORDS = 4       # longer edits in a review are corrections of what was s
 BUILT_IN = ("Paparazzi", "PprzGCS", "arm", "disarm", "takeoff", "landing", "transition", "hover", "forward flight",
             "waypoint", "flight plan", "block", "AUTO1", "AUTO2", "MANUAL", "NAV", "HOME", "KILL", "failsafe",
             "geofence", "RTL", "RC", "GPS fix", "RTK", "telemetry", "datalink", "link lost", "battery", "voltage",
-            "throttle", "airspeed", "altitude", "heading", "wind", "kill switch", "safety pilot", "GCS")
+            "throttle", "airspeed", "altitude", "heading", "wind", "kill switch", "safety pilot", "GCS", "angles",
+            "yaw", "pitch", "roll", "tilt", "trim")
 # Messages with the flight plan block and the autopilot mode, as in the logbook
 BLOCK_FIELDS = (("ROTORCRAFT_NAV_STATUS", "cur_block"), ("NAVIGATION", "cur_block"))
 MODE_FIELDS = (("ROTORCRAFT_STATUS", "ap_mode"), ("PPRZ_MODE", "ap_mode"), ("STATE_MACHINE", "ap_mode"))
