@@ -46,6 +46,8 @@ RATE = 16000                # Hz, what Whisper works with
 CROSSTALK_DB = 6            # a segment heard this much louder on another channel is that channel's
 SAME_DB = 30                # channels which differ this much less than they are loud are the same (mixed)
 SILENCE_DB = -60            # dBFS, quieter segments are hallucinations on silence
+PAUSE = 0.8                 # s between two words which starts a new line
+SENTENCE_PAUSE = 0.3        # s after the end of a sentence which starts a new line
 NO_SPEECH = 0.6             # OpenAI segments more likely no speech than this are dropped
 OPENAI_HOST = "api.openai.com"
 OPENAI_MODEL = "whisper-1"  # the model which gives timestamps per segment
@@ -212,15 +214,31 @@ def transcribe_local(samples, settings, cancel, report, progress):
     model = local_model(settings.get("model") or "small", report)
     language = settings.get("language") or None
     segments, _ = model.transcribe(samples, language=language, multilingual=language is None, vad_filter=True,
-                                   beam_size=5, condition_on_previous_text=False,
+                                   beam_size=5, condition_on_previous_text=False, word_timestamps=True,
                                    hotwords=settings.get("hints") or None)
     result = []
     for s in segments:      # a generator: transcribed while iterated
         if cancel is not None and cancel.is_set():
             raise InterruptedError
-        result.append((s.start, s.end, s.text.strip()))
+        result += split_at_pauses(s.words) if s.words else [(s.start, s.end, s.text.strip())]
         progress(s.end)
     return result
+
+
+def split_at_pauses(words):
+    """[(start, end, text)] of the words of a segment, a line per pause (Whisper, turbo above all, joins several
+    call-outs in one segment): a new line after PAUSE without speech, or SENTENCE_PAUSE after a sentence."""
+    lines, current = [], []
+    for w in words:
+        if current:
+            gap = w.start - current[-1].end
+            if gap >= PAUSE or (gap >= SENTENCE_PAUSE and current[-1].word.strip().endswith((".", "?", "!"))):
+                lines.append(current)
+                current = []
+        current.append(w)
+    if current:
+        lines.append(current)
+    return [(ws[0].start, ws[-1].end, "".join(w.word for w in ws).strip()) for ws in lines]
 
 
 def transcribe_openai(samples, settings, cancel, report, progress):
