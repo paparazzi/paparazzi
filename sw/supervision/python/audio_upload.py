@@ -524,22 +524,25 @@ def audio_clip_names(clip):
             for label in dict.fromkeys(x["label"] for x in clip["files"])]
 
 
-def transcript_json(clip, segments, speakers, engines, reviewed, with_audio):
+def transcript_json(clip, segments, speakers, engines, reviewed, audio):
     """The transcript of a clip as the log server reads it (format "paparazzi-transcript", times in Unix seconds):
-    only the lines given, so lines left out in the review are not uploaded."""
+    only the lines given, so lines left out in the review are not uploaded. audio: the clip its audio is cut from,
+    which can start later than the transcript (lines from before it added in the review)."""
     languages = list(dict.fromkeys(a["transcript"].get("language", "") for a in clip["files"]))
     return {"format": "paparazzi-transcript", "version": 1, "start": clip["start"], "end": clip["end"],
             "flights": [list(w) for w in clip["flights"]], "speakers": list(dict.fromkeys(speakers)),
             "engine": engines, "language": languages[0] if len(languages) == 1 else "", "reviewed": reviewed,
-            "audio": [{"file": name, "label": label.replace("_", " "), "start": clip["start"]}
-                      for name, label in (audio_clip_names(clip) if with_audio else [])],
+            "audio": [{"file": name, "label": label.replace("_", " "), "start": audio["start"]}
+                      for name, label in audio_clip_names(audio)],
             "lines": [{"start": round(s["start"], 2), "end": round(s["end"], 2), "speaker": s["speaker"],
                        "text": s["text"]} for s in segments]}
 
 
-def upload_transcript(client, clip, mode, tmp, found, category, when, lines=None, with_audio=False):
+def upload_transcript(client, clip, mode, tmp, found, category, when, lines=None):
     """Write the transcript of the clip (the reviewed lines when given) as JSON and upload it; returns what was
-    sent. An upload with the same name replaces the earlier one on the server."""
+    sent. An upload with the same name replaces the earlier one on the server. The audio is always listed, as it can
+    be uploaded at another time; the server leaves out what it does not have."""
+    audio = clip
     if lines is not None:
         segments = included(lines)
         if segments:    # lines added from around the flight in the review
@@ -552,7 +555,7 @@ def upload_transcript(client, clip, mode, tmp, found, category, when, lines=None
     engines = ", ".join(dict.fromkeys(a["transcript"]["engine"] for a in clip["files"]))
     path = os.path.join(tmp, clip["name"])
     with open(path, "w") as f:
-        json.dump(transcript_json(clip, segments, speakers, engines, lines is not None, with_audio), f, indent=1,
+        json.dump(transcript_json(clip, segments, speakers, engines, lines is not None, audio), f, indent=1,
                   ensure_ascii=False)
     res = vu.upload_attachment(client, path, clip["name"],
                                f"GCS audio transcript ({', '.join(dict.fromkeys(speakers))}), {when}, "
@@ -619,7 +622,7 @@ def upload_audio(server, key, names, mode, margin, settings, with_audio=False, c
                     sent = []
                     if transcript:
                         sent.append(upload_transcript(client, clip, mode, tmp, found, category,
-                                                      f"{when}, {length} ({what})", lines, with_audio))
+                                                      f"{when}, {length} ({what})", lines))
                     if with_audio:
                         report(f"Audio upload: cutting the audio {i + 1}/{len(clips)}...")
                         for audio, label in make_audio_clips(clip, tmp):
