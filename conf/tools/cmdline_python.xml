@@ -1,4 +1,4 @@
-<program command="pprzEnv/bin/python" name="Command line (Python)" icon="terminal-python.svg">
+<program command="pprzEnv/bin/python" name="Command line (Python)" icon="terminal-python.svg" shell="true">
   <doc>
     <description>
       Runs Python from the Paparazzi Python environment (pprzEnv); the example prints Hello, World!
