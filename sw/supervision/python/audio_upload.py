@@ -9,7 +9,8 @@ label as the speaker; a speech segment heard louder on another channel (crosstal
 channels are mixed and the labels are the speaker.
 The transcription runs locally with faster-whisper (offline, the model is downloaded once) or with the OpenAI
 API (audio/transcriptions, the audio is sent to OpenAI), chosen in the Settings of the log upload. It is kept next to the audio
-file (<name>.transcript.json, and <name>.txt to read), so it runs only once per file. The names of the flight
+file (<name>.transcript.json, and <name>.txt to read), so it runs only once per file. What is uploaded is a JSON
+transcript the log server shows on the flight page (transcript_json), with only the lines kept in the review. The names of the flight
 plans, modes and settings in the logs of that time are given to it as hints, and the fixes learned from reviewed
 transcripts are applied to the text (vocabulary.py).
 "Per flight" finds the flights like the videos (video_upload.py) and uploads one transcript per flight with the
@@ -363,7 +364,7 @@ def plan(selected, all_audio, mode, margin, folder=lu.LOGS_DIR, known=None):
     mode "flights": a transcript per flight (with margin) of every microphone, for the flights in the recordings
     a selected file is in; "full": a transcript per selected file."""
     if mode == "full":
-        return [{"name": os.path.splitext(a["name"])[0] + "__transcript.txt", "start": a["start"], "end": a["end"],
+        return [{"name": os.path.splitext(a["name"])[0] + "__transcript.json", "start": a["start"], "end": a["end"],
                  "flights": [], "files": [a], "sources": [a["name"]]} for a in selected]
     names = {a["name"] for a in selected}
     flights = set()
@@ -380,7 +381,7 @@ def plan(selected, all_audio, mode, margin, folder=lu.LOGS_DIR, known=None):
         a, b = max(a, min(x["start"] for x in files)), min(b, max(x["end"] for x in files))
         if b - a < 1:
             continue
-        clips.append({"name": time.strftime(vu.TIME_FMT, time.localtime(a)) + "__transcript.txt", "start": a,
+        clips.append({"name": time.strftime(vu.TIME_FMT, time.localtime(a)) + "__transcript.json", "start": a,
                       "end": b, "flights": sorted(w for w in flights if w[1] >= a and w[0] <= b),
                       "files": files, "sources": [x["name"] for x in files]})
     return clips
@@ -389,9 +390,9 @@ def plan(selected, all_audio, mode, margin, folder=lu.LOGS_DIR, known=None):
 def make_audio_clips(clip, out_dir):
     """The audio of the clip, a file per microphone, as [(path, label)] (encoded again: cheap for audio)."""
     out = []
-    for label in dict.fromkeys(x["label"] for x in clip["files"]):
+    for name, label in audio_clip_names(clip):
         parts = [x for x in clip["files"] if x["label"] == label]
-        path = os.path.join(out_dir, f"{time.strftime(vu.TIME_FMT, time.localtime(clip['start']))}__audio__{label}.opus")
+        path = os.path.join(out_dir, name)
         listing = os.path.join(out_dir, "concat.txt")
         with open(listing, "w") as f:
             for x in parts:
@@ -475,8 +476,28 @@ def flight_lines(files, start, end, context=0):
                   key=lambda s: s["start"])
 
 
-def upload_transcript(client, clip, mode, tmp, found, category, when, lines=None):
-    """Write the transcript of the clip (the reviewed lines when given) and upload it; returns what was sent."""
+def audio_clip_names(clip):
+    """[(file name, label)] of the audio make_audio_clips cuts for the clip."""
+    return [(f"{time.strftime(vu.TIME_FMT, time.localtime(clip['start']))}__audio__{label}.opus", label)
+            for label in dict.fromkeys(x["label"] for x in clip["files"])]
+
+
+def transcript_json(clip, segments, speakers, engines, reviewed, with_audio):
+    """The transcript of a clip as the log server reads it (format "paparazzi-transcript", times in Unix seconds):
+    only the lines given, so lines left out in the review are not uploaded."""
+    languages = list(dict.fromkeys(a["transcript"].get("language", "") for a in clip["files"]))
+    return {"format": "paparazzi-transcript", "version": 1, "start": clip["start"], "end": clip["end"],
+            "flights": [list(w) for w in clip["flights"]], "speakers": list(dict.fromkeys(speakers)),
+            "engine": engines, "language": languages[0] if len(languages) == 1 else "", "reviewed": reviewed,
+            "audio": [{"file": name, "label": label.replace("_", " "), "start": clip["start"]}
+                      for name, label in (audio_clip_names(clip) if with_audio else [])],
+            "lines": [{"start": round(s["start"], 2), "end": round(s["end"], 2), "speaker": s["speaker"],
+                       "text": s["text"]} for s in segments]}
+
+
+def upload_transcript(client, clip, mode, tmp, found, category, when, lines=None, with_audio=False):
+    """Write the transcript of the clip (the reviewed lines when given) as JSON and upload it; returns what was
+    sent. An upload with the same name replaces the earlier one on the server."""
     if lines is not None:
         segments = included(lines)
         if segments:    # lines added from around the flight in the review
@@ -487,12 +508,10 @@ def upload_transcript(client, clip, mode, tmp, found, category, when, lines=None
                            if clip["start"] <= s["start"] < clip["end"]), key=lambda s: s["start"])
     speakers = [s for a in clip["files"] for s in a["transcript"]["speakers"]]
     engines = ", ".join(dict.fromkeys(a["transcript"]["engine"] for a in clip["files"]))
-    title = "Flight transcript" if mode == "flights" else f"Transcript of {clip['sources'][0]}"
-    if lines is not None:
-        title += " (reviewed)"
     path = os.path.join(tmp, clip["name"])
     with open(path, "w") as f:
-        f.write(format_transcript(segments, clip["start"], clip["end"], speakers, engines, title, clip["flights"]))
+        json.dump(transcript_json(clip, segments, speakers, engines, lines is not None, with_audio), f, indent=1,
+                  ensure_ascii=False)
     res = vu.upload_attachment(client, path, clip["name"],
                                f"GCS audio transcript ({', '.join(dict.fromkeys(speakers))}), {when}, "
                                f"{len(segments)} lines, {engines}", found, category)
@@ -558,7 +577,7 @@ def upload_audio(server, key, names, mode, margin, settings, with_audio=False, c
                     sent = []
                     if transcript:
                         sent.append(upload_transcript(client, clip, mode, tmp, found, category,
-                                                      f"{when}, {length} ({what})", lines))
+                                                      f"{when}, {length} ({what})", lines, with_audio))
                     if with_audio:
                         report(f"Audio upload: cutting the audio {i + 1}/{len(clips)}...")
                         for audio, label in make_audio_clips(clip, tmp):
