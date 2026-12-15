@@ -23,5 +23,32 @@
 
 Tools for manipulating flight logs
 
+From the Paparazzi root:
+
+  make play                     Try Qt, then the original OCaml player
+  make play PLAY_BACKEND=ocaml  Build only the OCaml player
+  make play PLAY_BACKEND=qt     Build only the Qt player
+
+`make -C sw/logalizer play` works too. Both commands build and link from
+this checkout, even if PAPARAZZI_SRC or PAPARAZZI_HOME points elsewhere.
+
+Run `./sw/logalizer/play` without setting either variable. Both players
+locate the checkout relative to the executable. Explicit runtime paths
+can still select a separate data directory or source tree. If the generated
+var/messages.xml is absent, the OCaml player can use PprzLink's standard
+message definitions.
+
+The default (PLAY_BACKEND=auto) uses the installed tools, not the Ubuntu
+release. Qt needs CMake >= 3.16, C++17 and Qt >= 6.5 (Core, Gui, Widgets,
+Xml, Network). CMake checks Qt before initializing IvyQt. If configuration,
+submodule setup or compilation fails, make shows the error and tries OCaml.
+The legacy player uses the normal Paparazzi OCaml dependencies, including
+glibivy and either lablgtk2 (preferred) or lablgtk3. Missing Paparazzi
+libraries are built with `make libpprz`.
+
+No clean is required when switching. Only a successful build replaces
+sw/logalizer/play. Explicit `make play` fails if no player can be built.
+The default logalizer build also tries Qt; if Qt fails and no OCaml GTK
+bindings are installed, it warns and continues with the other tools.
 
 

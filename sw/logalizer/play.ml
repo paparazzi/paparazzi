@@ -37,6 +37,7 @@ let open_log = fun window adj () ->
 
 
 let () =
+  ignore (GMain.init ());
   let (serial_port, adj, speed) = Play_core.init () in
 
   let icon = GdkPixbuf.from_file Env.icon_rep_file in

@@ -27,7 +27,13 @@ ifeq ($(Q),@)
 MAKEFLAGS += --no-print-directory
 endif
 
+# A standalone player build uses this checkout, regardless of the shell setup.
+ifeq ($(MAKECMDGOALS),play)
+override PAPARAZZI_SRC := $(CURDIR)
+override PAPARAZZI_HOME := $(CURDIR)
+else
 PAPARAZZI_SRC ?= $(shell pwd)
+endif
 empty=
 space=$(empty) $(empty)
 ifneq ($(findstring $(space),$(PAPARAZZI_SRC)),)
@@ -186,6 +192,10 @@ opencv_bebop:
 
 mocap:
 	$(MAKE) -C $(EXT) unifiedmocaprouter
+
+.PHONY: play
+play:
+	$(MAKE) -C $(LOGALIZER) play
 
 #
 # make misc subdirs
