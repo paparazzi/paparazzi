@@ -635,7 +635,7 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.local_filter_combo.currentIndexChanged.connect(lambda _: self.fill_local(self.local_items))
         self.upload_selected_button.clicked.connect(lambda: self.upload_local(full=False))
         self.upload_full_button.clicked.connect(lambda: self.upload_local(full=True))
-        self.transcribe_button.clicked.connect(lambda: self.upload_audio(None, self.selected_local_names("Audio")))
+        self.transcribe_button.clicked.connect(self.transcribe_selected)
         self.ignore_button.clicked.connect(self.ignore_selected)
         settings = utils.get_settings()
         days = settings.value("log_upload/cleanup_days", 30, int)
@@ -1182,9 +1182,26 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
             self.review_after_transcription = None
             self.refresh_flights()
 
-    def upload_audio(self, mode, names):
-        """Transcribe the audio files with these names (mode None), or transcribe and upload them per flight (mode
-        "flights") or in full, in a background thread."""
+    def transcribe_selected(self):
+        """Transcribe the selected audio files which are not transcribed yet; when they all are, transcribe them
+        again (after asking), with the model of the Settings."""
+        import audio_upload as au
+        items = [i for i in self.selected_local() if i["kind"] == "Audio"]
+        if not items:
+            return
+        again = all(i.get("lines") is not None for i in items)
+        if again and QMessageBox.question(
+                self, "Transcribe again",
+                f"Transcribe the {len(items)} selected audio file{'s' if len(items) > 1 else ''} again with "
+                f"{au.engine_name(self.transcription_settings())}? The transcript is replaced once the new one is "
+                "done. A saved flight review keeps its lines: Reset in the review starts from the new "
+                "transcription.") != QMessageBox.Yes:
+            return
+        self.upload_audio(None, {i["name"] for i in items}, again)
+
+    def upload_audio(self, mode, names, again=False):
+        """Transcribe the audio files with these names (mode None, again: also when transcribed), or transcribe and
+        upload them per flight (mode "flights") or in full, in a background thread."""
         import audio_upload as au
         server, key = self.settings()
         if not names or self.session_running() or mode and (not server or not key):
@@ -1206,7 +1223,7 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
                                     report=self.status.emit, add_entry=self.recorded.emit)
                 else:
                     files = [a for a in au.scan_audio() if a["name"] in names]
-                    errors = au.transcribe_files(files, settings, self.audio_cancel, self.status.emit)
+                    errors = au.transcribe_files(files, settings, self.audio_cancel, self.status.emit, again)
                     for n, e in errors.items():
                         self.recorded.emit(new_entry(n, "Failed", f"transcription: {e}"))
                     self.status.emit(f"Transcription: {len(files) - len(errors)}/{len(files)} audio files transcribed")
@@ -1486,30 +1503,44 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         if flight is None or not flight["audio"]:
             return
         if flight["lines"] is None and not flight.get("reviewed"):
-            if self.audio_thread is not None and self.audio_thread.is_alive():
-                return
-            import audio_upload as au
-            settings = self.transcription_settings()
-            names = {a["name"] for a in flight["audio"]}
-            self.review_after_transcription = flight["key"]
-
-            def run():
-                try:
-                    files = [a for a in au.scan_audio() if a["name"] in names]
-                    au.transcribe_files(files, settings, self.audio_cancel, self.status.emit)
-                    self.status.emit("Transcription: done, opening the review")
-                finally:
-                    self.audio_done.emit()
-            self.audio_cancel.clear()
-            self.audio_thread = threading.Thread(target=run, daemon=True)
-            self.audio_thread.start()
-            self.update_buttons()
+            self.transcribe_for_review(flight)
             return
         from transcript_dialog import TranscriptDialog
         dialog = TranscriptDialog(flight, self.margin_spin.value(), self)
         dialog.upload_requested.connect(lambda key: self.start_flight_media({key}, {"transcript"}, force=True))
+        dialog.transcribe_requested.connect(self.transcribe_flight_again)
         dialog.finished.connect(lambda *_: self.refresh_flights())
         dialog.show()
+
+    def transcribe_for_review(self, flight, again=False):
+        """Transcribe the audio of the flight (again: also when transcribed) in a thread, then open its review."""
+        if self.audio_thread is not None and self.audio_thread.is_alive():
+            self.status.emit("Transcription: wait until the audio being transcribed is done")
+            return
+        import audio_upload as au
+        settings = self.transcription_settings()
+        names = {a["name"] for a in flight["audio"]}
+        self.review_after_transcription = flight["key"]
+
+        def run():
+            try:
+                files = [a for a in au.scan_audio() if a["name"] in names]
+                errors = au.transcribe_files(files, settings, self.audio_cancel, self.status.emit, again)
+                for n, e in errors.items():
+                    self.recorded.emit(new_entry(n, "Failed", f"transcription: {e}"))
+                self.status.emit("Transcription: done, opening the review")
+            finally:
+                self.audio_done.emit()
+        self.audio_cancel.clear()
+        self.audio_thread = threading.Thread(target=run, daemon=True)
+        self.audio_thread.start()
+        self.update_buttons()
+
+    def transcribe_flight_again(self, key):
+        """Transcribe again from the review (its edits removed), then open the review again."""
+        flight = next((f for f in self.flights if f["key"] == key), None)
+        if flight is not None and flight["audio"]:
+            self.transcribe_for_review(flight, again=True)
 
     def start_flight_media(self, keys, kinds=None, force=False):
         """Upload the media of these flights: kinds (default: the ticked ones), force: also when uploaded."""
@@ -1839,7 +1870,10 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.upload_selected_button.setEnabled(configured and bool(todo) and not session and not media_busy)
         self.upload_full_button.setEnabled(configured and any(i["kind"] != "Log" for i in todo) and not session
                                            and not media_busy)
-        self.transcribe_button.setEnabled(any(i["kind"] == "Audio" for i in items) and not session and not audio_busy)
+        audio = [i for i in items if i["kind"] == "Audio"]
+        self.transcribe_button.setEnabled(bool(audio) and not session and not audio_busy)
+        self.transcribe_button.setText("Transcribe again" if audio and all(i.get("lines") is not None for i in audio)
+                                       else "Transcribe")
         pending = {p["name"] for p in self.pending}
         self.ignore_button.setEnabled(configured and any(i["kind"] == "Log" and i["name"] in pending for i in items))
 

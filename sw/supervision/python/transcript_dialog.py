@@ -25,6 +25,7 @@ GREY = QColor("#9e9e9e")
 
 class TranscriptDialog(QDialog):
     upload_requested = QtCore.pyqtSignal(str)    # flight key
+    transcribe_requested = QtCore.pyqtSignal(str)    # flight key: transcribe its audio again
 
     def __init__(self, flight, margin, parent=None):
         super().__init__(parent)
@@ -84,7 +85,9 @@ class TranscriptDialog(QDialog):
                 ("Delete", "Delete the selected lines from the review", self.delete_lines),
                 ("Whole recording", "Show and include every line of the recording(s) around this flight, from the "
                  "start to the end of the microphone recording", self.whole_recording),
-                ("Reset", "Start again from the transcription (your edits are lost)", self.reset)):
+                ("Reset", "Start again from the transcription (your edits are lost)", self.reset),
+                ("Transcribe again", "Transcribe the audio of this flight again, with the model of the Settings "
+                 "(your edits are lost), and review it again", self.transcribe_again)):
             b = QPushButton(text)
             b.setToolTip(tip)
             b.clicked.connect(slot)
@@ -223,6 +226,16 @@ class TranscriptDialog(QDialog):
         self.lines = au.flight_lines(self.flight["audio"], self.start, self.end, self.context_spin.value() * 60)
         self.dirty = False
         self.fill()
+
+    def transcribe_again(self):
+        if QMessageBox.question(self, "Transcribe again",
+                                "Transcribe the audio of this flight again, with the model of the Settings? Your "
+                                "edits are lost. The review opens again once it is transcribed.") != QMessageBox.Yes:
+            return
+        au.remove_edit(self.flight["key"])
+        self.dirty = False
+        self.transcribe_requested.emit(self.flight["key"])
+        self.close()
 
     # --- preview, play, save
 

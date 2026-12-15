@@ -345,10 +345,11 @@ def transcribe_file(audio, settings, cancel=None, report=print):
     return t
 
 
-def transcribe_files(files, settings, cancel=None, report=print):
-    """Transcribe the audio dicts which have no transcript yet; returns {name: error} of the failed ones."""
+def transcribe_files(files, settings, cancel=None, report=print, again=False):
+    """Transcribe the audio dicts which have no transcript yet (again: all, the transcript is replaced only once
+    the new one is done); returns {name: error} of the failed ones."""
     errors = {}
-    todo = [a for a in files if a["transcript"] is None and not a["recording"]]
+    todo = [a for a in files if (again or a["transcript"] is None) and not a["recording"]]
     for n, a in enumerate(todo):
         if cancel is not None and cancel.is_set():
             errors[a["name"]] = "stopped"
