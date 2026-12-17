@@ -9,7 +9,12 @@
       are only used for roll and pitch with sufficient forward speed. This module
       is in charge of disabling them at low speed / high angle of attack when
       they have no more efficiency.
+
+      The effectiveness values are given per normalized command (per MAX_PPRZ), like G1 and G2 of stabilization_indi.
     </description>
+    <define name="EFF_PITCH_A" value="3.36" description="pitch effectiveness of the elevons per normalized command, times airspeed^2"/>
+    <define name="EFF_YAW_A" value="0.432" description="yaw effectiveness of the elevons per normalized command, times airspeed^2"/>
+    <define name="EFF_SCHEDULING_FALCON_LOW_AIRSPEED" value="8.0" description="airspeed below which only the motors are used" unit="m/s"/>
   </doc>
  
   <header>

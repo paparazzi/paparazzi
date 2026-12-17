@@ -83,8 +83,18 @@
 #define STABILIZATION_INDI_USE_ADAPTIVE false
 #endif
 
-#ifndef STABILIZATION_INDI_ADAPTIVE_MU
-#define STABILIZATION_INDI_ADAPTIVE_MU 0.001f
+/*
+ * The control effectiveness (G1, G2, and the values of the effectiveness scheduling
+ * modules) is given per normalized command, i.e. per MAX_PPRZ of command (see
+ * stabilization_indi.h). It used to be given per 1000 PPRZ units, so old values
+ * would be 9.6 times too small: the airframe has to confirm the new unit.
+ */
+#if !defined(STABILIZATION_INDI_EFF_U_NORMALIZED) || !STABILIZATION_INDI_EFF_U_NORMALIZED
+#error "STABILIZATION_INDI: the control effectiveness (G1*, G2 and scheduling values such as G1_*_FWD and FWD_G1*) is now given per normalized command (per MAX_PPRZ) instead of per 1000 PPRZ units. Multiply these values by 9.6, remove ADAPTIVE_MU and add <define name=\"EFF_U_NORMALIZED\" value=\"TRUE\"/> to the STABILIZATION_ATTITUDE_INDI section. sw/tools/control_effectiveness/indi_eff_u_normalized.py converts an airframe file."
+#endif
+
+#ifdef STABILIZATION_INDI_ADAPTIVE_MU
+#error "STABILIZATION_INDI_ADAPTIVE_MU has been removed (it duplicated the effectiveness scaling): remove it from the airframe file"
 #endif
 
 #ifndef STABILIZATION_INDI_ACT_IS_SERVO
@@ -276,10 +286,12 @@ float estimation_rate_dd[INDI_NUM_ACT];
 float du_estimation[INDI_NUM_ACT];
 float ddu_estimation[INDI_NUM_ACT];
 
-// The learning rate per axis (roll, pitch, yaw, thrust)
-float mu1[INDI_OUTPUTS] = {0.00001, 0.00001, 0.000003, 0.000002};
-// The learning rate for the propeller inertia (scaled by 512 wrt mu1)
-float mu2 = 0.002;
+// The learning rate per axis (roll, pitch, yaw, thrust), for the effectiveness
+// per normalized command. Same adaptation speed as before the change of unit:
+// former rates {1e-5, 1e-5, 3e-6, 2e-6} times (MAX_PPRZ / 1000)^2 = 92.16
+float mu1[INDI_OUTPUTS] = {0.0009216, 0.0009216, 0.00027648, 0.00018432};
+// The learning rate for the propeller inertia (200 times mu1 of roll)
+float mu2 = 0.18432;
 
 // other variables
 float act_obs[INDI_NUM_ACT];
@@ -303,7 +315,7 @@ PRINT_CONFIG_MSG("STABILIZATION_INDI_RPM_FEEDBACK")
 #endif
 
 float g1g2_pseudo_inv[INDI_NUM_ACT][INDI_OUTPUTS];
-float g2[INDI_NUM_ACT] = STABILIZATION_INDI_G2; //scaled by INDI_G_SCALING
+float g2[INDI_NUM_ACT] = STABILIZATION_INDI_G2; // per normalized command, like G1
 #ifdef STABILIZATION_INDI_G1
 float g1[INDI_OUTPUTS][INDI_NUM_ACT] = STABILIZATION_INDI_G1;
 #else // old defines TODO remove
@@ -637,7 +649,7 @@ void stabilization_indi_rate_run(bool in_flight, struct StabilizationSetpoint *s
   }
 
   // Use the last actuator state for this computation
-  float g2_times_u_act_filt = float_vect_dot_product(g2, actuator_state_filt_vect_prev, INDI_NUM_ACT)/INDI_G_SCALING;
+  float g2_times_u_act_filt = float_vect_dot_product(g2, actuator_state_filt_vect_prev, INDI_NUM_ACT) / MAX_PPRZ;
 
   // Predict angular acceleration u*B
   float angular_acc_prediction_filt[INDI_OUTPUTS];
@@ -758,7 +770,7 @@ void stabilization_indi_rate_run(bool in_flight, struct StabilizationSetpoint *s
   }
 
   // This term compensates for the spinup torque in the yaw axis
-  float g2_times_u = float_vect_dot_product(g2, indi_u, INDI_NUM_ACT)/INDI_G_SCALING;
+  float g2_times_u = float_vect_dot_product(g2, indi_u, INDI_NUM_ACT) / MAX_PPRZ;
 
   if (in_flight) {
     // Limit the estimated disturbance in yaw for drones that are stable in sideslip
@@ -1038,9 +1050,9 @@ void lms_estimation(void)
   float indi_accel_d = (acceleration_lowpass_filter.o[0]
                         - acceleration_lowpass_filter.o[1]) * PERIODIC_FREQUENCY;
 
-  // scale the inputs to avoid numerical errors
-  float_vect_smul(du_estimation, actuator_state_filt_vectd, STABILIZATION_INDI_ADAPTIVE_MU, INDI_NUM_ACT);
-  float_vect_smul(ddu_estimation, actuator_state_filt_vectdd, STABILIZATION_INDI_ADAPTIVE_MU / PERIODIC_FREQUENCY, INDI_NUM_ACT);
+  // actuator rates as normalized commands, the unit of the effectiveness
+  float_vect_smul(du_estimation, actuator_state_filt_vectd, 1.f / MAX_PPRZ, INDI_NUM_ACT);
+  float_vect_smul(ddu_estimation, actuator_state_filt_vectdd, 1.f / ((float)MAX_PPRZ * PERIODIC_FREQUENCY), INDI_NUM_ACT);
 
   float ddx_estimation[INDI_OUTPUTS] = {estimation_rate_dd[0], estimation_rate_dd[1], estimation_rate_dd[2], indi_accel_d};
 
@@ -1096,7 +1108,7 @@ void lms_estimation(void)
 
 /**
  * Function that sums g1 and g2 to obtain the g1g2 matrix
- * It also undoes the scaling that was done to make the values readable
+ * It also converts the effectiveness per normalized command to per PPRZ unit
  */
 void sum_g1_g2(void)
 {
@@ -1105,9 +1117,9 @@ void sum_g1_g2(void)
   for (i = 0; i < INDI_OUTPUTS; i++) {
     for (j = 0; j < INDI_NUM_ACT; j++) {
       if (i != 2) {
-        g1g2[i][j] = g1[i][j] / INDI_G_SCALING;
+        g1g2[i][j] = g1[i][j] / MAX_PPRZ;
       } else {
-        g1g2[i][j] = (g1[i][j] + g2[j]) / INDI_G_SCALING;
+        g1g2[i][j] = (g1[i][j] + g2[j]) / MAX_PPRZ;
       }
     }
   }

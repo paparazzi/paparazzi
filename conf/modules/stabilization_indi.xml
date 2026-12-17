@@ -4,6 +4,13 @@
   <doc>
     <description>
       Full INDI stabilization controller for rotorcraft
+
+      The control effectiveness (G1, G2) is the angular acceleration (rad/s^2) or
+      specific force (m/s^2) for a normalized command of each actuator, i.e. per
+      MAX_PPRZ of command: a motor from 0 to full throttle, a servo from neutral
+      to full deflection. Before, it was given per 1000 PPRZ units (9.6 times
+      smaller): EFF_U_NORMALIZED has to be set to TRUE to confirm the new unit.
+      sw/tools/control_effectiveness/indi_eff_u_normalized.py converts old airframe files.
     </description>
 
     <configure name="INDI_OUTPUTS" default="4"/>
@@ -20,11 +27,14 @@
 
     <section name="STABILIZATION_ATTITUDE_INDI" prefix="STABILIZATION_INDI_">
       <define name="ALLOCATION_PSEUDO_INVERSE" value="FALSE|TRUE" description="Master setting: leave false for WLS allocation, and use TRUE if not overactuated and no WLS"/>
-      <define name="G1_ROLL" value="{20 , -20, -20 , 20 }" description="control effectiveness of every actuator on the roll axis"/>
-      <define name="G1_PITCH" value="{14 , 14, -14 , -14 }" description="control effectiveness of every actuator on the pitch axis"/>
-      <define name="G1_YAW" value="{-1, 1, -1, 1}" description="control effectiveness of every actuator on the yaw axis"/>
-      <define name="G1_THRUST" value="{-.4, -.4, -.4, -.4}" description="control effectiveness of every actuator on the thrust axis"/>
-      <define name="G2" value="{-60.0,   60.0,  -60.0,  60.0}" description="control effectiveness of every actuator derivative on the yaw axis (important for propellers with strong torque changes)"/>
+      <define name="EFF_U_NORMALIZED" value="TRUE" description="required: confirms that G1 and G2 are given per normalized command (per MAX_PPRZ), see the description"/>
+      <define name="G1_ROLL" value="{192 , -192, -192 , 192 }" description="control effectiveness of every actuator on the roll axis, per normalized command" unit="rad/s2"/>
+      <define name="G1_PITCH" value="{134.4 , 134.4, -134.4 , -134.4 }" description="control effectiveness of every actuator on the pitch axis, per normalized command" unit="rad/s2"/>
+      <define name="G1_YAW" value="{-9.6, 9.6, -9.6, 9.6}" description="control effectiveness of every actuator on the yaw axis, per normalized command" unit="rad/s2"/>
+      <define name="G1_THRUST" value="{-3.84, -3.84, -3.84, -3.84}" description="control effectiveness of every actuator on the thrust axis, per normalized command" unit="m/s2"/>
+      <define name="G1_THRUST_X" value="{0, 0, 0, 0, 5.28}" description="with INDI_OUTPUTS = 5: control effectiveness of every actuator on the forward thrust axis, per normalized command" unit="m/s2"/>
+      <define name="G1" value="matrix" description="alternative to G1_ROLL, G1_PITCH, G1_YAW, G1_THRUST (, G1_THRUST_X): matrix with a field per axis"/>
+      <define name="G2" value="{-576.0,   576.0,  -576.0,  576.0}" description="control effectiveness of every actuator derivative on the yaw axis, per normalized command per sample (important for propellers with strong torque changes)" unit="rad/s2"/>
       <define name="REF_ERR_P" value="600.0" description="INDI gains linear controller"/>
       <define name="REF_ERR_Q" value="600.0" description="INDI gains linear controller"/>
       <define name="REF_ERR_R" value="600.0" description="INDI gains linear controller"/>
@@ -44,7 +54,6 @@
       <define name="ACT_RATE_LIMIT" value="{9600,9600,9600,9600}" description="rate limit in PPRZ units per timestep (depends on control frequency)"/>
       <define name="ACT_PREF" value="{0.0, 0.0, 0.0, 0.0}" description="preferred (low energy) actuator value. Important when the system is over-determined!"/>
       <define name="USE_ADAPTIVE" value="FALSE|TRUE" description="enable adaptive gains"/>
-      <define name="ADAPTIVE_MU" value="0.0001" description="adaptation parameter"/>
       <define name="WLS_PRIORITIES" value="{1000, 1000, 1, 100, 100}" description="WLS control objective priorities (Wv, per unit of each axis: rad/s2 or m/s2): roll, pitch, yaw, thrust_z, thrust_x"/>
       <define name="WLS_WU" value="{1, 1, 1, 1}" description="WLS actuator cost (size of INDI_NUM_ACT); per PPRZ unit, or with WLS_NORMALIZE per fraction of the actuator range (MAX_PPRZ)"/>
       <define name="WLS_NORMALIZE" value="FALSE|TRUE" description="use the normalized WLS cost function (see math/wls/wls_alloc.h): WLS_WU per fraction of the actuator range, and the weight on the control objective set in every step so that the weakest axis gets the tracking strength WLS_GAMMA_N. Only the ratios within WLS_PRIORITIES and within WLS_WU matter"/>

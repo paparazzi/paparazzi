@@ -27,8 +27,10 @@
 #include "firmwares/rotorcraft/stabilization/stabilization_attitude_common_int.h"
 #include "firmwares/rotorcraft/stabilization/stabilization_attitude_ref_quat_int.h"
 
-// Scaling for the control effectiveness to make it readible
-#define INDI_G_SCALING 1000.0
+/* The control effectiveness in the airframe file (G1, G2) is given per normalized
+ * command: the angular (rad/s^2) or specific (m/s^2) acceleration for MAX_PPRZ of
+ * command, so for a motor from 0 to full throttle and for a servo from neutral to
+ * full deflection. Internally the commands stay in PPRZ units: g1g2 is per PPRZ unit. */
 
 extern float g1g2[INDI_OUTPUTS][INDI_NUM_ACT];
 extern float actuator_state_filt_vect[INDI_NUM_ACT];

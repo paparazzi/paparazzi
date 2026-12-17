@@ -182,18 +182,18 @@
 
     <!-- Adaptive Learning Rate -->
     <define name="USE_ADAPTIVE" value="FALSE"/>
-    <define name="ADAPTIVE_MU" value="0.0001"/>
 
+    <define name="EFF_U_NORMALIZED" value="TRUE" description="G1, G2 per normalized command (MAX_PPRZ)"/>
     <!-- Full INDI -->
-    <!-- control effectiveness All value are divided by INDI_G_SCALING (=1000)-->
+    <!-- control effectiveness per normalized command (MAX_PPRZ) -->
     <define name="G1" type="matrix">
       <!--COLUMNS:                     FR    BR      BL     FL -->
-      <field name="ROLL"     value="{-8.8,  -6.9,   6.9,   8.8}"/>  <!-- MX - ROLL  -->
-      <field name="PITCH"    value="{ 11.7,-12.1, -12.1,  11.7}"/>  <!-- MY - PITCH -->
-      <field name="YAW"      value="{ 2.9,  -3.0,   3.0,  -2.9}"/>  <!-- MZ - YAW   -->
-      <field name="THRUST"   value="{-0.32,-1.36, -1.36, -0.32}"/>  <!-- FZ         -->
+      <field name="ROLL"     value="{-84.48, -66.24, 66.24, 84.48}"/>  <!-- MX - ROLL  -->
+      <field name="PITCH"    value="{ 112.32,-116.16, -116.16, 112.32}"/>  <!-- MY - PITCH -->
+      <field name="YAW"      value="{ 27.84, -28.8,  28.8, -27.84}"/>  <!-- MZ - YAW   -->
+      <field name="THRUST"   value="{-3.072,-13.056, -13.056, -3.072}"/>  <!-- FZ         -->
     </define>    
-    <define name="G2"             value="{11.87, -6.53, 6.53, -11.87}"/>
+    <define name="G2"             value="{113.952, -62.688, 62.688, -113.952}"/>
     
     <!-- first order actuator dynamics -->
     <define name="ACT_FREQ"       value="{26., 26., 26., 26.}"/>  

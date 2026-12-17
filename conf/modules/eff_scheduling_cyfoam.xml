@@ -11,7 +11,20 @@
 
       Two scheduling functions are available, controlled by the flag
       INDI_FUNCTIONS_RC_CHANNEL, which indicates the RC channel to be used.
+
+      The effectiveness values are given per normalized command (per MAX_PPRZ), like G1 and G2 of stabilization_indi.
     </description>
+    <section name="EFF_SCHEDULING" prefix="FWD_">
+      <define name="G1" value="matrix" description="control effectiveness in forward flight, per normalized command (MAX_PPRZ), as STABILIZATION_INDI_G1"/>
+    </section>
+    <define name="PITCH_EFF_AT_60" value="38.4" description="pitch effectiveness of the flaps at 60 deg pitch, per normalized command"/>
+    <define name="YAW_EFF_AT_60" value="76.8" description="yaw effectiveness of the flaps at 60 deg pitch, per normalized command"/>
+    <define name="CE_PITCH_A" value="43.2" description="pitch effectiveness of the flaps: CE_PITCH_A + CE_PITCH_B * airspeed^2, per normalized command"/>
+    <define name="CE_PITCH_B" value="0.096" description="pitch effectiveness of the flaps: CE_PITCH_A + CE_PITCH_B * airspeed^2, per normalized command"/>
+    <define name="CE_YAW_A" value="54.0576" description="yaw effectiveness of the flaps: CE_YAW_A + CE_YAW_B * airspeed^2, per normalized command"/>
+    <define name="CE_YAW_B" value="0.4944" description="yaw effectiveness of the flaps: CE_YAW_A + CE_YAW_B * airspeed^2, per normalized command"/>
+    <define name="SQUARED_ROLL_EFF" value="165.888" description="roll effectiveness of the motors per normalized command, times the normalized motor command"/>
+    <define name="INDI_THRUST_ON_PITCH_EFF" value="220.8" description="optional, pitch effectiveness of the motors when the flaps are fully deflected, per normalized command"/>
   </doc>
   <header>
     <file name="eff_scheduling_cyfoam.h"/>

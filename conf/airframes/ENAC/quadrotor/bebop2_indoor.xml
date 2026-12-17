@@ -108,15 +108,16 @@
     <define name="REF_RATE_Q" value="16.f"/>
     <define name="REF_RATE_R" value="16.f"/>
 
+    <define name="EFF_U_NORMALIZED" value="TRUE" description="G1, G2 per normalized command (MAX_PPRZ)"/>
     <!-- control effectiveness -->
     <define name="G1" type="matrix">
-      <field value="12.0, -12.0, -12.0, 12.0" type="float[]"/>
-      <field value="10.5, 10.5, -10.5, -10.5" type="float[]"/>
-      <field value="0.8, -0.8, 0.8, -0.8" type="float[]"/>
-      <field value="-0.6, -0.6, -0.4, -0.4" type="float[]"/>
+      <field value="115.2, -115.2, -115.2, 115.2" type="float[]"/>
+      <field value="100.8, 100.8, -100.8, -100.8" type="float[]"/>
+      <field value="7.68, -7.68, 7.68, -7.68" type="float[]"/>
+      <field value="-5.76, -5.76, -3.84, -3.84" type="float[]"/>
     </define>
     <!--Counter torque effect of spinning up a rotor-->
-    <define name="G2" value="{110., -110., 110., -110.}"/>
+    <define name="G2" value="{1056., -1056., 1056., -1056.}"/>
     <!-- second order filter parameters -->
     <define name="FILT_CUTOFF" value="3.2"/>
     <define name="ESTIMATION_FILT_CUTOFF" value="3.2"/>
@@ -128,7 +129,6 @@
 
     <!-- Adaptive Learning Rate -->
     <define name="USE_ADAPTIVE" value="FALSE"/>
-    <define name="ADAPTIVE_MU" value="0.0001f"/>
   </section>
 
   <section name="GUIDANCE_V" prefix="GUIDANCE_V_">

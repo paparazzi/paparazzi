@@ -93,15 +93,15 @@ void ctrl_eff_scheduling_init(void)
 {
   // your init code here
   for (uint8_t i = 0; i < INDI_NUM_ACT; i++) {
-    g_hover[0][i] = g_hover[0][i] / INDI_G_SCALING;
-    g_hover[1][i] = g_hover[1][i] / INDI_G_SCALING;
-    g_hover[2][i] = g_hover[2][i] / INDI_G_SCALING;
-    g_hover[3][i] = g_hover[3][i] / INDI_G_SCALING;
+    g_hover[0][i] = g_hover[0][i] / MAX_PPRZ;
+    g_hover[1][i] = g_hover[1][i] / MAX_PPRZ;
+    g_hover[2][i] = g_hover[2][i] / MAX_PPRZ;
+    g_hover[3][i] = g_hover[3][i] / MAX_PPRZ;
 
-    g_forward[0][i] = g_forward[0][i] / INDI_G_SCALING;
-    g_forward[1][i] = g_forward[1][i] / INDI_G_SCALING;
-    g_forward[2][i] = g_forward[2][i] / INDI_G_SCALING;
-    g_forward[3][i] = g_forward[3][i] / INDI_G_SCALING;
+    g_forward[0][i] = g_forward[0][i] / MAX_PPRZ;
+    g_forward[1][i] = g_forward[1][i] / MAX_PPRZ;
+    g_forward[2][i] = g_forward[2][i] / MAX_PPRZ;
+    g_forward[3][i] = g_forward[3][i] / MAX_PPRZ;
   }
 }
 
