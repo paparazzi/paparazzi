@@ -8,6 +8,9 @@ video names), cuts each flight with a margin before and after from the segments 
 and uploads every clip, linked to the flight(s) the server finds for its time (POST /api/attachments/match).
 "Full" uploads the files as they are, linked to every flight they overlap. The clips and files are sent as .mp4
 (the stream copied, not encoded again) so the logbook plays them in the browser.
+A segment starts at its own creation_time (UTC, to the millisecond; the name has whole seconds), unless that is
+missing or far from the name. Each upload keeps the name pattern (its start, whole seconds) and carries its exact
+start in its comment, "start_unix_time=<s.mmm>" (as PprzGCS tags its audio), and in creation_time.
 A flight the server does not know yet (log not uploaded or not parsed) is not uploaded: try again later.
 What was uploaded is remembered per server in the log upload state file, "videos": {file name: result}.
 """
@@ -17,7 +20,7 @@ import re
 import subprocess
 import tempfile
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from urllib.parse import quote
 
 import log_upload as lu
@@ -30,6 +33,7 @@ DEFAULT_MARGIN = 30         # seconds of video kept before takeoff and after lan
 FLIGHT_GAP = 10             # seconds without in-flight messages which end a flight
 CONTIGUOUS = 5              # seconds between a segment's end and the next one's start to join them
 RECORDING_QUIET = 30        # seconds without changes before a file is no longer being recorded
+NAME_SLACK = 5              # seconds the creation_time may differ from the name before it is not trusted
 CATEGORY = "Media"
 
 
@@ -37,18 +41,31 @@ def parse_time(stamp):
     return time.mktime(time.strptime(stamp, TIME_FMT))
 
 
-def probe_duration(path):
-    """Length in seconds from ffprobe, None when unknown (e.g. a file still being written)."""
+def utc_time(value):
+    """Seconds since the epoch of an ffprobe creation_time (2026-12-14T10:47:05.123456Z), None when unreadable."""
     try:
-        out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration:stream=codec_name",
+        when = datetime.fromisoformat(str(value).strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return (when if when.tzinfo else when.replace(tzinfo=timezone.utc)).timestamp()
+
+
+def probe_duration(path):
+    """(length in seconds, codec, creation_time in seconds since the epoch) from ffprobe; length None when unknown
+    (e.g. a file still being written), creation_time None without one."""
+    try:
+        out = subprocess.run(["ffprobe", "-v", "error", "-show_entries",
+                              "format=duration:format_tags=creation_time:stream=codec_name",
                               "-select_streams", "v:0", "-of", "json", path],
                              capture_output=True, text=True, timeout=30).stdout
         info = json.loads(out or "{}")
-        duration = float(info.get("format", {}).get("duration"))
+        fmt = info.get("format", {})
+        created = utc_time(fmt.get("tags", {}).get("creation_time", ""))
+        duration = float(fmt.get("duration"))
         codec = (info.get("streams") or [{}])[0].get("codec_name", "")
-        return duration, codec
+        return duration, codec, created
     except (OSError, ValueError, TypeError, subprocess.TimeoutExpired):
-        return None, ""
+        return None, "", None
 
 
 _probe_cache = {}
@@ -72,7 +89,9 @@ def scan_videos(folder=VIDEO_DIR):
         key = (path, st.st_size, st.st_mtime_ns)
         if key not in _probe_cache and not recording:
             _probe_cache[key] = probe_duration(path)
-        duration, codec = _probe_cache.get(key, (None, ""))
+        duration, codec, created = _probe_cache.get(key, (None, "", None))
+        if created is not None and abs(created - start) <= NAME_SLACK:
+            start = created     # the exact start (older recordings without it: the name)
         if duration is None:
             duration = max(st.st_mtime - start, 0)   # still recording, or unreadable: until its last change
         videos.append({"name": f, "path": path, "label": m.group(2), "start": start, "end": start + duration,
@@ -196,8 +215,15 @@ def plan(selected, all_videos, mode, margin, folder=lu.LOGS_DIR):
     return clips
 
 
+def start_tags(start):
+    """ffmpeg arguments which store the exact start (seconds since the epoch) in the .mp4."""
+    utc = datetime.fromtimestamp(start, timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    return ["-metadata", f"comment=start_unix_time={start:.3f}", "-metadata", f"creation_time={utc}"]
+
+
 def make_clip(clip, out_dir):
-    """Cut (or copy) the clip to an .mp4 in out_dir without encoding again; returns its path."""
+    """Cut (or copy) the clip to an .mp4 in out_dir without encoding again, tagged with its exact start (the
+    first segment's start plus the cut); returns its path."""
     out = os.path.join(out_dir, clip["name"])
     parts = clip["parts"]
     args = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y"]
@@ -220,6 +246,7 @@ def make_clip(clip, out_dir):
                     f.write(f"outpoint {offset + length:.3f}\n")
         args += ["-f", "concat", "-safe", "0", "-i", listing]
     args += ["-map", "0:v:0", "-c", "copy", "-movflags", "+faststart"]
+    args += start_tags(parts[0][0]["start"] + parts[0][1])
     if parts[0][0].get("codec") == "hevc":
         args += ["-tag:v", "hvc1"]      # plays in more browsers
     args.append(out)
