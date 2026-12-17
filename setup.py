@@ -9,6 +9,7 @@ ENV_NAME = 'pprzEnv'
 
 
 def run(args):
+    failed = False
     if args.clean:
         if os.path.exists(ENV_NAME):
             print("Cleaning previous venv.")
@@ -36,6 +37,7 @@ def run(args):
     result = subprocess.run(cmd, check=False)
     if result.returncode:
         print("Failed to create venv!")
+        failed = True
     else:
         print("venv successfully created.")
 
@@ -50,11 +52,15 @@ def run(args):
     result = subprocess.run(cmd, check=False)
     if result.returncode:
         print("Failed to install pprzlink!")
+        failed = True
     else:
         print("pprzlink successfully installed.")
     
     if not os.path.exists(f'./{ENV_NAME}/bin/calibrate.py'):
         os.symlink('../../sw/tools/calibration/calibrate.py', f'./{ENV_NAME}/bin/calibrate.py')
+
+    # a non-zero exit status, so that install.sh --venv stops instead of reporting success
+    return not failed
 
 
 if __name__ == "__main__":
@@ -63,4 +69,4 @@ if __name__ == "__main__":
     parser.add_argument('-c', '--clean', action='store_true', help="Delete the previous virtual environment before recreating it.")
     args = parser.parse_args()
 
-    run(args)
+    sys.exit(0 if run(args) else 1)
