@@ -53,6 +53,9 @@ run_step() {
 # Stop on error
 set -e
 
+# Run from the Paparazzi directory (requirements.txt, setup.py, sw/tools/install.py), wherever it is started from
+cd "$(dirname "$(readlink -f "$0")")"
+
 # ── Parse arguments ───────────────────────────────────────────────────────────
 
 for arg in "$@"
@@ -164,8 +167,15 @@ then
 
   if [ "$BASHRC_SOURCE_VENV" = true ]
   then
-    echo "source $(pwd)/pprzEnv/bin/activate" >> ~/.bashrc
-    print_success "Virtual environment source added to ~/.bashrc"
+    # only once: running install.sh again doesn't add the line again
+    SOURCE_LINE="source $(pwd)/pprzEnv/bin/activate"
+    if grep -qxF "$SOURCE_LINE" ~/.bashrc 2>/dev/null
+    then
+      print_success "Virtual environment source already in ~/.bashrc"
+    else
+      echo "$SOURCE_LINE" >> ~/.bashrc
+      print_success "Virtual environment source added to ~/.bashrc"
+    fi
   fi
 
 else
@@ -191,5 +201,3 @@ echo -e "  ${CYAN}  Follow the numbered steps in the GUI to complete the install
 echo ""
 
 python3 ./sw/tools/install.py
-
-
