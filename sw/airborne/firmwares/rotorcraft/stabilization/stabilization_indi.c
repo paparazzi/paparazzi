@@ -136,6 +136,20 @@
 #define STABILIZATION_INDI_WLS_WU {[0 ... INDI_NUM_ACT - 1] = 1.0}
 #endif
 
+// Use the normalized WLS cost function (see math/wls/wls_alloc.h):
+// WLS_WU is then the cost per fraction of the actuator range (MAX_PPRZ), and the
+// weight on the control objective is set in every step so that the weakest axis
+// gets the tracking strength WLS_GAMMA_N
+#ifndef STABILIZATION_INDI_WLS_NORMALIZE
+#define STABILIZATION_INDI_WLS_NORMALIZE FALSE
+#endif
+
+// Normalized WLS: tracking strength of the weakest axis (100: an unsaturated axis
+// produces at least 99.99 % of its command)
+#ifndef STABILIZATION_INDI_WLS_GAMMA_N
+#define STABILIZATION_INDI_WLS_GAMMA_N 100.f
+#endif
+
 // Preferred (neutral, least energy) actuator value
 // Assume 0 is neutral
 #ifndef STABILIZATION_INDI_ACT_PREF
@@ -161,7 +175,10 @@ struct WLS_t wls_stab_p = {
   .u_max     = {0.0},
   .PC        = 0.0,
   .SC        = 0.0,
-  .iter      = 0
+  .iter      = 0,
+  .normalize = STABILIZATION_INDI_WLS_NORMALIZE,
+  .u_scale   = {[0 ... INDI_NUM_ACT - 1] = MAX_PPRZ},
+  .gamma_n   = STABILIZATION_INDI_WLS_GAMMA_N
 };
 
 float act_pref[INDI_NUM_ACT] = STABILIZATION_INDI_ACT_PREF;
