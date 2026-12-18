@@ -153,13 +153,14 @@ pyramid level 2: 21 fps average, min=11fps
   </section>
 
   <section name="STABILIZATION_ATTITUDE_INDI" prefix="STABILIZATION_INDI_">
+    <define name="EFF_U_NORMALIZED" value="TRUE" description="G1, G2 per normalized command (MAX_PPRZ)"/>
     <!-- Control effectiveness, have been determined by flying test flights with adaptive turned on./-->
-    <define name="G1_ROLL" value="{11.0, -11.0, -11.0 , 11.0 }"/>
-    <define name="G1_PITCH" value="{8.5 , 8.5, -8.5 , -8.5}"/>
-    <define name="G1_YAW" value="{-0.50, 0.50, -0.50, 0.50}"/>
-    <define name="G1_THRUST" value="{-.40, -.40, -.40, -.40}"/>
+    <define name="G1_ROLL" value="{105.6, -105.6, -105.6 , 105.6 }"/>
+    <define name="G1_PITCH" value="{81.6 , 81.6, -81.6 , -81.6}"/>
+    <define name="G1_YAW" value="{-4.8,  4.8,  -4.8,  4.8}"/>
+    <define name="G1_THRUST" value="{-3.84, -3.84, -3.84, -3.84}"/>
     <!--Counter torque effect of spinning up a rotor-->
-    <define name="G2" value="{-48.0,   48.0,  -48.0,   48.0}"/>
+    <define name="G2" value="{-460.8,  460.8, -460.8,  460.8}"/>
 
     <!-- reference acceleration for attitude control -->
     <define name="REF_ERR_P" value="400.0"/>
@@ -177,7 +178,6 @@ pyramid level 2: 21 fps average, min=11fps
 
     <!-- Adaptive Learning Rate -->
     <define name="USE_ADAPTIVE" value="FALSE"/>
-    <define name="ADAPTIVE_MU" value="0.00001"/>
 
     <!--Priority for each axis (roll, pitch, yaw and thrust)-->
     <define name="WLS_PRIORITIES" value="{1000, 1000, 1, 100}"/>

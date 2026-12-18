@@ -24,295 +24,315 @@
  *
  * Test routine for WLS (weighted least squares) control allocation
  *
- * Comparing a precomputed solution from Matlab with the one coming
- * from our PPRZ implementation.
+ * Checks the legacy cost function against a precomputed solution from Matlab,
+ * and the properties of the normalized cost function (see wls_alloc.h).
+ * Build and run with: make test_alloc && ./test_alloc
+ * The program returns non-zero if a check fails.
  */
 
 #include <stdio.h>
+#include <string.h>
+#include <math.h>
 #include "std.h"
 #include "math/wls/wls_alloc.h"
 
-#define INDI_NUM_ACT WLS_N_U_MAX
-#define INDI_OUTPUTS WLS_N_V_MAX
+static int failures = 0;
 
-void test_overdetermined(void);
-void test_overdetermined2(void);
-void calc_nu_out(float** Bwls, float* du, float* nu_out);
-
-int main(int argc, char **argv)
+static void check(bool ok, const char *name)
 {
-// #define INDI_NUM_ACT 6
-  // test_overdetermined();
+  printf("%s: %s\n", ok ? "PASS" : "FAIL", name);
+  if (!ok) { failures++; }
+}
 
-  // Make sure to set CA_N_U to 8 in the test makefile!
-  #define INDI_NUM_ACT 8
-  test_overdetermined2();
+/** Set up a problem with the rows of B (n_v x n_u, row major) */
+static void setup(struct WLS_t *w, float **Bp, float *B, int nu, int nv)
+{
+  memset(w, 0, sizeof(*w));
+  w->nu = nu;
+  w->nv = nv;
+  for (int i = 0; i < nv; i++) {
+    Bp[i] = &B[i * nu];
+  }
+}
 
-/*#define INDI_NUM_ACT 4*/
-  /*test_four_by_four();*/
+/** Produced pseudo-control B u for axis i */
+static float produced(struct WLS_t *w, float **B, int i)
+{
+  float a = 0.f;
+  for (int j = 0; j < w->nu; j++) {
+    a += B[i][j] * w->u[j];
+  }
+  return a;
+}
+
+/** Largest relative difference between two control vectors */
+static float max_rel_diff(const float *a, const float *b, int n, float scale)
+{
+  float d = 0.f;
+  for (int j = 0; j < n; j++) {
+    d = Max(d, fabsf(a[j] - b[j]) / scale);
+  }
+  return d;
 }
 
 /*
- * function to test wls with 4x4 (outputs x inputs) system
+ * CargoUAS1 in hover: 4 motors (0..3) and 4 flaps (4..7), axes roll, pitch,
+ * yaw, thrust. Effectiveness per pprz unit.
  */
-void test_four_by_four(void)
-{
-  float u_min[INDI_NUM_ACT] = { -107, -19093, 0, -95, };
-  float u_max[INDI_NUM_ACT] = {19093, 107, 4600, 4505, };
-
-  float g1g2[INDI_OUTPUTS][INDI_NUM_ACT] = {
-    {      0,         0,  -0.0105,  0.0107016},
-    { -0.0030044, 0.0030044, 0.035, 0.035},
-    { -0.004856, -0.004856, 0, 0},
-    {       0,         0,   -0.0011,   -0.0011}
-  };
-
-  //State prioritization {W Roll, W pitch, W yaw, TOTAL THRUST}
-  static float Wv[INDI_OUTPUTS] = {100, 1000, 0.1, 10};
-  /*static float Wv[INDI_OUTPUTS] = {10, 10, 0.1, 1};*/
-
-  // The control objective in array format
-  float indi_v[INDI_OUTPUTS] = {10.8487,  -10.5658,    6.8383,    1.8532};
-  float indi_du[INDI_NUM_ACT];
-
-  // Initialize the array of pointers to the rows of g1g2
-  float *Bwls[INDI_OUTPUTS];
-  uint8_t i;
-  for (i = 0; i < INDI_OUTPUTS; i++) {
-    Bwls[i] = g1g2[i];
-  }
-
-  // WLS Control Allocator
-  int num_iter =
-    wls_alloc(indi_du, indi_v, u_min, u_max, Bwls, 0, 0, Wv, 0, 0, 10000, 10, INDI_NUM_ACT, INDI_OUTPUTS);
-
-  printf("finished in %d iterations\n", num_iter);
-  printf("du = %f, %f, %f, %f\n", indi_du[0], indi_du[1], indi_du[2], indi_du[3]);
-}
-
-/* function to test wls for the oneloop controller 6x11 (outputs x inputs) system */
-void test_oneloop_rw3c(void)
-{
-  float gamma = 20;
-  float du_min[WLS_N_U_MAX]  = {0,	0,	0,	0,	-0.999999000000000,	-0.818607651741293,	-0.906420781094527,	-1.00441964179104,	-1.00551747263682,	-0.625892592039801,	-1.38242921393035};
-  float du_max[WLS_N_U_MAX]  = {0,	0,	0,	0,	1.00000000000000e-06,	0.181392348258707,	1.09357921890547,	0.995580358208955,	0.994482527363184,	1.37410740796020,	0.617570786069651};
-  float du_pref[WLS_N_U_MAX] = {0,	0,	0,	0,	-0.999999000000000,	-0.818607651741293,	0.0935792189054731,	-0.00441964179104483,	-0.00551747263681596,	0.374107407960200,	-0.382429213930349};
- 
-
-  float Wv[WLS_N_V_MAX] = {4,4,4,8,8,1};
-  float Wu[WLS_N_U_MAX] = {0.75,0.75,0.75,0.75,1,0.1,0.1,0.1,0.1,1.2,1.2};
-  float wls_v[WLS_N_V_MAX] = {-4.86661635467990,	7.02758381773395,	3.20567040886711,	-1.05634927093606,	-4.53403714285678,	-0.125133236453181};
-  //float wls_v[WLS_N_V_MAX] = {0,0,0,0,0,0};
-  float wls_du[WLS_N_U_MAX] = {0};
-  float g1g2[WLS_N_V_MAX][WLS_N_U_MAX] = {
-      {0, 0, 0, 0, -47.9216734146340, 0, 0, 0, 0, -23.2233317560976, 18.3478526585367},
-      {0, 0, 0, 0, 104.951841268293, 0, 0, 0, 0, -13.1313056097561, 8.31975553658538},
-      {0, 0, 0, 0, -33.4459766585367, 0, 0, 0, 0, -7.95380339024395, -67.3910292682927},
-      {0, 0, 0, 0, 0, 0, 0, 834.716482762376, 623.043724059406, 0, 0},
-      {0, 0, 0, 0, 0, 1841.05446648515, 0, 0, 0, 0, 0},
-      {0, 0, 0, 0, 0, 0, 79.4693096831683, 0, 0, 0, 0}
-  };
-
-  // Scale to test numerical errors
-  float scaler = 1; // replace with your desired value
-  gamma *= scaler;
-  for (int i = 0; i < WLS_N_U_MAX; i++) {
-      du_min[i]  *= scaler;
-      du_max[i]  *= scaler;
-      du_pref[i] *= scaler;
-  }
-  
-  for (int i = 0; i < WLS_N_V_MAX; i++) {
-      for (int j = 0; j < WLS_N_U_MAX; j++) {
-          g1g2[i][j] /= scaler;
-      }
-  }
-    // Initialize the array of pointers to the rows of g1g2
-  float *Bwls[WLS_N_V_MAX];
-  uint8_t i;
-  for (i = 0; i < WLS_N_V_MAX; i++) {
-    Bwls[i] = g1g2[i];
-  }
-  // WLS Control Allocator
-  //int num_iter = wls_alloc(indi_du, indi_v, du_min, du_max, Bwls, 0, 0, Wv, 0, u_p, 0, 10, INDI_NUM_ACT, INDI_OUTPUTS);
-  int num_iter = wls_alloc(wls_du, wls_v, du_min, du_max, Bwls, du_pref, 0, Wv, Wu, du_pref, gamma, 10, WLS_N_U_MAX, WLS_N_V_MAX);
-  float nu_out[WLS_N_V_MAX] = {0.0f};
-  calc_nu_out(Bwls, wls_du, nu_out);
-  float SC = 0;
-  calc_secondary_cost(wls_du, du_pref, Wu, &SC);
-  printf("finished in %d iterations\n", num_iter);
-  printf("Input:\n");
-  printf("--------- jN            jE            jD            jp            jq            jr\n");
-  printf("v       = %-13f %-13f %-13f %-13f %-13f %-13f\n", wls_v[0], wls_v[1], wls_v[2], wls_v[3], wls_v[4], wls_v[5]);
-  printf("v_out   = %-13f %-13f %-13f %-13f %-13f %-13f\n", nu_out[0], nu_out[1], nu_out[2], nu_out[3], nu_out[4], nu_out[5]);
-  printf("Wv      = %-13f %-13f %-13f %-13f %-13f %-13f\n", Wv[0], Wv[1], Wv[2], Wv[3], Wv[4], Wv[5]);
-  printf("Control effectiveness matrix g1g2 = \n");
-  printf("--------- mF            mR            mB            mL            mP            ele           rud           ail           flp           phi           theta\n");
-  printf("jN        %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f\n", g1g2[0][0], g1g2[0][1], g1g2[0][2], g1g2[0][3], g1g2[0][4], g1g2[0][5], g1g2[0][6], g1g2[0][7], g1g2[0][8], g1g2[0][9], g1g2[0][10]);
-  printf("jE        %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f\n", g1g2[1][0], g1g2[1][1], g1g2[1][2], g1g2[1][3], g1g2[1][4], g1g2[1][5], g1g2[1][6], g1g2[1][7], g1g2[1][8], g1g2[1][9], g1g2[1][10]);
-  printf("jD        %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f\n", g1g2[2][0], g1g2[2][1], g1g2[2][2], g1g2[2][3], g1g2[2][4], g1g2[2][5], g1g2[2][6], g1g2[2][7], g1g2[2][8], g1g2[2][9], g1g2[2][10]);
-  printf("jp        %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f\n", g1g2[3][0], g1g2[3][1], g1g2[3][2], g1g2[3][3], g1g2[3][4], g1g2[3][5], g1g2[3][6], g1g2[3][7], g1g2[3][8], g1g2[3][9], g1g2[3][10]);
-  printf("jq        %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f\n", g1g2[4][0], g1g2[4][1], g1g2[4][2], g1g2[4][3], g1g2[4][4], g1g2[4][5], g1g2[4][6], g1g2[4][7], g1g2[4][8], g1g2[4][9], g1g2[4][10]);
-  printf("jr        %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f\n", g1g2[5][0], g1g2[5][1], g1g2[5][2], g1g2[5][3], g1g2[5][4], g1g2[5][5], g1g2[5][6], g1g2[5][7], g1g2[5][8], g1g2[5][9], g1g2[5][10]);
-  printf("\n");
-  printf("du_min  = %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f\n", du_min[0], du_min[1], du_min[2], du_min[3], du_min[4], du_min[5], du_min[6], du_min[7], du_min[8], du_min[9], du_min[10]);
-  printf("\n");
-  printf("du_max  = %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f\n", du_max[0], du_max[1], du_max[2], du_max[3], du_max[4], du_max[5], du_max[6], du_max[7], du_max[8], du_max[9], du_max[10]);
-  printf("\n");
-  printf("du_pref = %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f\n", du_pref[0], du_pref[1], du_pref[2], du_pref[3], du_pref[4], du_pref[5], du_pref[6], du_pref[7], du_pref[8], du_pref[9], du_pref[10]);
-  printf("\n");
-  printf("Wu      = %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f\n", Wu[0], Wu[1], Wu[2], Wu[3], Wu[4], Wu[5], Wu[6], Wu[7], Wu[8], Wu[9], Wu[10]);
-  printf("\n");
-  printf("du      = %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f %-13f\n", wls_du[0], wls_du[1], wls_du[2], wls_du[3], wls_du[4], wls_du[5], wls_du[6], wls_du[7], wls_du[8], wls_du[9], wls_du[10]);
-  printf("Secondary cost = %f\n", SC);
-}
-
-/*
- * function to test wls for an overdetermined 4x6 (outputs x inputs) system
- */
-void test_overdetermined(void)
-{
-  float u_min[INDI_NUM_ACT] = {0};
-  float u_max[INDI_NUM_ACT] = {0};
-  float du_min[INDI_NUM_ACT] = {0};
-  float du_max[INDI_NUM_ACT] = {0};
-
-  float u_p[INDI_NUM_ACT] = {0};
-
-  float u_c[INDI_NUM_ACT] = {4614, 4210, 4210, 4614, 4210, 4210};
-
-  printf("lower and upper bounds for du:\n");
-
-  uint8_t k;
-  for(k=0; k<INDI_NUM_ACT; k++) {
-    u_max[k] = 9600 - u_min[k];
-
-    du_min[k] = u_min[k] - u_c[k];
-    du_max[k] = u_max[k] - u_c[k];
-
-    u_p[k] = du_min[k];
-
-    printf("%f ", du_min[k]);
-    printf("%f \n", du_max[k]);
-  }
-
-  printf("\n");
-
-  float g1g2[INDI_OUTPUTS][INDI_NUM_ACT] = {
-    {  0.0,  -0.015,  0.015,  0.0,  -0.015,   0.015 },
-    {  0.015,   -0.010, -0.010,   0.015,  -0.010,   -0.010 },
-    {   0.103,   0.103,    0.103,   -0.103,    -0.103,    -0.103 },
-    {-0.0009, -0.0009, -0.0009, -0.0009, -0.0009, -0.0009 }
-  };
-
-  //State prioritization {W Roll, W pitch, W yaw, TOTAL THRUST}
-  static float Wv[INDI_OUTPUTS] = {100, 100, 1, 10};
-
-  // The control objective in array format
-  float indi_v[INDI_OUTPUTS] = {240,  -240.5658,    600.0,    1.8532};
-  float indi_du[INDI_NUM_ACT];
-
-  // Initialize the array of pointers to the rows of g1g2
-  float *Bwls[INDI_OUTPUTS];
-  uint8_t i;
-  for (i = 0; i < INDI_OUTPUTS; i++) {
-    Bwls[i] = g1g2[i];
-  }
-
-  // WLS Control Allocator
-  int num_iter =
-    wls_alloc(indi_du, indi_v, du_min, du_max, Bwls, 0, 0, Wv, 0, u_p, 0, 10, INDI_NUM_ACT, INDI_OUTPUTS);
-
-  printf("finished in %d iterations\n", num_iter);
-
-  float nu_out[4] = {0.0f};
-  calc_nu_out(Bwls, indi_du, nu_out);
-
-  printf("du                 = %f, %f, %f, %f, %f, %f\n", indi_du[0], indi_du[1], indi_du[2], indi_du[3], indi_du[4], indi_du[5]);
-  // Precomputed solution' in Matlab for this problem using lsqlin:
-  printf("du (matlab_lsqlin) = %f, %f, %f, %f, %f, %f\n", -4614.0, 426.064612091305, 5390.0, -4614.0, -4210.0, 5390.0);
-  printf("u = %f, %f, %f, %f, %f, %f\n", indi_du[0]+u_c[0], indi_du[1]+u_c[1], indi_du[2]+u_c[2], indi_du[3]+u_c[3], indi_du[4]+u_c[4], indi_du[5]+u_c[5]);
-  printf("nu_in = %f, %f, %f, %f\n", indi_v[0], indi_v[1], indi_v[2], indi_v[3]);
-  printf("nu_out = %f, %f, %f, %f\n", nu_out[0], nu_out[1], nu_out[2], nu_out[3]);
-}
-
-/*
- * function to test wls for an overdetermined 4x6 (outputs x inputs) system
- */
-void test_overdetermined2(void)
-{
-  float u_min[INDI_NUM_ACT] = {0};
-  float u_max[INDI_NUM_ACT] = {0};
-  float du_min[INDI_NUM_ACT] = {1500.0, 1500.0, 1500.0, 1500.0, -9600.0, -9600.0, -9600.0, -9600.0};
-  float du_max[INDI_NUM_ACT] = {9600.0, 9600.0, 9600.0, 9600.0, 9600.0, 9600.0, 9600.0, 9600.0};
-
-  float u_p[INDI_NUM_ACT] = {0};
-
-  printf("lower and upper bounds for du:\n");
-
-  uint8_t k;
-  for(k=0; k<INDI_NUM_ACT; k++) {
-    printf("%f ", du_min[k]);
-    printf("%f \n", du_max[k]);
-  }
-
-  printf("\n");
-
-float g1g2[INDI_OUTPUTS][INDI_NUM_ACT] = {
-   { 0.3310,   -0.3310,    0.8930,   -0.8930,         0,         0,         0,         0},
-   { 0.4650,    0.4650,   -0.9300,   -0.9300,   -0.2240,   -0.2240,   -0.2240,   -0.2240},
-   {      0,         0,         0,         0,    0.2150,   -0.2150,   -0.2150,    0.2150},
-   {-0.3700,   -0.3700,   -0.5500,   -0.5500,         0,         0,         0,         0}
+#define CARGO_NU 8
+#define CARGO_NV 4
+static const float cargo_B[CARGO_NV * CARGO_NU] = {
+  2.2e-3f, -2.2e-3f, 2.2e-3f, -2.2e-3f, 0.f, 0.f, 0.f, 0.f,
+  2.2e-3f, 2.2e-3f, -2.2e-3f, -2.2e-3f, 0.f, 0.f, 0.f, 0.f,
+  0.21e-3f, -0.21e-3f, -0.21e-3f, 0.21e-3f, -0.0314e-3f, 0.0314e-3f, -0.0528e-3f, 0.0528e-3f,
+  -0.55e-3f, -0.55e-3f, -0.55e-3f, -0.55e-3f, 0.f, 0.f, 0.f, 0.f
 };
-uint8_t i,j;
-for (i=0; i< INDI_OUTPUTS;i++) {
-  for (j=0; j< INDI_NUM_ACT;j++) {
-    g1g2[i][j] = g1g2[i][j]/1000.0f;
+
+static void setup_cargo(struct WLS_t *w, float **Bp, float *B, bool normalize)
+{
+  memcpy(B, cargo_B, sizeof(cargo_B));
+  setup(w, Bp, B, CARGO_NU, CARGO_NV);
+  const float Wv[CARGO_NV] = {1000.f, 1000.f, 1.f, 100.f};
+  const float v[CARGO_NV] = {0.f, 0.f, 1.f, -9.81f}; // no actuator saturates
+  for (int i = 0; i < CARGO_NV; i++) {
+    w->Wv[i] = Wv[i];
+    w->v[i] = v[i];
   }
+  for (int j = 0; j < CARGO_NU; j++) {
+    bool servo = j >= 4;
+    w->Wu[j] = servo ? 1.f : 10.f;
+    w->u_min[j] = servo ? -9600.f : 1500.f;
+    w->u_max[j] = 9600.f;
+    w->u_scale[j] = 9600.f;
+  }
+  w->gamma_sq = 10000.f;
+  w->normalize = normalize;
 }
 
-  //State prioritization {W Roll, W pitch, W yaw, TOTAL THRUST}
-  static float Wv[INDI_OUTPUTS] = {1000, 1000, 1, 100};
-
-  // The control objective in array format
-  float indi_v[INDI_OUTPUTS] = {0.0712,    0.5877,    0.1185,   -0.2238};
-  // float indi_v[INDI_OUTPUTS] = {0.0738,    0.5876,    0.1187,   -0.2237};
-  float indi_du[INDI_NUM_ACT];
-
-  // Initialize the array of pointers to the rows of g1g2
-  float *Bwls[INDI_OUTPUTS];
-  for (i = 0; i < INDI_OUTPUTS; i++) {
-    Bwls[i] = g1g2[i];
+/* Legacy mode, compared to the solution of Matlab's lsqlin */
+static void test_legacy_matlab(void)
+{
+  float u_c[6] = {4614, 4210, 4210, 4614, 4210, 4210};
+  float B[4 * 6] = {
+    0.0f, -0.015f, 0.015f, 0.0f, -0.015f, 0.015f,
+    0.015f, -0.010f, -0.010f, 0.015f, -0.010f, -0.010f,
+    0.103f, 0.103f, 0.103f, -0.103f, -0.103f, -0.103f,
+    -0.0009f, -0.0009f, -0.0009f, -0.0009f, -0.0009f, -0.0009f
+  };
+  float *Bp[4];
+  struct WLS_t w;
+  setup(&w, Bp, B, 6, 4);
+  const float Wv[4] = {100, 100, 1, 10};
+  const float v[4] = {240.f, -240.5658f, 600.f, 1.8532f};
+  for (int i = 0; i < 4; i++) {
+    w.Wv[i] = Wv[i];
+    w.v[i] = v[i];
   }
+  for (int j = 0; j < 6; j++) {
+    w.Wu[j] = 1.f;
+    w.u_min[j] = -u_c[j];
+    w.u_max[j] = 9600.f - u_c[j];
+    w.u_pref[j] = w.u_min[j];
+  }
+  wls_alloc(&w, Bp, NULL, NULL, 10);
 
-  float indi_Wu[INDI_NUM_ACT] = {[0 ... INDI_NUM_ACT-1] = 1.0};
+  const float du_matlab[6] = {-4614.0f, 426.064612091305f, 5390.0f, -4614.0f, -4210.0f, 5390.0f};
+  check(w.gamma == 100000.f, "legacy: gamma_sq = 0 gives the default 1e5, reported in gamma");
+  check(max_rel_diff(w.u, du_matlab, 6, 9600.f) < 1e-3f, "legacy: matches Matlab lsqlin within 0.1 % of the range");
+}
 
-  // WLS Control Allocator
-  int num_iter =
-    wls_alloc(indi_du, indi_v, du_min, du_max, Bwls, 0, 0, Wv, indi_Wu, u_p, 0, 15, INDI_NUM_ACT, INDI_OUTPUTS);
+/* Legacy mode tracks only part of a weakly weighted axis; normalized mode tracks it */
+static void test_cargo_hover(void)
+{
+  float B[CARGO_NV * CARGO_NU];
+  float *Bp[CARGO_NV];
+  struct WLS_t w;
 
-  printf("finished in %d iterations\n", num_iter);
+  setup_cargo(&w, Bp, B, false);
+  wls_alloc(&w, Bp, NULL, NULL, 10);
+  float yaw_legacy = produced(&w, Bp, 2) / w.v[2];
+  printf("      legacy yaw tracking %.4f\n", yaw_legacy);
+  check(yaw_legacy > 0.47f && yaw_legacy < 0.49f, "legacy: CargoUAS1 hover yaw is only ~48 % tracked");
 
-  float nu_out[4] = {0.0f};
-  calc_nu_out(Bwls, indi_du, nu_out);
+  setup_cargo(&w, Bp, B, true);
+  wls_alloc(&w, Bp, NULL, NULL, 10);
+  float yaw = produced(&w, Bp, 2) / w.v[2];
+  float thrust = produced(&w, Bp, 3) / w.v[3];
+  printf("      normalized yaw tracking %.6f, thrust %.6f, gamma %g\n", yaw, thrust, w.gamma);
+  // bound 1e4 / (1 + 1e4) = 0.99990 (exact in double); float leaves the flaps ~0.1 pprz off
+  check(yaw > 0.9998f && fabsf(thrust - 1.f) < 1e-4f
+        && fabsf(produced(&w, Bp, 0)) < 1e-3f && fabsf(produced(&w, Bp, 1)) < 1e-3f,
+        "normalized: CargoUAS1 hover tracks all axes (yaw 99.99 % within float accuracy)");
+}
 
-  printf("du                 = %f, %f, %f, %f, %f, %f, %f, %f\n", indi_du[0], indi_du[1], indi_du[2], indi_du[3], indi_du[4], indi_du[5], indi_du[6], indi_du[7]);
-  // Precomputed solution' in Matlab for this problem using lsqlin:
-  // printf("du (matlab_lsqlin) = %f, %f, %f, %f, %f, %f\n", -4614.0, 426.064612091305, 5390.0, -4614.0, -4210.0, 5390.0);
-    printf("nu_in = %f, %f, %f, %f\n", indi_v[0], indi_v[1], indi_v[2], indi_v[3]);
-  printf("nu_out = %f, %f, %f, %f\n", nu_out[0], nu_out[1], nu_out[2], nu_out[3]);
+/* Normalized mode: only the ratios within Wv and within Wu matter */
+static void test_scale_invariance(void)
+{
+  float B[CARGO_NV * CARGO_NU];
+  float *Bp[CARGO_NV];
+  struct WLS_t w;
+
+  setup_cargo(&w, Bp, B, true);
+  w.v[0] = 3.f; // also some roll
+  wls_alloc(&w, Bp, NULL, NULL, 10);
+  float u_ref[CARGO_NU];
+  memcpy(u_ref, w.u, sizeof(u_ref));
+
+  setup_cargo(&w, Bp, B, true);
+  w.v[0] = 3.f;
+  for (int j = 0; j < CARGO_NU; j++) { w.Wu[j] *= 7.f; }
+  for (int i = 0; i < CARGO_NV; i++) { w.Wv[i] *= 0.3f; }
+  wls_alloc(&w, Bp, NULL, NULL, 10);
+  float d = max_rel_diff(w.u, u_ref, CARGO_NU, 9600.f);
+  printf("      max difference %g of the range\n", d);
+  check(d < 1e-4f, "normalized: scaling all Wu and all Wv does not change u");
+}
+
+/* Normalized mode: the unit of an actuator does not matter */
+static void test_unit_invariance(void)
+{
+  float B[CARGO_NV * CARGO_NU];
+  float *Bp[CARGO_NV];
+  struct WLS_t w;
+
+  setup_cargo(&w, Bp, B, true);
+  w.v[1] = -4.f; // some pitch
+  wls_alloc(&w, Bp, NULL, NULL, 10);
+  float u_ref[CARGO_NU];
+  memcpy(u_ref, w.u, sizeof(u_ref));
+
+  // flap 6 and motor 1 in other units: u' = u / k, B' = B * k
+  const int idx[2] = {6, 1};
+  const float k[2] = {1000.f, 0.01f};
+  setup_cargo(&w, Bp, B, true);
+  w.v[1] = -4.f;
+  for (int n = 0; n < 2; n++) {
+    int j = idx[n];
+    for (int i = 0; i < CARGO_NV; i++) { Bp[i][j] *= k[n]; }
+    w.u_min[j] /= k[n];
+    w.u_max[j] /= k[n];
+    w.u_pref[j] /= k[n];
+    w.u_scale[j] /= k[n];
+  }
+  wls_alloc(&w, Bp, NULL, NULL, 10);
+  for (int n = 0; n < 2; n++) { w.u[idx[n]] *= k[n]; }
+  float d = max_rel_diff(w.u, u_ref, CARGO_NU, 9600.f);
+  printf("      max difference %g of the range\n", d);
+  check(d < 1e-4f, "normalized: changing the unit of an actuator does not change the physical u");
 }
 
 /*
- * Calculate the achieved control objective for some calculated control input
+ * Normalized mode: decoupled axes (each with its own actuators) track at least
+ * gamma_n^2 / (1 + gamma_n^2) of their command, whatever the overall size of B.
+ * The axis strengths stay within a factor 1e4 of each other, so the cap on gamma
+ * is not active.
  */
-void calc_nu_out(float** Bwls, float* du, float* nu_out) {
+static uint32_t seed = 12345;
+static float rand_unit(void)
+{
+  seed = seed * 1664525u + 1013904223u;
+  return (float)(seed >> 8) / 16777216.f;
+}
 
-  for(int i=0; i<INDI_OUTPUTS; i++) {
-    nu_out[i] = 0;
-    for(int j=0; j<INDI_NUM_ACT; j++) {
-      nu_out[i] += Bwls[i][j] * du[j];
+static void test_tracking_guarantee(void)
+{
+  const float gamma_n = 10.f; // 99.0 %, so the bound is visible in float
+  const float bound = gamma_n * gamma_n / (1.f + gamma_n * gamma_n);
+  float worst = 1.f;
+  for (int t = 0; t < 500; t++) {
+    float B[3 * 6] = {0};
+    float *Bp[3];
+    struct WLS_t w;
+    setup(&w, Bp, B, 6, 3);
+    w.normalize = true;
+    w.gamma_n = gamma_n;
+    float scale = powf(10.f, -8.f + 8.f * rand_unit()); // overall size of B: 1e-8 .. 1
+    for (int i = 0; i < 3; i++) {
+      float axis = powf(10.f, 2.f * rand_unit()); // axis authority within 2 decades
+      for (int a = 0; a < 2; a++) {
+        int j = 2 * i + a;
+        float e = scale * axis * (0.3f + rand_unit());
+        Bp[i][j] = (rand_unit() < 0.5f) ? e : -e;
+        w.Wu[j] = 0.5f + 4.5f * rand_unit();
+        w.u_scale[j] = 9600.f;
+        w.u_min[j] = -1e20f; // unsaturated
+        w.u_max[j] = 1e20f;
+      }
+      w.Wv[i] = powf(10.f, rand_unit()); // 1 .. 10
+      w.v[i] = (rand_unit() < 0.5f) ? 1.f : -1.f;
+    }
+    wls_alloc(&w, Bp, NULL, NULL, 10);
+    for (int i = 0; i < 3; i++) {
+      worst = Min(worst, produced(&w, Bp, i) / w.v[i]);
     }
   }
+  printf("      worst tracking %.6f, bound %.6f\n", worst, bound);
+  check(worst >= bound - 1e-4f, "normalized: decoupled axes track at least gamma_n^2/(1+gamma_n^2), for any size of B");
 }
 
+/* Normalized mode: axes without authority or weight do not drive gamma */
+static void test_zero_axes(void)
+{
+  float B[CARGO_NV * CARGO_NU];
+  float *Bp[CARGO_NV];
+  struct WLS_t w;
+
+  setup_cargo(&w, Bp, B, true);
+  wls_alloc(&w, Bp, NULL, NULL, 10);
+  float gamma_ref = w.gamma;
+
+  // roll row without authority (like taxi mode) and pitch without weight:
+  // yaw stays the weakest axis, so gamma is the same
+  setup_cargo(&w, Bp, B, true);
+  for (int j = 0; j < CARGO_NU; j++) { Bp[0][j] = 0.f; }
+  w.Wv[1] = 0.f;
+  wls_alloc(&w, Bp, NULL, NULL, 10);
+  bool finite = true;
+  for (int j = 0; j < CARGO_NU; j++) { finite &= isfinite(w.u[j]); }
+  check(finite && fabsf(w.gamma - gamma_ref) <= 1e-6f * gamma_ref,
+        "normalized: zero row and Wv = 0 are left out of gamma");
+
+  // nothing has authority: gamma = gamma_n
+  setup_cargo(&w, Bp, B, true);
+  memset(B, 0, sizeof(B));
+  wls_alloc(&w, Bp, NULL, NULL, 10);
+  check(w.gamma == WLS_DEFAULT_GAMMA_N, "normalized: without any authority, gamma = gamma_n");
+}
+
+/* Normalized mode: gamma is capped for very different axis strengths */
+static void test_cap(void)
+{
+  float B[CARGO_NV * CARGO_NU];
+  float *Bp[CARGO_NV];
+  struct WLS_t w;
+
+  setup_cargo(&w, Bp, B, true);
+  w.Wv[2] = 1e-6f; // yaw extremely weak compared to roll and pitch
+  wls_alloc(&w, Bp, NULL, NULL, 10);
+  // strength of the strongest axis (roll or pitch, both motors only)
+  float sum = 0.f;
+  for (int j = 0; j < 4; j++) {
+    float b = Bp[0][j] * 9600.f / w.Wu[j];
+    sum += b * b;
+  }
+  float strength_max = w.Wv[0] * sqrtf(sum);
+  printf("      gamma %g, gamma * max strength %g\n", w.gamma, w.gamma * strength_max);
+  check(w.gamma * strength_max <= WLS_MAX_AXIS_STRENGTH * 1.0001f, "normalized: gamma is capped");
+  float roll = produced(&w, Bp, 0), pitch = produced(&w, Bp, 1);
+  check(fabsf(roll) < 1e-3f && fabsf(pitch) < 1e-3f
+        && fabsf(produced(&w, Bp, 3) / w.v[3] - 1.f) < 1e-4f,
+        "normalized: strong axes are still tracked when the cap is active");
+}
+
+int main(void)
+{
+  test_legacy_matlab();
+  test_cargo_hover();
+  test_scale_invariance();
+  test_unit_invariance();
+  test_tracking_guarantee();
+  test_zero_axes();
+  test_cap();
+  printf("%s: %d failure(s)\n", failures ? "FAILED" : "ALL PASSED", failures);
+  return failures ? 1 : 0;
+}

@@ -63,7 +63,7 @@ void send_wls_v(char *name, struct WLS_t *WLS_p, struct transport_tx *trans, str
   uint8_t iter_temp = (uint8_t)WLS_p->iter;
   pprz_msg_send_WLS_V(trans, dev, AC_ID,
                       strlen(name),name,
-                      &WLS_p->gamma_sq,
+                      &WLS_p->gamma,
                       &iter_temp,
                       WLS_p->nv, WLS_p->v,
                       WLS_p->nv, WLS_p->Wv);
@@ -103,12 +103,60 @@ static void qr_solve_wrapper(int m, int n, float **A, float *b, float *x) {
 }
 
 /**
+ * @brief Weights of the normalized cost function
+ *
+ * Fills the actuator weights Wu_j / r_j and returns gamma, such that the
+ * weakest axis gets the tracking strength gamma_n (see wls_alloc.h).
+ *
+ * @param WLS_p Struct that contains the WLS parameters
+ * @param B The control effectiveness matrix
+ * @param Wu_eff Output: actuator weights to use in the cost function
+ * @return gamma, the factor on the primary objective
+ */
+static float wls_normalized_weights(struct WLS_t *WLS_p, float **B, float *Wu_eff)
+{
+  float gamma_n = (WLS_p->gamma_n > 0.f) ? WLS_p->gamma_n : WLS_DEFAULT_GAMMA_N;
+  float r[WLS_p->nu];
+
+  for (int j = 0; j < WLS_p->nu; j++) {
+    r[j] = (WLS_p->u_scale[j] > 0.f) ? WLS_p->u_scale[j] : 1.f;
+    Wu_eff[j] = WLS_p->Wu[j] / r[j];
+  }
+
+  // Strength of each axis: Wv_i * || B_ij * r_j / Wu_j ||_j
+  float strength_min = INFINITY;
+  float strength_max = 0.f;
+  for (int i = 0; i < WLS_p->nv; i++) {
+    float sum = 0.f;
+    for (int j = 0; j < WLS_p->nu; j++) {
+      if (B[i][j] != 0.f) {
+        // an actuator without cost makes the axis free (infinite strength)
+        float b = (WLS_p->Wu[j] > 0.f) ? B[i][j] * r[j] / WLS_p->Wu[j] : INFINITY;
+        sum += b * b;
+      }
+    }
+    float strength = fabsf(WLS_p->Wv[i]) * sqrtf(sum);
+    // leave out axes without authority or weight, and axes that are free
+    if (isfinite(strength) && strength > 0.f) {
+      strength_min = Min(strength_min, strength);
+      strength_max = Max(strength_max, strength);
+    }
+  }
+
+  if (strength_max <= 0.f) {
+    return gamma_n;
+  }
+  return Min(gamma_n / strength_min, WLS_MAX_AXIS_STRENGTH / strength_max);
+}
+
+/**
  * @brief active set algorithm for control allocation
  *
  * Takes the control objective and max and min inputs from pprz and calculates
  * the inputs that will satisfy most of the control objective, subject to the
- * weighting matrices Wv and Wu
- *  
+ * weighting matrices Wv and Wu. The cost functions of the legacy and the
+ * normalized mode are described in wls_alloc.h.
+ *
  * @param WLS_p Struct that contains most of the WLS parameters
  * @param B The control effectiveness matrix
  * @param u_guess Initial value for u
@@ -120,6 +168,17 @@ void wls_alloc(struct WLS_t* WLS_p, float **B, float *u_guess, float *W_init, in
   // allocate variables, use defaults where parameters are set to 0
   if (!WLS_p->gamma_sq) WLS_p->gamma_sq = 100000;
   if (!imax) imax = 100;
+
+  // Weights used in the cost function
+  float gamma;
+  float Wu[WLS_p->nu];
+  if (WLS_p->normalize) {
+    gamma = wls_normalized_weights(WLS_p, B, Wu);
+  } else {
+    gamma = WLS_p->gamma_sq;
+    memcpy(Wu, WLS_p->Wu, WLS_p->nu * sizeof(float));
+  }
+  WLS_p->gamma = gamma;
 
   int n_c = WLS_p->nu + WLS_p->nv;
 
@@ -162,7 +221,7 @@ void wls_alloc(struct WLS_t* WLS_p, float **B, float *u_guess, float *W_init, in
   W_init ? memcpy(W, W_init, WLS_p->nu * sizeof(float))
          : memset(W, 0, WLS_p->nu * sizeof(float));
 
-  memset(free_index_lookup, -1, WLS_p->nu * sizeof(float));
+  memset(free_index_lookup, -1, WLS_p->nu * sizeof(int));
 
   // find free indices
   for (int i = 0; i < WLS_p->nu; i++) {
@@ -174,18 +233,17 @@ void wls_alloc(struct WLS_t* WLS_p, float **B, float *u_guess, float *W_init, in
 
   // fill up A, A_free, b and d
   for (int i = 0; i < WLS_p->nv; i++) {
-    b[i] = WLS_p->gamma_sq * WLS_p->Wv[i] * WLS_p->v[i];
+    b[i] = gamma * WLS_p->Wv[i] * WLS_p->v[i];
     d[i] = b[i];
     for (int j = 0; j < WLS_p->nu; j++) {
-      // If Wv is a NULL pointer, use Wv = identity
-      A[i][j] = WLS_p->gamma_sq * WLS_p->Wv[i] * B[i][j];
+      A[i][j] = gamma * WLS_p->Wv[i] * B[i][j];
       d[i] -= A[i][j] * WLS_p->u[j];
     }
   }
   for (int i = WLS_p->nv; i < n_c; i++) {
     memset(A[i], 0, WLS_p->nu * sizeof(float));
-    A[i][i - WLS_p->nv] = WLS_p->Wu[i - WLS_p->nv];
-    b[i] = WLS_p->Wu[i - WLS_p->nv] * WLS_p->u_pref[i - WLS_p->nv];
+    A[i][i - WLS_p->nv] = Wu[i - WLS_p->nv];
+    b[i] = Wu[i - WLS_p->nv] * WLS_p->u_pref[i - WLS_p->nv];
     d[i] = b[i] - A[i][i - WLS_p->nv] * WLS_p->u[i - WLS_p->nv];
   }
 

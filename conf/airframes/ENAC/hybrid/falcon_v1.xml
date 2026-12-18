@@ -183,41 +183,42 @@
   </section>
 
   <section name="EFF_SCHEDULING" prefix="FWD_">
-    <!-- control effectiveness, scaled by INDI_G_SCALING (1000)-->
+    <!-- control effectiveness per normalized command (MAX_PPRZ) -->
     <define name="G1" type="matrix">
-      <field value="{ -9.0, -9.0,  9.0,  9.0}"/>
-      <field value="{ -9.0,  9.0,  9.0, -9.0}"/>
-      <field value="{ -7.0,  7.0,  -7.0,   7.0}"/>
-      <field value="{ -0.6,  -0.6,  -0.6,  -0.6}"/>
+      <field value="{ -86.4, -86.4, 86.4, 86.4}"/>
+      <field value="{ -86.4, 86.4, 86.4, -86.4}"/>
+      <field value="{ -67.2, 67.2, -67.2,  67.2}"/>
+      <field value="{ -5.76, -5.76, -5.76, -5.76}"/>
     </define>
 
-    <!--<define name="G1_ROLL"  value="{ -10.0, -10.0,  10.0,  10.0}"/>
-    <define name="G1_PITCH" value="{ -10.0,  10.0,  10.0, -10.0}"/>
-    <define name="G1_YAW"   value="{  -1.5,   1.5,  -1.5,   1.5}"/>
-    <define name="G1_THRUST" value="{ -0.6,  -0.6,  -0.6,  -0.6}"/>-->
+    <!--<define name="G1_ROLL"  value="{ -96.0, -96.0,  96.0,  96.0}"/>
+    <define name="G1_PITCH" value="{ -96.0,  96.0,  96.0, -96.0}"/>
+    <define name="G1_YAW"   value="{ -14.4,  14.4, -14.4,  14.4}"/>
+    <define name="G1_THRUST" value="{ -5.76, -5.76, -5.76, -5.76}"/>-->
   </section>
 
   <section name="STABILIZATION_ATTITUDE_INDI" prefix="STABILIZATION_INDI_">
+    <define name="EFF_U_NORMALIZED" value="TRUE" description="G1, G2 per normalized command (MAX_PPRZ)"/>
     <!--  UR BR BL UL-->
-    <!-- control effectiveness, scaled by INDI_G_SCALING (1000)-->
+    <!-- control effectiveness per normalized command (MAX_PPRZ) -->
     <define name="G1" type="matrix">
-      <field value="{ -20.0,   -20.0,   20.0,   20.0}"/>
-      <field value="{ -19.5,    19.5,   19.5,  -19.5}"/>
-      <field value="{  -7.0,     7.0,   -7.0,    7.0}"/>
-      <field value="{ -0.85,   -0.85,  -0.85,  -0.85}"/>
+      <field value="{ -192.0,  -192.0,  192.0,  192.0}"/>
+      <field value="{ -187.2,   187.2,  187.2, -187.2}"/>
+      <field value="{ -67.2,    67.2,  -67.2,   67.2}"/>
+      <field value="{ -8.16,   -8.16,  -8.16,  -8.16}"/>
     </define>
 
     <!-- Big Wings -->
-    <!-- <define name="G1_ROLL"  value="{ -4.0,     -4.0,    4.0,    4.0}"/>
-    <define name="G1_PITCH" value="{ -16.5,    16.5,   16.5,  -16.5}"/>
-    <define name="G1_YAW"   value="{  -1.0,     1.0,   -1.0,    1.0}"/>
-    <define name="G1_THRUST" value="{ -0.6,    -0.6,   -0.6,   -0.6}"/> -->
+    <!-- <define name="G1_ROLL"  value="{ -38.4,    -38.4,   38.4,   38.4}"/>
+    <define name="G1_PITCH" value="{ -158.4,   158.4,  158.4, -158.4}"/>
+    <define name="G1_YAW"   value="{  -9.6,     9.6,   -9.6,    9.6}"/>
+    <define name="G1_THRUST" value="{ -5.76,   -5.76,  -5.76,  -5.76}"/> -->
 
 
-    <!--<define name="G1_ROLL"  value="{ -15.0, -15.0,  15.0,  15.0}"/>
-    <define name="G1_PITCH" value="{ -15.0,  15.0,  15.0, -15.0}"/>
-    <define name="G1_YAW"   value="{  -2.5,   2.5,  -2.5,   2.5}"/>
-    <define name="G1_THRUST" value="{ -1.0,  -1.0,  -1.0,  -1.0}"/>-->
+    <!--<define name="G1_ROLL"  value="{ -144.0, -144.0, 144.0, 144.0}"/>
+    <define name="G1_PITCH" value="{ -144.0, 144.0, 144.0, -144.0}"/>
+    <define name="G1_YAW"   value="{ -24.0,  24.0, -24.0,  24.0}"/>
+    <define name="G1_THRUST" value="{ -9.6,  -9.6,  -9.6,  -9.6}"/>-->
     <!--Counter torque effect of spinning up a rotor-->
     <define name="G2" value="{0, 0, 0, 0}"/>
 
@@ -256,7 +257,6 @@
 
     <!-- Adaptive Learning Rate -->
     <define name="USE_ADAPTIVE" value="FALSE"/>
-    <define name="ADAPTIVE_MU" value="0.0001"/>
   </section>
 
   <section name="GUIDANCE_INDI">
