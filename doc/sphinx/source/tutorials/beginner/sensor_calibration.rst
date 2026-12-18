@@ -83,7 +83,8 @@ The procedure is very much similar to accelerometer calibration with two differe
 
     A good calibration set
     
-Copy the XML output in the *IMU* section of your airframe file.
+The output is an ``IMU_MAG_CALIB`` define: put it in a section without prefix of your airframe file (or
+rename it ``MAG_CALIB`` in the *IMU* section, which has the ``IMU_`` prefix), in place of the one you had.
 
 The calibrated magnetometer is 1 where it was calibrated. The tool also writes the field strength there
 (``strength``, from the world magnetic model at the GNSS position in the log), so the EKF2 knows the real
@@ -92,6 +93,59 @@ with ``--lat`` and ``--lon``.
 
 .. note::
     For the magnetometer calibration, your autopilot board **needs** to be in your drone's airframe as it depends on all interferences of the environment, like the wires around the magnetometer, the position of the battery, and maybe the position of saturn in the sky.
+
+Gyro-aided magnetometer calibration
+-----------------------------------
+
+Instead of covering the whole sphere, the magnetometer can be calibrated from a normal flight. The earth
+field is constant, so in the body frame it only turns as the gyros measure: rotations about two axes are
+enough, e.g. the turns and the roll and pitch of a flight, or turning the vehicle by hand about its yaw
+axis and then about a tilted axis. This also estimates the battery current compensation
+(``current_scale``) and the rotation of the magnetometer (``body_to_sensor_f``), which the sphere fit
+can't. Two ways:
+
++ Offline, from the log of a flight:
+
+    ``sw/tools/calibration/calibrate_mag_gyro.py --check var/logs/YY_MM_DD__hh_mm_ss.data``
+
+  The log needs the gyro (``IMU_GYRO_SCALED``), the magnetometer (``IMU_MAG_RAW``, else ``IMU_MAG_SCALED``,
+  from which the raw values are rebuilt with the calibration of the flight), the battery current
+  (``ENERGY`` or ``IMU_MAG_CURRENT_CALIBRATION``), and for the ground filter, the field strength and
+  ``--check``: ``ROTORCRAFT_FP`` (or ``ATTITUDE``) and ``GPS_INT``, at a few Hz or more for the sensors.
+  The default telemetry modes don't have all of these together (*raw_sensors* has no
+  ``IMU_GYRO_SCALED``, *scaled_sensors* no ``ENERGY`` or ``ROTORCRAFT_FP``): use the log of the SD card
+  (``logger_sd_chibios`` with ``flight_recorder``) or a telemetry mode with them.
+
+  The airframe of the flight is needed (its ``BODY_TO_IMU`` rotation, the axis signs and the calibration
+  the magnetometer had): keep the ``.log`` of the flight next to the ``.data`` (it has the configuration
+  of the flight, of the aircraft of the log), or give the airframe with ``-a``. If that calibration can't
+  be read (e.g. ``IMU_MAG_CALIB`` given as a C initializer in ``value``, or a rotation matrix), the tool
+  says so, and stops for a log with only ``IMU_MAG_SCALED``. The legacy ``MAG_X_NEUTRAL``/``MAG_X_SENS``
+  defines are read, and must be removed when you put the new calibration in: they replace
+  ``IMU_MAG_CALIB``.
+
+  Samples near the ground are left out (``--min-height``, 5 m by default), as the field is often disturbed
+  at the takeoff spot. The result is checked: the vehicle must have turned about two axes (turns alone at a
+  constant bank angle, a hover, or turning by hand about one axis are not enough), every parameter must be
+  determined by the motion and the values must be plausible (scales of the axes, neutral, change from
+  the calibration of the flight). If a check fails, the tool says why and writes no calibration
+  (``--force`` writes it anyway). With ``--no-current``, or a current that doesn't vary, the current
+  compensation of the flight is kept.
+
+  ``--check`` compares the magnetic heading with the heading of the estimator, which is a test of the
+  calibration when that heading doesn't come from the magnetometer (e.g. a dual GNSS heading). It uses
+  ``ATTITUDE`` if in the log, else the eulers of ``ROTORCRAFT_FP``, which are ZXY with
+  ``guidance_indi_hybrid`` (detected from the airframe, ``--att-order`` to set it).
+
++ Online, with the ``mag_calib_gyro`` module: it estimates the same calibration in flight, on top of the
+  calibration the airframe has. Its estimate is in the ``MAG_CALIB_GYRO`` message; the *apply to IMU*
+  setting sets it in the IMU module, and
+  ``sw/tools/calibration/calibrate_mag_gyro.py --onboard <log>.data`` gives the airframe XML from the
+  last estimate in a log.
+
+The output is an ``IMU_MAG_CALIB`` define, as for the sphere fit, merged with the other magnetometers of the
+airframe: put it in a section without prefix of your airframe file (or rename it ``MAG_CALIB`` in the *IMU*
+section), in place of the one you had.
 
 
 IMU orientation
