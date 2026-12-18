@@ -10,7 +10,11 @@ and uploads every clip, linked to the flight(s) the server finds for its time (P
 (the stream copied, not encoded again) so the logbook plays them in the browser.
 A segment starts at its own creation_time (UTC, to the millisecond; the name has whole seconds), unless that is
 missing or far from the name. Each upload keeps the name pattern (its start, whole seconds) and carries its exact
-start in its comment, "start_unix_time=<s.mmm>" (as PprzGCS tags its audio), and in creation_time.
+start in its comment, "start_unix_time=<s.mmm>" (as PprzGCS tags its audio), after the comment of the recording
+(recorder, camera, ...). Its creation_time has the start as well, but MP4 keeps it in whole seconds.
+Without encoding, a clip can only start at a keyframe: the start is taken from the keyframe the clip starts at.
+Joined segments keep the time between them (PprzGCS starts the next segment a little after the previous one
+ends): the last frame before it is shown longer.
 A flight the server does not know yet (log not uploaded or not parsed) is not uploaded: try again later.
 What was uploaded is remembered per server in the log upload state file, "videos": {file name: result}.
 """
@@ -51,21 +55,48 @@ def utc_time(value):
 
 
 def probe_duration(path):
-    """(length in seconds, codec, creation_time in seconds since the epoch) from ffprobe; length None when unknown
-    (e.g. a file still being written), creation_time None without one."""
+    """{"duration", "codec", "created", "t0", "comment"} from ffprobe: duration in seconds, None when unknown
+    (e.g. a file still being written); created the creation_time in seconds since the epoch, None without one;
+    t0 the timestamp of its start (the concat demuxer cuts at timestamps); comment the recording's comment."""
+    info = {"duration": None, "codec": "", "created": None, "t0": 0.0, "comment": ""}
     try:
         out = subprocess.run(["ffprobe", "-v", "error", "-show_entries",
-                              "format=duration:format_tags=creation_time:stream=codec_name",
+                              "format=duration,start_time:format_tags=creation_time,comment:stream=codec_name",
                               "-select_streams", "v:0", "-of", "json", path],
                              capture_output=True, text=True, timeout=30).stdout
-        info = json.loads(out or "{}")
-        fmt = info.get("format", {})
-        created = utc_time(fmt.get("tags", {}).get("creation_time", ""))
-        duration = float(fmt.get("duration"))
-        codec = (info.get("streams") or [{}])[0].get("codec_name", "")
-        return duration, codec, created
+        probe = json.loads(out or "{}")
+        fmt = probe.get("format", {})
+        tags = {k.lower(): v for k, v in fmt.get("tags", {}).items()}
+        info["created"] = utc_time(tags.get("creation_time", ""))
+        info["comment"] = tags.get("comment", "")
+        info["codec"] = (probe.get("streams") or [{}])[0].get("codec_name", "")
+        info["t0"] = float(fmt.get("start_time") or 0)
+        info["duration"] = float(fmt.get("duration"))
     except (OSError, ValueError, TypeError, subprocess.TimeoutExpired):
-        return None, "", None
+        pass
+    return info
+
+
+def keyframe_before(path, offset, t0=0.0):
+    """The offset (seconds from the start of the file) of the last keyframe at or before offset, None when
+    unknown. A copied stream can only start there."""
+    try:
+        out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                              "packet=pts_time,flags", "-read_intervals",
+                              f"{t0 + max(offset - 30, 0):.3f}%{t0 + offset + 0.001:.3f}", "-of", "csv=p=0", path],
+                             capture_output=True, text=True, timeout=60).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    found = None
+    for line in out.splitlines():
+        pts, _, flags = line.partition(",")
+        try:
+            t = float(pts) - t0
+        except ValueError:
+            continue
+        if "K" in flags and t <= offset + 0.0005 and (found is None or t > found):
+            found = t
+    return found
 
 
 _probe_cache = {}
@@ -89,13 +120,15 @@ def scan_videos(folder=VIDEO_DIR):
         key = (path, st.st_size, st.st_mtime_ns)
         if key not in _probe_cache and not recording:
             _probe_cache[key] = probe_duration(path)
-        duration, codec, created = _probe_cache.get(key, (None, "", None))
+        info = _probe_cache.get(key) or {}
+        duration, created = info.get("duration"), info.get("created")
         if created is not None and abs(created - start) <= NAME_SLACK:
             start = created     # the exact start (older recordings without it: the name)
         if duration is None:
             duration = max(st.st_mtime - start, 0)   # still recording, or unreadable: until its last change
         videos.append({"name": f, "path": path, "label": m.group(2), "start": start, "end": start + duration,
-                       "size": st.st_size, "mtime": st.st_mtime, "codec": codec, "recording": recording,
+                       "size": st.st_size, "mtime": st.st_mtime, "codec": info.get("codec", ""),
+                       "t0": info.get("t0", 0.0), "comment": info.get("comment", ""), "recording": recording,
                        "sig": [st.st_size, st.st_mtime_ns]})
     return videos
 
@@ -215,10 +248,13 @@ def plan(selected, all_videos, mode, margin, folder=lu.LOGS_DIR):
     return clips
 
 
-def start_tags(start):
-    """ffmpeg arguments which store the exact start (seconds since the epoch) in the .mp4."""
+def start_tags(start, comment=""):
+    """ffmpeg arguments which store the exact start (seconds since the epoch) in the .mp4, after the comment of
+    the recording (without an earlier start_unix_time)."""
     utc = datetime.fromtimestamp(start, timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
-    return ["-metadata", f"comment=start_unix_time={start:.3f}", "-metadata", f"creation_time={utc}"]
+    kept = " ".join(w for w in (comment or "").split() if not w.startswith("start_unix_time="))
+    tag = f"start_unix_time={start:.3f}"
+    return ["-metadata", f"comment={kept} {tag}" if kept else f"comment={tag}", "-metadata", f"creation_time={utc}"]
 
 
 def make_clip(clip, out_dir):
@@ -227,26 +263,38 @@ def make_clip(clip, out_dir):
     out = os.path.join(out_dir, clip["name"])
     parts = clip["parts"]
     args = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y"]
+    first, cut = parts[0][0], parts[0][1]
     if len(parts) == 1:
         v, offset, length = parts[0]
         if offset > 0:
-            args += ["-ss", f"{offset:.3f}"]
+            args += ["-ss", f"{offset:.3f}"]    # an edit list in the .mp4 starts it at offset exactly
         args += ["-i", v["path"]]
         if length is not None:
             args += ["-t", f"{length:.3f}"]
     else:
+        if cut > 0:
+            # the concat demuxer copies from the keyframe at or before the inpoint: cut there, so the tag is right
+            key = keyframe_before(first["path"], cut, first.get("t0", 0.0))
+            if key is not None:
+                cut = max(key, 0.0)
         listing = os.path.join(out_dir, "concat.txt")
         with open(listing, "w") as f:
             # cut by the list (-ss on a concat input keeps what is before it when the stream is copied)
-            for v, offset, length in parts:
+            for i, (v, offset, length) in enumerate(parts):
+                t0 = v.get("t0", 0.0)       # inpoint, outpoint: timestamps of the file
+                if i == 0:
+                    length, offset = length + offset - cut, cut
                 f.write("file '" + v["path"].replace("'", r"'\''") + "'\n")
                 if offset > 0:
-                    f.write(f"inpoint {offset:.3f}\n")
+                    f.write(f"inpoint {t0 + offset:.3f}\n")
                 if offset + length < v["end"] - v["start"] - 0.5:
-                    f.write(f"outpoint {offset + length:.3f}\n")
+                    f.write(f"outpoint {t0 + offset + length:.3f}\n")
+                elif i + 1 < len(parts) and parts[i + 1][0]["start"] > v["end"]:
+                    # the next segment starts later than this one ends: keep that time between them
+                    f.write(f"duration {parts[i + 1][0]['start'] - v['start'] - offset:.3f}\n")
         args += ["-f", "concat", "-safe", "0", "-i", listing]
     args += ["-map", "0:v:0", "-c", "copy", "-movflags", "+faststart"]
-    args += start_tags(parts[0][0]["start"] + parts[0][1])
+    args += start_tags(first["start"] + cut, first.get("comment", ""))
     if parts[0][0].get("codec") == "hevc":
         args += ["-tag:v", "hvc1"]      # plays in more browsers
     args.append(out)
