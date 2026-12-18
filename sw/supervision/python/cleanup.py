@@ -5,9 +5,10 @@
 The files are found like the log upload does: the .data/.log pairs below the logs folder (with a .tlm of the
 same name), the PprzGCS videos and the audio with its transcripts. Each item knows whether it is on the server:
 - a log: uploaded or already on the server (log upload state, unchanged since)
-- a video segment: uploaded itself, or every flight it has (with the margin) has its video uploaded; an empty
-  segment (no frames) is junk and counts as safe
-- an audio file: the audio itself uploaded (not only the transcript), per file or for every flight it has
+- a video segment: uploaded itself, or every flight it has (with the margin) has its video uploaded from this
+  segment (a segment found after that upload is not); an empty segment (no frames) is junk and counts as safe
+- an audio file: the audio itself uploaded (not only the transcript), per file or for every flight it has (from
+  this file)
 Deleting is permanent (the logs folder is often on a shared or slow disk where a trash copies everything).
 """
 import os
@@ -70,7 +71,7 @@ def collect(server, margin=vu.DEFAULT_MARGIN, cancel=None):
             ok, why = True, "empty (no video)"
         elif entry.get("result") == "Uploaded" and entry.get("sig") == v["sig"]:
             ok, why = True, "on the server"
-        elif mine and all(f["video_done"] for f in mine):
+        elif mine and all(v["name"] in f["video_covered"] for f in mine):
             ok, why = True, f"its flight{'s' if len(mine) > 1 else ''} on the server"
             remember.append(("videos", v["name"], {"sig": v["sig"], "result": "Uploaded"}))
         else:
@@ -86,7 +87,7 @@ def collect(server, margin=vu.DEFAULT_MARGIN, cancel=None):
         paths = [a["path"], base + au.TRANSCRIPT_EXT, base + ".txt"]
         if entry.get("result") == "Uploaded" and entry.get("sig") == a["sig"] and entry.get("audio"):
             ok, why = True, "on the server"
-        elif mine and all(f["audio_done"] for f in mine):
+        elif mine and all(a["name"] in f["audio_covered"] for f in mine):
             ok, why = True, f"its flight{'s' if len(mine) > 1 else ''} on the server"
             remember.append(("audio", a["name"], {"sig": a["sig"], "result": "Uploaded", "audio": True}))
         elif mine and all(f["transcript_done"] for f in mine):

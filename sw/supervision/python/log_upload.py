@@ -78,6 +78,7 @@ class HTTPError(RuntimeError):
     def __init__(self, status, message, retry_after=None):
         RuntimeError.__init__(self, f"HTTP {status}: {message}")
         self.status = status
+        self.detail = message
         self.retry_after = retry_after
 
 
