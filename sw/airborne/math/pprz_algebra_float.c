@@ -189,11 +189,11 @@ void float_rmat_of_axis_angle(struct FloatRMat *rm, const struct FloatVect3 *uv,
   RMAT_ELMT(*rm, 0, 0) = ux2 + (1. - ux2) * can;
   RMAT_ELMT(*rm, 0, 1) = uxuy * one_m_can + uv->z * san;
   RMAT_ELMT(*rm, 0, 2) = uxuz * one_m_can - uv->y * san;
-  RMAT_ELMT(*rm, 1, 0) = RMAT_ELMT(*rm, 0, 1);
+  RMAT_ELMT(*rm, 1, 0) = uxuy * one_m_can - uv->z * san;
   RMAT_ELMT(*rm, 1, 1) = uy2 + (1. - uy2) * can;
   RMAT_ELMT(*rm, 1, 2) = uyuz * one_m_can + uv->x * san;
-  RMAT_ELMT(*rm, 2, 0) = RMAT_ELMT(*rm, 0, 2);
-  RMAT_ELMT(*rm, 2, 1) = RMAT_ELMT(*rm, 1, 2);
+  RMAT_ELMT(*rm, 2, 0) = uxuz * one_m_can + uv->y * san;
+  RMAT_ELMT(*rm, 2, 1) = uyuz * one_m_can - uv->x * san;
   RMAT_ELMT(*rm, 2, 2) = uz2 + (1. - uz2) * can;
 }
 
