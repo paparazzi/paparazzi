@@ -143,10 +143,28 @@ def flight_results(server):
         return lu.load_state().get("flights", {}).get(lu.server_key(server), {})
 
 
-def record_flight(server, key, kind, result):
+def record_flight(server, key, kind, result, files=None):
+    """Remember the result of kind for the flight, with the files ({name: sig}) it was made from."""
     def change(state):
-        state.setdefault("flights", {}).setdefault(lu.server_key(server), {}).setdefault(key, {})[kind] = result
+        mine = state.setdefault("flights", {}).setdefault(lu.server_key(server), {}).setdefault(key, {})
+        mine[kind] = result
+        if files is not None:
+            mine[kind + "_files"] = files
     lu.update_state(change)
+
+
+def flight_done(mine, kind, files):
+    """(done, names): whether the flight's record of kind covers these files (dicts with name and sig), and the
+    names of those it lists unchanged. A file it does not list (a segment found after the upload: another camera,
+    copied in later, still being recorded then) is not covered. Records from before the lists were kept count
+    as done, but cover no file (Clean up does not delete files for them)."""
+    if mine.get(kind) != "Uploaded":
+        return False, set()
+    listed = mine.get(kind + "_files")
+    if listed is None:
+        return True, set()
+    names = {x["name"] for x in files if listed.get(x["name"]) == x["sig"]}
+    return len(names) == len(files), names
 
 
 def status(server, flights, margin):
@@ -185,11 +203,13 @@ def status(server, flights, margin):
             return bool(files) and all(
                 done.get(x["name"], {}).get("sig") == x["sig"] and done[x["name"]]["result"] == "Uploaded"
                 and (not need_audio or done[x["name"]].get("audio")) for x in files)
-        f["video_done"] = mine.get("video") == "Uploaded" or files_done(f["videos"], videos_done)
+        video_done, f["video_covered"] = flight_done(mine, "video", f["videos"])
+        f["video_done"] = video_done or files_done(f["videos"], videos_done)
         f["transcript_done"] = mine.get("transcript") == "Uploaded" or files_done(f["audio"], audio_done)
         if edit and edit.get("uploaded") != au.lines_hash(edit["lines"]):
             f["transcript_done"] = False    # reviewed after its upload
-        f["audio_done"] = mine.get("audio") == "Uploaded" or files_done(f["audio"], audio_done, True)
+        audio_done_here, f["audio_covered"] = flight_done(mine, "audio", f["audio"])
+        f["audio_done"] = audio_done_here or files_done(f["audio"], audio_done, True)
     return flights
 
 
@@ -224,8 +244,9 @@ def upload_flight_media(server, key, flights, margin, kinds, settings, cancel=No
                 res = vu.upload_videos(server, key, {v["name"] for v in f["videos"]}, "flights", margin,
                                        cancel=cancel, report=report, add_entry=add_entry, windows=window)
                 if res == "Uploaded":
-                    record_flight(server, f["key"], "video", "Uploaded")
+                    record_flight(server, f["key"], "video", "Uploaded", {v["name"]: v["sig"] for v in f["videos"]})
                     f["video_done"] = True
+                    f["video_covered"] = {v["name"] for v in f["videos"]}
                 elif res == "Waiting":
                     waiting.append(f)
             want_transcript = "transcript" in kinds and not f["transcript_done"]
@@ -248,8 +269,9 @@ def upload_flight_media(server, key, flights, margin, kinds, settings, cancel=No
                             au.save_edit(f["key"], edit["lines"], au.lines_hash(edit["lines"]))
                         f["transcript_done"] = True
                     if want_audio:
-                        record_flight(server, f["key"], "audio", "Uploaded")
+                        record_flight(server, f["key"], "audio", "Uploaded", {x["name"]: x["sig"] for x in f["audio"]})
                         f["audio_done"] = True
+                        f["audio_covered"] = {x["name"] for x in f["audio"]}
                 elif res == "Waiting":
                     waiting.append(f)
         if not waiting or time.time() + wait > give_up:

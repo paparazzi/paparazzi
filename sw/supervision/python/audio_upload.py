@@ -175,8 +175,10 @@ def whisper_install_problem(output):
     if "No module named pip" in output:
         return "pip is not installed for this Python: install it (Ubuntu: sudo apt install python3-pip) and try again."
     if "externally-managed-environment" in output:
-        return ("This Python is managed by the system (Ubuntu 23.04 and later). Install it anyway with:\n"
-                f"{command} --break-system-packages")
+        # not --break-system-packages: its packages (numpy, ...) in ~/.local can break the system's Python tools
+        return ("This Python is managed by the system (Ubuntu 23.04 and later), pip does not install in it. Run "
+                "Paparazzi in its virtual environment (./install.sh --venv, then source pprzEnv/bin/activate "
+                "before ./paparazzi) and install again, or use the OpenAI engine.")
     if "No matching distribution" in output or "Could not find a version" in output:
         return (f"No faster-whisper for Python {sys.version.split()[0]} on this system (it needs 64-bit Python "
                 "3.9 or later); use the OpenAI engine instead.")
@@ -278,20 +280,13 @@ def transcribe_openai(samples, settings, cancel, report, progress):
                     for k, v in fields.items())
     body += (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="audio.ogg"\r\n'
              f'Content-Type: audio/ogg\r\n\r\n').encode() + audio + f"\r\n--{boundary}--\r\n".encode()
-    c = http.client.HTTPSConnection(OPENAI_HOST, timeout=600)
+    client = lu.Client("https://" + OPENAI_HOST, key)      # through the proxy (https_proxy), as the log upload
     try:
-        c.request("POST", "/v1/audio/transcriptions", body,
-                  {"Authorization": f"Bearer {key}", "Content-Type": f"multipart/form-data; boundary={boundary}"})
-        resp = c.getresponse()
-        raw = resp.read()
-    finally:
-        c.close()
-    try:
-        data = json.loads(raw)
-    except ValueError:
-        data = {}
-    if resp.status >= 400:
-        raise RuntimeError(f"OpenAI: {(data.get('error') or {}).get('message') or resp.status}")
+        data = client.request("POST", "/v1/audio/transcriptions", body,
+                              {"Content-Type": f"multipart/form-data; boundary={boundary}"})
+    except lu.HTTPError as e:
+        message = e.detail.get("message") if isinstance(e.detail, dict) else e.detail
+        raise RuntimeError(f"OpenAI: {message or e.status}") from None
     progress(len(samples) / RATE)
     return [(s["start"], s["end"], s["text"].strip()) for s in data.get("segments") or []
             if s.get("no_speech_prob", 0) < NO_SPEECH]
