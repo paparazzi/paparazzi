@@ -287,6 +287,10 @@
 #define IMU_MAG_PITOT_ID 50
 #endif
 
+#ifndef MAG_CALIB_GYRO_ID
+#define MAG_CALIB_GYRO_ID 51 ///< magnetometer corrected by mag_calib_gyro
+#endif
+
 /*
  * IDs of GPS sensors (message 10)
  */
