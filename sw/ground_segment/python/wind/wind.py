@@ -22,8 +22,9 @@
 Wind Tool: estimate the wind from the ground speed and the airspeed of a rotorcraft.
 
 The window shows, north up, the last 1000 ground speed vectors (blue dots, from ROTORCRAFT_FP)
-and the last 1000 airspeed vectors (red dots, AIR_DATA airspeed in the direction of the heading
-psi of ROTORCRAFT_FP). Drag the blue cloud with the mouse until it lies on the red one: the
+and the last 1000 airspeed vectors (red dots, AIR_DATA airspeed in the direction of the heading,
+the ZXY yaw of the attitude of ROTORCRAFT_FP: perpendicular to the wing span, also defined for
+tailsitters in forward flight). Drag the blue cloud with the mouse until it lies on the red one: the
 distance you dragged is the wind, shown at the bottom ("Wind = ... m/s from ..." in degrees).
 Circles every 5 m/s, up to 35 m/s.
 """
@@ -48,6 +49,19 @@ WIDTH = 300.0           # reference size of the speed circle area (pixels)
 BARH = 40.0             # reference height of the text bar below it (pixels)
 MAX_AIRSPEED = 35.0     # speed at the edge of the circle area (m/s)
 MSG_BUFFER_SIZE = 1000  # number of samples kept and drawn
+
+
+def heading_of_eulers(phi, theta, psi):
+    """Heading (rad) of the flight direction of a winged vehicle from its ZYX eulers (rad, as in
+    ROTORCRAFT_FP): the ZXY yaw, perpendicular to the wing span (body y axis). Unlike the ZYX psi,
+    it is defined at 90 deg pitch (tailsitters in forward flight); about the same at small angles."""
+    sphi, cphi = math.sin(phi), math.cos(phi)
+    stheta = math.sin(theta)
+    spsi, cpsi = math.sin(psi), math.cos(psi)
+    # elements (1, 0) and (1, 1) of the rotation matrix of the ZYX eulers (float_rmat_of_eulers_321)
+    r10 = sphi * stheta * cpsi - cphi * spsi
+    r11 = sphi * stheta * spsi + cphi * cpsi
+    return math.atan2(-r10, r11)
 
 
 class WindWidget(QtWidgets.QWidget):
@@ -82,18 +96,19 @@ class WindWidget(QtWidgets.QWidget):
         if msg.name == "ROTORCRAFT_FP":
             veast = float(msg['veast']) * 0.0000019
             vnorth = float(msg['vnorth']) * 0.0000019
-            psi = float(msg['psi']) * 0.0139882
-            self.msg_sig.emit(msg.name, (veast, vnorth, psi))
+            phi, theta, psi = (math.radians(float(msg[f]) * 0.0139882) for f in ('phi', 'theta', 'psi'))
+            heading = math.degrees(heading_of_eulers(phi, theta, psi))
+            self.msg_sig.emit(msg.name, (veast, vnorth, heading))
         elif msg.name == "AIR_DATA":
             self.msg_sig.emit(msg.name, (float(msg['airspeed']),))
 
     def add_sample(self, name, values):
         """Store one sample in the ring buffers (GUI thread) and redraw."""
         if name == "ROTORCRAFT_FP":
-            veast, vnorth, psi = values
+            veast, vnorth, heading = values
             self.ground_gs_x[self.count_gs] = veast
             self.ground_gs_y[self.count_gs] = vnorth
-            self.last_heading = psi
+            self.last_heading = heading
             self.count_gs = (self.count_gs + 1) % MSG_BUFFER_SIZE
             self.n_gs = min(self.n_gs + 1, MSG_BUFFER_SIZE)
         elif name == "AIR_DATA":
