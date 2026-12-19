@@ -4,6 +4,10 @@
   <doc>
     <description>
       Guidance controller for hybrid tailsitter vehicles
+
+      The ground server shows the attitude of the vehicles with this module in ZXY Euler angles:
+      their heading stays defined at 90 deg pitch. Override it with ATTITUDE_EULER_ORDER (ZXY or ZYX)
+      in the GCS section of the airframe.
     </description>
   </doc>
   <dep>
