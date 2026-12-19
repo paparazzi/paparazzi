@@ -59,6 +59,14 @@
  *   actuators this holds approximately. Axes without authority (zero row of B,
  *   or Wv_i = 0) are left out, and gamma is capped so that the strongest axis
  *   stays below WLS_MAX_AXIS_STRENGTH (float accuracy of the solver).
+ *   Because gamma follows the weakest axis, an axis with very small but
+ *   nonzero authority (e.g. a surface scheduled on airspeed^2 near hover)
+ *   drives gamma up to its cap: Wu and the preferred u then hardly matter, and
+ *   gamma changes with B. Give such an axis Wv_i = 0, or a B row of exactly 0,
+ *   when it should not set gamma.
+ * - r_j is a fixed scale, not necessarily the full span: with r_j = MAX_PPRZ
+ *   for all actuators (stabilization_indi), a motor spans 0..1 r_j but a servo
+ *   -1..1 r_j, so Wu_j is per half of the servo span.
  * - Only the ratios within Wv and within Wu matter: scaling all of Wv or all
  *   of Wu by the same factor does not change the solution.
  * - The share that actuator j takes of an axis i goes with

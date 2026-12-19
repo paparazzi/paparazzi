@@ -11,6 +11,10 @@
       to full deflection. Before, it was given per 1000 PPRZ units (9.6 times
       smaller): EFF_U_NORMALIZED has to be set to TRUE to confirm the new unit.
       sw/tools/control_effectiveness/indi_eff_u_normalized.py converts old airframe files.
+      The adaptive estimation (USE_ADAPTIVE) no longer has ADAPTIVE_MU: it adapts at the speed
+      of the old default ADAPTIVE_MU (0.001). An airframe that set another ADAPTIVE_MU now adapts
+      at a different speed (the update goes with ADAPTIVE_MU^2, so 100x faster than with 0.0001):
+      check the adaptation before enabling it in flight.
     </description>
 
     <configure name="INDI_OUTPUTS" default="4"/>
@@ -53,10 +57,10 @@
       <define name="ACT_IS_THRUSTER_X" value="{0,0,0,0}" description="1 for every actuator that is a thruster in the body-x direction"/>
       <define name="ACT_RATE_LIMIT" value="{9600,9600,9600,9600}" description="rate limit in PPRZ units per timestep (depends on control frequency)"/>
       <define name="ACT_PREF" value="{0.0, 0.0, 0.0, 0.0}" description="preferred (low energy) actuator value. Important when the system is over-determined!"/>
-      <define name="USE_ADAPTIVE" value="FALSE|TRUE" description="enable adaptive gains"/>
+      <define name="USE_ADAPTIVE" value="FALSE|TRUE" description="enable the adaptive estimation of G1 and G2 (adaptation speed: see the description)"/>
       <define name="WLS_PRIORITIES" value="{1000, 1000, 1, 100, 100}" description="WLS control objective priorities (Wv, per unit of each axis: rad/s2 or m/s2): roll, pitch, yaw, thrust_z, thrust_x"/>
-      <define name="WLS_WU" value="{1, 1, 1, 1}" description="WLS actuator cost (size of INDI_NUM_ACT); per PPRZ unit, or with WLS_NORMALIZE per fraction of the actuator range (MAX_PPRZ)"/>
-      <define name="WLS_NORMALIZE" value="FALSE|TRUE" description="use the normalized WLS cost function (see math/wls/wls_alloc.h): WLS_WU per fraction of the actuator range, and the weight on the control objective set in every step so that the weakest axis gets the tracking strength WLS_GAMMA_N. Only the ratios within WLS_PRIORITIES and within WLS_WU matter"/>
+      <define name="WLS_WU" value="{1, 1, 1, 1}" description="WLS actuator cost (size of INDI_NUM_ACT); per PPRZ unit, or with WLS_NORMALIZE per MAX_PPRZ (a motor's full range, half of a servo's)"/>
+      <define name="WLS_NORMALIZE" value="FALSE|TRUE" description="use the normalized WLS cost function (see math/wls/wls_alloc.h): WLS_WU per fraction of the actuator range, and the weight on the control objective set in every step so that the weakest axis gets the tracking strength WLS_GAMMA_N. Only the ratios within WLS_PRIORITIES and within WLS_WU matter. An axis with very small authority (e.g. scheduled on airspeed) sets the weight high: give it priority 0 if it should not"/>
       <define name="WLS_GAMMA_N" value="100." description="with WLS_NORMALIZE: tracking strength of the weakest axis; an unsaturated axis produces at least WLS_GAMMA_N^2/(1+WLS_GAMMA_N^2) of its command (100: 99.99 %)"/>
       <define name="RPM_FEEDBACK" value="FALSE" description="enable RPM feedback"/>
       <define name="ACT_FEEDBACK_ID" value="ABI_BROADCAST" description="listening for RPM feedback on this ABI id"/>

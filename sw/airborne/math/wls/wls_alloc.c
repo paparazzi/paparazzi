@@ -61,9 +61,11 @@ static void print_in_and_outputs(int n_c, int n_free, float **A_free_ptr, float 
 void send_wls_v(char *name, struct WLS_t *WLS_p, struct transport_tx *trans, struct link_device *dev)
 {
   uint8_t iter_temp = (uint8_t)WLS_p->iter;
+  // legacy: the fixed gamma_sq; normalized: the gamma of the last call (0 before the first one)
+  float gamma = WLS_p->normalize ? WLS_p->gamma : WLS_p->gamma_sq;
   pprz_msg_send_WLS_V(trans, dev, AC_ID,
                       strlen(name),name,
-                      &WLS_p->gamma,
+                      &gamma,
                       &iter_temp,
                       WLS_p->nv, WLS_p->v,
                       WLS_p->nv, WLS_p->Wv);

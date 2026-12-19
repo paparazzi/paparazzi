@@ -22,6 +22,9 @@
 Convert stabilization_indi airframe files to the control effectiveness per
 normalized command (STABILIZATION_INDI_EFF_U_NORMALIZED).
 
+This is a migration tool: remove it together with the EFF_U_NORMALIZED flag
+(and the #error in stabilization_indi.c) a few releases after its introduction.
+
 The control effectiveness of stabilization_indi used to be given per 1000 PPRZ
 units of command (INDI_G_SCALING). It is now given per normalized command, i.e.
 per MAX_PPRZ (9600): for a motor from 0 to full throttle, for a servo from

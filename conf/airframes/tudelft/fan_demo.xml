@@ -141,8 +141,9 @@
     <!-- first order actuator dynamics -->
     <define name="ACT_FREQ" value="{53.9, 53.9, 53.9, 53.9}"/>
 
-    <!-- Adaptive Learning Rate -->
-    <define name="USE_ADAPTIVE" value="TRUE"/>
+    <!-- Adaptive estimation: off until checked again, it adapts 100x faster than with the
+         old ADAPTIVE_MU 0.0001 of this airframe (see stabilization_indi.xml) -->
+    <define name="USE_ADAPTIVE" value="FALSE"/>
   </section>
 
   <section name="GUIDANCE_V" prefix="GUIDANCE_V_">
