@@ -750,6 +750,40 @@ let root_dir_of_build = fun real_id conf root_dir alive_md5sum ->
       fprintf stderr "Could not use the archived configuration %s: %s\n%!" archive (Printexc.to_string e);
       root_dir
 
+(** Whether the attitude of an A/C is shown in ZXY eulers rather than ZYX: for the vehicles that
+ * pitch 90 deg (tailsitters), whose ZYX heading is undefined there.
+ * ATTITUDE_EULER_ORDER (ZXY or ZYX) of the GCS section of the airframe if set, else ZXY if
+ * guidance_indi_hybrid_tailsitter is loaded in a target. [airframe_xml] is the airframe of the
+ * build, its modules are resolved as gen_aircraft does *)
+let tailsitter_module = "guidance_indi_hybrid_tailsitter"
+let eulers_zxy_of_airframe = fun ac_id airframe_xml ->
+  let order =
+    try
+      let af = Airframe.expand_includes ac_id airframe_xml in
+      let name_is = fun n x -> ExtXml.attrib_or_default x "name" "" = n in
+      let gcs = ExtXml.child af ~select:(name_is "GCS") "section" in
+      let d = ExtXml.child gcs ~select:(name_is "ATTITUDE_EULER_ORDER") "define" in
+      Some (String.uppercase_ascii (String.trim (ExtXml.attrib d "value")))
+    with _ -> None in
+  match order with
+  | Some "ZXY" -> true
+  | Some "ZYX" -> false
+  | _ ->
+    begin match order with
+    | Some o -> fprintf stderr "A/C %s: ATTITUDE_EULER_ORDER '%s' is not ZXY or ZYX, ignored\n%!" ac_id o
+    | None -> () end;
+    try
+      let config_by_target = Hashtbl.create 5 in
+      ignore (Aircraft.sort_airframe_by_target config_by_target (Some (Airframe.from_xml airframe_xml)));
+      Aircraft.resolve_modules_dep config_by_target "none" "";
+      Hashtbl.fold (fun _ c found ->
+        found || List.exists (fun (lt, m) -> lt <> Aircraft.Unloaded && m.Module.name = tailsitter_module)
+          c.Aircraft.modules) config_by_target false
+    with e ->
+      fprintf stderr "A/C %s: modules of the airframe not resolved (%s), attitude shown in ZYX eulers\n%!"
+        ac_id (Printexc.to_string e);
+      false
+
 let new_aircraft = fun get_alive_md5sum real_id ->
   let is_replayed, id, root_dir, conf_xml = replayed real_id in
   let conf = get_conf real_id id conf_xml in
@@ -777,6 +811,9 @@ let new_aircraft = fun get_alive_md5sum real_id ->
     check_md5sum real_id (get_alive_md5sum ()) aircraft_conf_dir;
 
   let ac = Aircraft_server.new_aircraft real_id ac_name xml_fp airframe_xml in
+  ac.eulers_zxy <- eulers_zxy_of_airframe id airframe_xml;
+  if ac.eulers_zxy then
+    printf "A/C %s: attitude shown in ZXY eulers (tailsitter)\n%!" ac_name;
   let update = fun () ->
     for i = 0 to Array.length ac.svinfo - 1 do
       ac.svinfo.(i).age <-  ac.svinfo.(i).age + 1;

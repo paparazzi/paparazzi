@@ -185,7 +185,8 @@ type aircraft = {
   mutable last_msg_date : float;
   mutable time_since_last_survey_msg : float;
   mutable dist_to_wp : float;
-  mutable ap_modes : string array option
+  mutable ap_modes : string array option;
+  mutable eulers_zxy : bool (* attitude shown as ZXY eulers (tailsitters), else ZYX *)
 }
 
 let max_nb_dl_setting_values = 256 (** indexed iwth an uint8 (messages.xml)  *)
@@ -216,7 +217,7 @@ let new_aircraft = fun id name fp airframe ->
     waypoints = Hashtbl.create 3; survey = None; last_msg_date = 0.; dist_to_wp = 0.;
     datalink_status = datalink_status_init (); link_status = Hashtbl.create 1;
     time_since_last_survey_msg = 1729.;
-    ap_modes = None
+    ap_modes = None; eulers_zxy = false
   }
 
 let modes_of_aircraft = fun ac ->
