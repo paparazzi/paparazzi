@@ -169,7 +169,17 @@ then
   then
     # only once: running install.sh again doesn't add the line again
     SOURCE_LINE="source $(pwd)/pprzEnv/bin/activate"
-    if grep -qxF "$SOURCE_LINE" ~/.bashrc 2>/dev/null
+    SOURCE_COUNT=$(grep -cxF "$SOURCE_LINE" ~/.bashrc 2>/dev/null) || SOURCE_COUNT=0
+    if [ "$SOURCE_COUNT" -gt 1 ]
+    then
+      # earlier runs added the line more than once: keep the first one
+      # (written back with cat, so a ~/.bashrc that is a symlink stays one, with its permissions)
+      BASHRC_TMP=$(mktemp)
+      SOURCE_LINE="$SOURCE_LINE" awk '$0 != ENVIRON["SOURCE_LINE"] || !seen++' ~/.bashrc > "$BASHRC_TMP"
+      cat "$BASHRC_TMP" > ~/.bashrc
+      rm -f "$BASHRC_TMP"
+      print_success "Virtual environment source already in ~/.bashrc, $((SOURCE_COUNT - 1)) duplicate line(s) removed"
+    elif [ "$SOURCE_COUNT" -eq 1 ]
     then
       print_success "Virtual environment source already in ~/.bashrc"
     else

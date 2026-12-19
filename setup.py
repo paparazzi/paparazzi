@@ -36,15 +36,16 @@ def run(args):
     cmd = [f'./{ENV_NAME}/bin/pip', 'install', '-r' , 'requirements.txt']
     result = subprocess.run(cmd, check=False)
     if result.returncode:
-        print("Failed to create venv!")
+        print("Failed to install requirements!")
         failed = True
     else:
-        print("venv successfully created.")
+        print("Requirements successfully installed.")
 
     cmd = ["git", "submodule", "update", "--init", "./sw/ext/pprzlink"]
     result = subprocess.run(cmd, check=False)
     if result.returncode:
         print("Failed to update submodule pprzlink!")
+        failed = True
 
     # installing pprzlink
     print("Installing pprzlink...")
