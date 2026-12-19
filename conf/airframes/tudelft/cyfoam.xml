@@ -78,11 +78,11 @@
   </section>
 
   <section name="ctrl_eff_scheduling" prefix="FWD_">
-    <!-- control effectiveness, scaled by INDI_G_SCALING (1000)-->
-    <define name="G1_ROLL"   value="{    0,     0, -13.0,  13.0}"/>
-    <define name="G1_PITCH"  value="{-12.0,  12.0,     0,     0}"/>
-    <define name="G1_YAW"    value="{-20.0, -20.0,   0.0,   0.0}"/>
-    <define name="G1_THRUST" value="{    0,     0,  -0.9,  -0.9}"/>
+    <!-- control effectiveness per normalized command (MAX_PPRZ) -->
+    <define name="G1_ROLL"   value="{    0,     0, -124.8, 124.8}"/>
+    <define name="G1_PITCH"  value="{-115.2, 115.2,     0,     0}"/>
+    <define name="G1_YAW"    value="{-192.0, -192.0,   0.0,   0.0}"/>
+    <define name="G1_THRUST" value="{    0,     0, -8.64, -8.64}"/>
   </section>
 
   <section name="STABILIZATION_ATTITUDE" prefix="STABILIZATION_ATTITUDE_">
@@ -96,11 +96,12 @@
   </section>
 
   <section name="STABILIZATION_ATTITUDE_INDI" prefix="STABILIZATION_INDI_">
-    <!-- control effectiveness, scaled by INDI_G_SCALING (1000)-->
-    <define name="G1_ROLL"   value="{   0,    0,  -13.3,  13.3}"/>
-    <define name="G1_PITCH"  value="{-2.1,  2.1,      0,     0}"/>
-    <define name="G1_YAW"    value="{-2.0, -2.0,    0.0,   0.0}"/>
-    <define name="G1_THRUST" value="{   0,    0,   -1.1,  -1.1}"/>
+    <define name="EFF_U_NORMALIZED" value="TRUE" description="G1, G2 per normalized command (MAX_PPRZ)"/>
+    <!-- control effectiveness per normalized command (MAX_PPRZ) -->
+    <define name="G1_ROLL"   value="{   0,    0, -127.68, 127.68}"/>
+    <define name="G1_PITCH"  value="{-20.16, 20.16,      0,     0}"/>
+    <define name="G1_YAW"    value="{-19.2, -19.2,    0.0,   0.0}"/>
+    <define name="G1_THRUST" value="{   0,    0, -10.56, -10.56}"/>
     <!--Counter torque effect of spinning up a rotor-->
     <define name="G2" value="{0, 0, 0, 0}"/>
 
@@ -125,7 +126,6 @@
 
     <!-- Adaptive Learning Rate -->
     <define name="USE_ADAPTIVE" value="FALSE"/>
-    <define name="ADAPTIVE_MU" value="0.0001"/>
   </section>
 
   <!-- Gains for vertical navigation -->
@@ -196,14 +196,14 @@
       </module>
 
       <module name="eff_scheduling_cyfoam">
-        <define name="SQUARED_ROLL_EFF" value="0.0018"/>
-        <define name="PITCH_EFF_AT_60" value="4.0"/>
-        <define name="YAW_EFF_AT_60" value="8.0"/>
+        <define name="SQUARED_ROLL_EFF" value="165.888"/>
+        <define name="PITCH_EFF_AT_60" value="38.4"/>
+        <define name="YAW_EFF_AT_60" value="76.8"/>
         <!--function of the form: A + B*airspeed^2-->
-        <define name="CE_PITCH_A" value="4.5"/>
-        <define name="CE_PITCH_B" value="0.01"/>
-        <define name="CE_YAW_A" value="5.631"/>
-        <define name="CE_YAW_B" value="0.0515"/>
+        <define name="CE_PITCH_A" value="43.2"/>
+        <define name="CE_PITCH_B" value="0.096"/>
+        <define name="CE_YAW_A" value="54.0576"/>
+        <define name="CE_YAW_B" value="0.4944"/>
       </module>
 
       <!--Switch advanced INDI scheduling functions on or off-->
@@ -291,7 +291,7 @@
       <configure name="GPS_BAUD" value="B115200"/>
     </module>
     <module name="stabilization" type="indi">
-      <define name="INDI_THRUST_ON_PITCH_EFF" value="23.0"/>
+      <define name="INDI_THRUST_ON_PITCH_EFF" value="220.8"/>
       <define name="WLS_N_U_MAX" value="4" />
       <define name="WLS_N_V_MAX" value="4" />
     </module>

@@ -167,11 +167,12 @@
   </section>
 
   <section name="STABILIZATION_ATTITUDE_INDI" prefix="STABILIZATION_INDI_">
-    <!-- control effectiveness, scaled by INDI_G_SCALING (1000)-->
+    <define name="EFF_U_NORMALIZED" value="TRUE" description="G1, G2 per normalized command (MAX_PPRZ)"/>
+    <!-- control effectiveness per normalized command (MAX_PPRZ) -->
     <define name="G1_ROLL"   value="{   0,    0,       0}"/>
-    <define name="G1_PITCH"  value="{-8.79,   8.79,    0}"/>
-    <define name="G1_YAW"    value="{-15.97,  -15.97,    0}"/>
-    <define name="G1_THRUST" value="{    0,   0,    -1.8}"/>
+    <define name="G1_PITCH"  value="{-84.384, 84.384,    0}"/>
+    <define name="G1_YAW"    value="{-153.312, -153.312,    0}"/>
+    <define name="G1_THRUST" value="{    0,   0,  -17.28}"/>
     <!--Counter torque effect of spinning up a rotor-->
     <define name="G2" value="{0, 0, 0}"/>
 
@@ -196,7 +197,6 @@
 
     <!-- Adaptive Learning Rate -->
     <define name="USE_ADAPTIVE" value="FALSE"/>
-    <define name="ADAPTIVE_MU" value="0.0001"/>
   </section>
 
   <section name="STABILIZATION_ATTITUDE" prefix="STABILIZATION_ATTITUDE_">
@@ -210,11 +210,11 @@
   </section>
 
   <section name="ctrl_eff_scheduling" prefix="FWD_">
-    <!-- control effectiveness, scaled by INDI_G_SCALING (1000)-->
+    <!-- control effectiveness per normalized command (MAX_PPRZ) -->
     <define name="G1_ROLL"   value="{    0,     0,    0}"/>
-    <define name="G1_PITCH"  value="{-8.79,  8.79,    0}"/>
-    <define name="G1_YAW"    value="{-15.97,  -15.97,    0}"/>
-    <define name="G1_THRUST" value="{    0,     0, -0.7}"/>
+    <define name="G1_PITCH"  value="{-84.384, 84.384,    0}"/>
+    <define name="G1_YAW"    value="{-153.312, -153.312,    0}"/>
+    <define name="G1_THRUST" value="{    0,     0, -6.72}"/>
   </section>
 
   <section name="GUIDANCE_V" prefix="GUIDANCE_V_">

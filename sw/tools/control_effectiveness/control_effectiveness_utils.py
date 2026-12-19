@@ -353,6 +353,10 @@ def print_results(conf, var, output):
     print("\nAdd the following lines to your airframe file:\n")
     for d in disp:
         name = d['name']
+        value = value_or_default('value', d, None)
+        if value is not None:
+            print(f'<define name="{name}" value="{value}"/>')
+            continue
         coef = value_or_default('coef', d, None)
         matrix = value_or_default('matrix', d, None)
         scaling = value_or_default('scaling', d, 1.)
@@ -392,8 +396,8 @@ def print_results(conf, var, output):
 def fit_axis(x, y, name, verbose=True):
     c = np.linalg.lstsq(x, y, rcond=None)
     if verbose:
-        print("Fit axis", name)
-        print(c[0]*1000)
+        print("Fit axis", name, "(per normalized command, MAX_PPRZ)")
+        print(c[0]*9600)
     res = np.sum(np.square(x @ c[0] - y)) # Recomputed residual manually (not computed when matrix is rank-deficient)
     return c[0],np.sqrt(res)/len(y)
 

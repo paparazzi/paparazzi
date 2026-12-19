@@ -5,7 +5,10 @@
 of the Nederdrone.
 
 If instead using online adaptation is an option, be sure to
-not use this module at the same time!</description>
+not use this module at the same time!
+
+The forward flight effectiveness STABILIZATION_INDI_G1_ROLL_FWD, G1_PITCH_FWD, G1_YAW_FWD and G1_THRUST_FWD
+is given per normalized command (per MAX_PPRZ), like G1 and G2 of stabilization_indi.</description>
   </doc>
   <settings>
     <dl_settings>

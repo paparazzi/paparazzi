@@ -168,12 +168,12 @@
   </section>
 
   <section name="CTRL_EFF_SCHEDULING" prefix="FWD_">
-    <!-- control effectiveness, scaled by INDI_G_SCALING (1000)-->
+    <!-- control effectiveness per normalized command (MAX_PPRZ) -->
     <define name="G1" type="matrix">
-      <field name="ROLL"   value="{    0,     0, -13.0,  13.0}"/>
-      <field name="PITCH"  value="{-12.0,  12.0,     0,     0}"/>
-      <field name="YAW"    value="{-20.0, -20.0,   0.0,   0.0}"/>
-      <field name="THRUST" value="{    0,     0,  -0.9,  -0.9}"/>
+      <field name="ROLL"   value="{    0,     0, -124.8, 124.8}"/>
+      <field name="PITCH"  value="{-115.2, 115.2,     0,     0}"/>
+      <field name="YAW"    value="{-192.0, -192.0,   0.0,   0.0}"/>
+      <field name="THRUST" value="{    0,     0, -8.64, -8.64}"/>
     </define>
   </section>
 
@@ -188,12 +188,13 @@
   </section>
 
   <section name="STABILIZATION_ATTITUDE_INDI" prefix="STABILIZATION_INDI_">
-    <!-- control effectiveness, scaled by INDI_G_SCALING (1000)-->
+    <define name="EFF_U_NORMALIZED" value="TRUE" description="G1, G2 per normalized command (MAX_PPRZ)"/>
+    <!-- control effectiveness per normalized command (MAX_PPRZ) -->
     <define name="G1" type="matrix">
-      <field name="ROLL"   value="{   0,    0,  -13.3,  13.3}"/>
-      <field name="PITCH"  value="{-2.1,  2.1,      0,     0}"/>
-      <field name="YAW"    value="{-2.0, -2.0,    0.0,   0.0}"/>
-      <field name="THRUST" value="{   0,    0,   -1.1,  -1.1}"/>
+      <field name="ROLL"   value="{   0,    0, -127.68, 127.68}"/>
+      <field name="PITCH"  value="{-20.16, 20.16,      0,     0}"/>
+      <field name="YAW"    value="{-19.2, -19.2,    0.0,   0.0}"/>
+      <field name="THRUST" value="{   0,    0, -10.56, -10.56}"/>
     </define>
     <!--Counter torque effect of spinning up a rotor-->
     <define name="G2" value="{0, 0, 0, 0}"/>
@@ -219,7 +220,6 @@
 
     <!-- Adaptive Learning Rate -->
     <define name="USE_ADAPTIVE" value="FALSE"/>
-    <define name="ADAPTIVE_MU" value="0.0001"/>
   </section>
 
   <!-- Gains for vertical navigation -->
@@ -248,14 +248,14 @@
     <define name="FE_LIFT_A_AS" value="0.0008"/>
     <define name="FE_LIFT_B_AS" value="0.00009"/>
     <!-- Efficiency scheduling -->
-    <define name="SQUARED_ROLL_EFF" value="0.0018"/>
-    <define name="PITCH_EFF_AT_60" value="4.0"/>
-    <define name="YAW_EFF_AT_60" value="8.0"/>
+    <define name="SQUARED_ROLL_EFF" value="165.888"/>
+    <define name="PITCH_EFF_AT_60" value="38.4"/>
+    <define name="YAW_EFF_AT_60" value="76.8"/>
     <!--function of the form: A + B*airspeed^2-->
-    <define name="CE_PITCH_A" value="2.4169"/>
-    <define name="CE_PITCH_B" value="0.0307"/>
-    <define name="CE_YAW_A" value="5.631"/>
-    <define name="CE_YAW_B" value="0.0515"/>
+    <define name="CE_PITCH_A" value="23.20224"/>
+    <define name="CE_PITCH_B" value="0.29472"/>
+    <define name="CE_YAW_A" value="54.0576"/>
+    <define name="CE_YAW_B" value="0.4944"/>
   </section>
 
   <section name="NAV">
