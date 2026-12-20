@@ -98,14 +98,17 @@ PRINT_CONFIG_VAR(GROUND_DETECT_SPECIFIC_THRUST_THRESHOLD)
 #endif
 PRINT_CONFIG_VAR(GROUND_DETECT_VERTICAL_SPEED_THRESHOLD)
 
+/* Absolute filtered vertical acceleration below which the vehicle is considered still [m/s2] */
 #ifndef GROUND_DETECT_VERTICAL_ACCEL_THRESHOLD
-#define GROUND_DETECT_VERTICAL_ACCEL_THRESHOLD -3.0
+#define GROUND_DETECT_VERTICAL_ACCEL_THRESHOLD 2.0
 #endif
 PRINT_CONFIG_VAR(GROUND_DETECT_VERTICAL_ACCEL_THRESHOLD)
 
 #ifndef GROUND_DETECT_COUNTER_TRIGGER
 #define GROUND_DETECT_COUNTER_TRIGGER 5
 #endif
+PRINT_CONFIG_VAR(GROUND_DETECT_COUNTER_TRIGGER)
+PRINT_CONFIG_VAR(GROUND_DETECT_NUM_TRIGGERS)
 
 // Cutoff frequency of accelerometer filter in Hz
 #ifndef GROUND_DETECT_FILT_FREQ
@@ -114,10 +117,10 @@ PRINT_CONFIG_VAR(GROUND_DETECT_VERTICAL_ACCEL_THRESHOLD)
 
 bool disarm_on_not_in_flight = false;
 
-int32_t counter = 0;
-bool ground_detected = false;
+static int32_t counter = 0;
+static bool ground_detected = false;
 
-bool reverse_thrust = false;
+static bool reverse_thrust = false;
 
 union ground_detect_bitmask_t ground_detect_status;
 struct ground_detect_values_t ground_detect_values;
