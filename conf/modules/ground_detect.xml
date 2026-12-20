@@ -3,18 +3,27 @@
   <doc>
     <description>
       Ground detection module to detect ground.
+      Ground is detected when at least GROUND_DETECT_NUM_TRIGGERS of the enabled triggers
+      (vertical speed, specific thrust, filtered vertical acceleration, AGL distance, force sensor)
+      are active for more than GROUND_DETECT_COUNTER_TRIGGER consecutive periodic calls (50 Hz).
+      The vertical speed and acceleration triggers are always enabled, the others only when configured.
     </description>
-    <define name="GROUND_DETECT_USE_INDI_THRUST" value="1" description="Use INDI thrust less than 50 percent as detection"/>
-    <define name="GROUND_DETECT_SPECIFIC_THRUST_THRESHOLD" value="-5.0" description="[m/s2] positive down"/>
+    <define name="GROUND_DETECT_NUM_TRIGGERS" value="3" description="Number of active triggers needed to detect ground"/>
+    <define name="GROUND_DETECT_COUNTER_TRIGGER" value="5" description="Number of consecutive periodic calls (50 Hz) the triggers must be active to accept ground detection"/>
 
-    <define name="GROUND_DETECT_USE_AGL_DIST" value="0" description="Use agl_dist_filtered"/>
+    <define name="GROUND_DETECT_VERTICAL_SPEED_THRESHOLD" value="0.1" description="Absolute vertical speed below which the speed trigger is active [m/s]"/>
+    <define name="GROUND_DETECT_VERTICAL_ACCEL_THRESHOLD" value="2.0" description="Absolute filtered vertical acceleration below which the acceleration trigger is active, positive [m/s2]"/>
+    <define name="GROUND_DETECT_FILT_FREQ" value="5.0" description="Cutoff frequency of the vertical acceleration low pass filter [Hz]"/>
+
+    <define name="GROUND_DETECT_USE_INDI_THRUST" value="0" description="Use the INDI specific thrust estimate as trigger (multicopters only)"/>
+    <define name="GROUND_DETECT_SPECIFIC_THRUST_THRESHOLD" value="-5.0" description="Specific thrust down above which the thrust trigger is active [m/s2], positive down"/>
+
+    <define name="GROUND_DETECT_USE_AGL_DIST" value="0" description="Use agl_dist_value_filtered as trigger"/>
     <define name="GROUND_DETECT_AGL_MIN_VALUE" value="0.1" description="AGL value low enough to be used as ground detection [m]"/>
 
     <define name="GROUND_DETECT_USE_FORCE_SENSOR" value="0" description="Use FORCE_SENSOR ABI for ground detection"/>
     <define name="GROUND_DETECT_FORCE_SENSOR_THRESHOLD" value="100000" description="Threshold on filtered force sensor value to detect ground"/>
     <define name="GROUND_DETECT_FORCE_SENSOR_MEDIAN_FILT_SIZE" value="3" description="Median filter size for force sensor processing"/>
-
-    <define name="GROUND_DETECT_COUNTER_TRIGGER" value="10" description="Number of times a trigger must be valid to accept ground detection."/>
   </doc>
   <settings>
     <dl_settings>
@@ -39,7 +48,7 @@
       </description>
       <field name="ground_detected" type="uint8" values="FALSE|TRUE">Bool whether ground is detected or not</field>
       <field name="speed_down" type="float" unit="m/s">Vertical speed in NED frame</field>
-      <field name="spec_thrust_down" type="float" unit="N">Specific thrust down</field>
+      <field name="spec_thrust_down" type="float" unit="m/s^2">Specific thrust down</field>
       <field name="accel_filt_down" type="float" unit="m/s^2">Filtered vertical acceleration</field>
       <field name="agl_dist_filt" type="float" unit="m">Filtered AGL distance</field>
       <field name="force_sensor" type="int32[]">Measurement of a force sensor</field>
