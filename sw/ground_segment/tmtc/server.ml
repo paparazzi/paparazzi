@@ -1020,13 +1020,24 @@ let send_config = fun http _asker args ->
     and settings = prefix ("var" // "aircrafts" // ac_name // "settings.xml") in
     let col = try Xml.attrib conf "gui_color" with _ -> new_color () in
     let ac_name = try Xml.attrib conf "name" with _ -> "" in
-    [ "ac_id", PprzLink.String real_id;
-      "flight_plan", PprzLink.String fp;
-      "airframe", PprzLink.String af;
-      "radio", PprzLink.String rc;
-      "settings", PprzLink.String settings;
-      "default_gui_color", PprzLink.String col;
-      "ac_name", PprzLink.String ac_name ]
+    let values =
+      [ "ac_id", PprzLink.String real_id;
+        "flight_plan", PprzLink.String fp;
+        "airframe", PprzLink.String af;
+        "radio", PprzLink.String rc;
+        "settings", PprzLink.String settings;
+        "default_gui_color", PprzLink.String col;
+        "ac_name", PprzLink.String ac_name ] in
+    (* the order of the eulers of the attitude shown (see eulers_zxy_of_airframe), for the GCS that
+     * read it from the telemetry; not in the CONFIG of older message definitions *)
+    if List.mem_assoc "attitude_euler_order" (snd (Ground_Pprz.message_of_name "CONFIG")).PprzLink.fields then
+      let eulers_zxy =
+        try (Hashtbl.find aircrafts real_id).eulers_zxy with Not_found ->
+          (* not registered yet: the airframe of the CONFIG *)
+          let af_file = Env.paparazzi_home // root_dir // "conf" // ExtXml.attrib conf "airframe" in
+          try eulers_zxy_of_airframe ac_id (ExtXml.parse_file af_file) with _ -> false in
+      values @ [ "attitude_euler_order", PprzLink.String (if eulers_zxy then "ZXY" else "ZYX") ]
+    else values
   with
       Not_found ->
         failwith (sprintf "ground UNKNOWN %s" real_id)
