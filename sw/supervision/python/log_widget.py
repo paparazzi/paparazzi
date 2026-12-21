@@ -588,6 +588,7 @@ class LogWidget(QWidget, Ui_LogWidget):
         # moving the files to the logs folder (a copy when on another disk, e.g. a shared folder) and syncing
         # the SD card take seconds: in a thread, the Center stays usable
         stderr, delete = self.stderr, self.delete_after_check.isChecked()
+        template = self.output_edit.text()      # read here: widgets only in the GUI thread
         self.storing = True
         self.status_label.setText(f"Storing {os.path.basename(path)}...")
         self.update_buttons()
@@ -596,7 +597,7 @@ class LogWidget(QWidget, Ui_LogWidget):
             result, error = None, ""
             try:
                 key = self.key_of(path)     # before it is deleted
-                record = self.store_result(path, stderr)
+                record = self.store_result(path, stderr, template)
                 result = (key, record)
                 if delete and record.get("frames", 0) > 0:
                     if record.get("conf") != "md5-conf" and not record.get("tlm"):
@@ -631,9 +632,9 @@ class LogWidget(QWidget, Ui_LogWidget):
         self.update_row(path)
         self.extract_next()
 
-    def store_result(self, path, stderr):
-        """Move the files produced by sd2log to the output folder; returns the record of the log (in a thread: the
-        state is changed by handle_stored)"""
+    def store_result(self, path, stderr, template):
+        """Move the files produced by sd2log to the output folder (template: the text of the output field); returns
+        the record of the log (in a thread: the state is changed by handle_stored, no widget is read)"""
         result = None
         definitions = "Build configuration found (md5 of the ALIVE message)"
         for line in stderr.splitlines():
@@ -651,7 +652,7 @@ class LogWidget(QWidget, Ui_LogWidget):
         ac_id, duration = self.read_data(data_tmp)
         ac = self.conf[ac_id] if self.conf is not None and ac_id is not None else None
         aircraft = ac.name if ac else (f"ac_{ac_id}" if ac_id is not None else "unknown")
-        out = self.output_folder(basename, ac_id if ac_id is not None else 0, aircraft)
+        out = self.output_folder(basename, ac_id if ac_id is not None else 0, aircraft, template)
         os.makedirs(out, exist_ok=True)
         files = []
         for ext in extensions:
@@ -695,9 +696,9 @@ class LogWidget(QWidget, Ui_LogWidget):
         duration = float(last[0]) - float(first[0]) if first and last else None
         return ac_id, duration
 
-    def output_folder(self, basename, ac_id, aircraft):
-        """Output folder with the tags filled in for a log"""
-        out = os.path.expandvars(self.output_edit.text())
+    def output_folder(self, basename, ac_id, aircraft, template=None):
+        """Output folder with the tags filled in for a log (template: the output field, read when None)"""
+        out = os.path.expandvars(self.output_edit.text() if template is None else template)
         m = re.match(r'(\d{2})_(\d{2})_(\d{2})__(\d{2})_(\d{2})_(\d{2})', basename)
         values = dict(zip(DATE_TAGS, m.groups())) if m else {tag: "00" for tag in DATE_TAGS}
         values["AIRCRAFT"] = re.sub(r' \(\d+\)$', "", aircraft)
