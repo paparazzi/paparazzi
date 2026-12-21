@@ -1,0 +1,105 @@
+<!DOCTYPE module SYSTEM "module.dtd">
+
+<module name="mag_calib_gyro" dir="calibration" task="sensors">
+  <doc>
+    <description>
+      Gyro-aided online magnetometer calibration.
+
+      Estimates the calibration of the IMU module in flight: neutral, scale_f, the battery current
+      compensation (current_scale) and the rotation of the magnetometer, with the gyro bias. The
+      earth field only turns with the vehicle in the body frame, as the gyros measure, so no
+      attitude or heading of the estimator is used and no calibration dance is needed: turns and
+      the roll and pitch of a normal flight are enough (rotations about two axes).
+
+      The filter corrects the calibration the IMU module has: it needs a rough calibration, with
+      offsets up to about 30% of the field and the scales of the axes within about 50% of each
+      other (the overall scale may be anything, e.g. a driver without a calibration). It follows
+      changes of the IMU calibration made elsewhere (e.g. the body to IMU settings). Its estimate is
+      in the MAG_CALIB_GYRO message, in the units of the airframe IMU_MAG_CALIB struct (with the
+      rotation as body_to_sensor_f, imu to sensor eulers). The apply setting sets it in the IMU
+      module (estimators see it at once) once it has converged (uncertainties below the CONV_
+      thresholds), else it does nothing. It keeps the overall scale of the IMU calibration, which
+      the gyro doesn't give, so the field strength of the airframe stays valid. To keep the
+      calibration, put it in the airframe (or use sw/tools/calibration/calibrate_mag_gyro.py on
+      the flight log for the same calibration offline).
+
+      Without MAG_ID, it calibrates the first magnetometer of the IMU module that sends: with more
+      than one (e.g. an internal and an external one), set MAG_ID to the one the estimator uses.
+
+      With SEND_MAG, the corrected magnetometer is also sent continuously with the ABI id
+      MAG_CALIB_GYRO_ID: set the magnetometer id of the estimator to it to use the calibration
+      while it is estimated. An estimator that takes any magnetometer (ABI_BROADCAST) then gets
+      both the IMU magnetometer and the corrected one: set its id.
+
+      In the FLIGHT mode (default), it runs in flight above MIN_HEIGHT (the field is often
+      disturbed near the takeoff spot); in the ALWAYS mode also on the ground, e.g. to calibrate
+      by turning the vehicle by hand about two axes.
+    </description>
+    <section name="MAG_CALIB_GYRO" prefix="MAG_CALIB_GYRO_">
+      <define name="MAG_ID" value="ABI_BROADCAST" description="ABI id of the magnetometer to calibrate (default: the first one of the IMU module)"/>
+      <define name="GYRO_ID" value="ABI_BROADCAST" description="ABI id of the gyro (default: the first one)"/>
+      <define name="MODE" value="MAG_CALIB_GYRO_MODE_FLIGHT" description="when it runs: MAG_CALIB_GYRO_MODE_OFF, _FLIGHT (in flight above MIN_HEIGHT) or _ALWAYS"/>
+      <define name="MIN_HEIGHT" value="5." unit="m" description="minimum height above the local origin in the FLIGHT mode"/>
+      <define name="SEND_MAG" value="FALSE|TRUE" description="send the corrected magnetometer on ABI with MAG_CALIB_GYRO_ID"/>
+      <define name="USE_GYRO_INT" value="TRUE|FALSE" description="integrate the gyro integrals of the IMU (IMU_GYRO_INT) instead of the gyro samples (default: TRUE when IMU_INTEGRATION is)"/>
+      <define name="Q_FIELD" value="1e-6" description="random walk of the field in the body frame (unit^2/s): gyro errors"/>
+      <define name="Q_BIAS" value="1e-9" description="random walk of the gyro bias ((rad/s)^2/s)"/>
+      <define name="Q_CAL" value="1e-9" description="random walk of the calibration (per s), lets it follow slow changes"/>
+      <define name="R_MAG" value="1.6e-3" description="measurement noise variance (unit field^2), including the errors of the model"/>
+      <define name="R_NORM" value="1e-4" description="variance of the unit field norm pseudo-measurement"/>
+      <define name="CHI2_GATE" value="25" description="reject samples with a normalized innovation (chi2, 3 degrees of freedom) above this"/>
+      <define name="NORM_GATE" value="0.15" description="reject samples with a field norm off by more than this"/>
+      <define name="STD0_OFFSET" value="0.1" description="initial uncertainty of the offset (unit field)"/>
+      <define name="STD0_SCALE" value="0.1" description="initial uncertainty of the scale (relative)"/>
+      <define name="STD0_ROT" value="0.1" description="initial uncertainty of the rotation (rad)"/>
+      <define name="STD0_CURRENT" value="0.1" description="initial uncertainty of the current coefficient (unit field per 100 A)"/>
+      <define name="CONV_OFFSET" value="0.01" description="converged status: offset uncertainty below (unit field)"/>
+      <define name="CONV_ROT" value="0.0087" description="converged status: rotation uncertainty below (rad)"/>
+      <define name="CONV_SCALE" value="0.01" description="converged status: scale uncertainty below (relative)"/>
+    </section>
+  </doc>
+  <settings>
+    <dl_settings>
+      <dl_settings NAME="MagCalibGyro">
+        <dl_setting var="mag_calib_gyro.mode" min="0" step="1" max="2" values="OFF|FLIGHT|ALWAYS" shortname="mode"/>
+        <dl_setting var="mag_calib_gyro.min_height" min="0" step="1" max="50" unit="m" shortname="min height"/>
+        <dl_setting var="mag_calib_gyro.apply" min="0" step="1" max="1" values="FALSE|TRUE" shortname="apply to IMU"/>
+        <dl_setting var="mag_calib_gyro.reset" min="0" step="1" max="1" values="FALSE|TRUE" shortname="reset"/>
+      </dl_settings>
+    </dl_settings>
+  </settings>
+  <dep>
+    <depends>imu_common,electrical</depends>
+  </dep>
+  <header>
+    <file name="mag_calib_gyro.h"/>
+  </header>
+  <init fun="mag_calib_gyro_init()"/>
+  <periodic fun="mag_calib_gyro_periodic()" freq="10." autorun="TRUE"/>
+  <messages>
+    <message name="MAG_CALIB_GYRO">
+      <field name="mag_id" type="uint8">ABI id of the magnetometer</field>
+      <field name="status" type="uint8" values="OFF|WAITING|RUNNING|CONVERGED">Status of the filter</field>
+      <field name="updates" type="uint32">Accepted measurements</field>
+      <field name="rejected" type="uint32">Rejected measurements (field norm or innovation gate)</field>
+      <field name="neutral" type="float[3]">Estimated neutral (raw units)</field>
+      <field name="scale_f" type="float[3]">Estimated scale_f</field>
+      <field name="current_scale" type="float[3]">Estimated current_scale (raw units per A)</field>
+      <field name="body_to_sensor_f" type="float[3]" unit="rad" alt_unit="deg" alt_unit_coef="57.29578">Estimated imu to magnetometer eulers</field>
+      <field name="gyro_bias" type="float[3]" unit="rad/s" alt_unit="deg/s" alt_unit_coef="57.29578">Estimated gyro bias</field>
+      <field name="std_offset" type="float">Largest 1-sigma of the offset (unit field)</field>
+      <field name="std_rot" type="float" unit="rad" alt_unit="deg" alt_unit_coef="57.29578">Largest 1-sigma of the rotation</field>
+      <field name="std_scale" type="float">Largest 1-sigma of the scale (relative)</field>
+      <field name="residual" type="float">RMS of the innovation (unit field)</field>
+    </message>
+  </messages>
+  <makefile target="ap|nps">
+    <file name="mag_calib_gyro.c"/>
+    <file name="mag_calib_gyro_ekf.c"/>
+    <test firmware="rotorcraft">
+      <define name="DOWNLINK_TRANSPORT" value="pprz_tp"/>
+      <define name="DOWNLINK_DEVICE" value="uart0"/>
+      <define name="USE_UART0"/>
+    </test>
+  </makefile>
+</module>
