@@ -17,9 +17,14 @@
       changes of the IMU calibration made elsewhere (e.g. the body to IMU settings). Its estimate is
       in the MAG_CALIB_GYRO message, in the units of the airframe IMU_MAG_CALIB struct (with the
       rotation as body_to_sensor_f, imu to sensor eulers). The apply setting sets it in the IMU
-      module (estimators see it at once); to keep it, put it in the airframe (or use
-      sw/tools/calibration/calibrate_mag_gyro.py on the flight log for the same calibration
-      offline).
+      module (estimators see it at once) once it has converged (uncertainties below the CONV_
+      thresholds), else it does nothing. It keeps the overall scale of the IMU calibration, which
+      the gyro doesn't give, so the field strength of the airframe stays valid. To keep the
+      calibration, put it in the airframe (or use sw/tools/calibration/calibrate_mag_gyro.py on
+      the flight log for the same calibration offline).
+
+      Without MAG_ID, it calibrates the first magnetometer of the IMU module that sends: with more
+      than one (e.g. an internal and an external one), set MAG_ID to the one the estimator uses.
 
       With SEND_MAG, the corrected magnetometer is also sent continuously with the ABI id
       MAG_CALIB_GYRO_ID: set the magnetometer id of the estimator to it to use the calibration
@@ -31,7 +36,7 @@
       by turning the vehicle by hand about two axes.
     </description>
     <section name="MAG_CALIB_GYRO" prefix="MAG_CALIB_GYRO_">
-      <define name="MAG_ID" value="ABI_BROADCAST" description="ABI id of the magnetometer to calibrate (default: the first one)"/>
+      <define name="MAG_ID" value="ABI_BROADCAST" description="ABI id of the magnetometer to calibrate (default: the first one of the IMU module)"/>
       <define name="GYRO_ID" value="ABI_BROADCAST" description="ABI id of the gyro (default: the first one)"/>
       <define name="MODE" value="MAG_CALIB_GYRO_MODE_FLIGHT" description="when it runs: MAG_CALIB_GYRO_MODE_OFF, _FLIGHT (in flight above MIN_HEIGHT) or _ALWAYS"/>
       <define name="MIN_HEIGHT" value="5." unit="m" description="minimum height above the local origin in the FLIGHT mode"/>

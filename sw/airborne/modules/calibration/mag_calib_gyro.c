@@ -197,17 +197,22 @@ static void mag_calib_gyro_set_imu(void)
   }
   struct MagCalibGyroCal est;
   mag_calib_gyro_ekf_calibration(&mag_calib_gyro.ekf, &mag_calib_gyro.params, &mag_calib_gyro.cal0, &est);
+  // The gyro doesn't give the overall scale of the calibration (the filter takes a unit field in
+  // its input): keep the overall scale of the IMU calibration, so that its field strength stays
+  // valid and the estimators see no jump of the field strength (ins_ekf2 would learn it as a bias)
+  const struct FloatVect3 *s0 = &mag_calib_gyro.cal0.scale;
+  float keep = (s0->x / est.scale.x + s0->y / est.scale.y + s0->z / est.scale.z) / 3.f;
+  if (!(keep > 0.f && keep < 1e6f)) {
+    keep = 1.f;
+  }
   VECT3_ASSIGN(mag->neutral, lroundf(est.neutral.x), lroundf(est.neutral.y), lroundf(est.neutral.z));
-  VECT3_SMUL(mag->scale_f, est.scale, (float)(1 << INT32_MAG_FRAC));
+  VECT3_SMUL(mag->scale_f, est.scale, keep * (float)(1 << INT32_MAG_FRAC));
   VECT3_COPY(mag->current_scale, est.current_scale);
   RMAT_BFP_OF_REAL(mag->body_to_sensor, est.body_to_sensor);
   mag->calibrated.neutral = true;
   mag->calibrated.scale_f = true;
   mag->calibrated.current = true;
   mag->calibrated.rotation = true;
-  // the field is 1 where it was estimated, field strength there unknown: estimators use their
-  // reference (ins_ekf2: the world magnetic model at the origin)
-  mag->strength = 0.f;
   // the calibration now in the IMU (rounded), corrections relative to it
   struct MagCalibGyroCal set;
   read_imu_cal(mag, &set);
@@ -288,6 +293,9 @@ static void mag_cb(uint8_t sender_id, uint32_t stamp, struct Int32Vect3 *mag)
     return;   // our own output
   }
   if (mag_calib_gyro.mag_id == ABI_BROADCAST) {
+    if (imu_get_mag(sender_id, false) == NULL) {
+      return;   // not a magnetometer of the IMU module, e.g. the output of a filter
+    }
     mag_calib_gyro.mag_id = sender_id;
   } else if (sender_id != mag_calib_gyro.mag_id) {
     return;
@@ -422,9 +430,18 @@ void mag_calib_gyro_periodic(void)
     mag_calib_gyro.status = MAG_CALIB_GYRO_STATUS_OFF;
     return;
   }
+  // converged: uncertainties below the thresholds, also when the filter stopped (e.g. after landing)
+  bool conv = true;
+  for (int i = 0; i < 3; i++) {
+    conv &= mag_calib_gyro_ekf_std(&mag_calib_gyro.ekf, MCG_DN + i) < MAG_CALIB_GYRO_CONV_OFFSET;
+    conv &= mag_calib_gyro_ekf_std(&mag_calib_gyro.ekf, MCG_RHO + i) < MAG_CALIB_GYRO_CONV_ROT;
+    conv &= mag_calib_gyro_ekf_std(&mag_calib_gyro.ekf, MCG_SIG + i) < MAG_CALIB_GYRO_CONV_SCALE;
+  }
   if (mag_calib_gyro.apply) {
     mag_calib_gyro.apply = false;
-    mag_calib_gyro_set_imu();
+    if (conv) {
+      mag_calib_gyro_set_imu();   // an estimate that hasn't converged is not applied
+    }
   }
   mag_calib_gyro_ekf_calibration(&mag_calib_gyro.ekf, &mag_calib_gyro.params, &mag_calib_gyro.cal0,
                                  &mag_calib_gyro.cal);
@@ -434,12 +451,6 @@ void mag_calib_gyro_periodic(void)
   } else if (!mag_calib_gyro_running() || !mag_calib_gyro.ekf.started) {
     mag_calib_gyro.status = MAG_CALIB_GYRO_STATUS_WAITING;
   } else {
-    bool conv = true;
-    for (int i = 0; i < 3; i++) {
-      conv &= mag_calib_gyro_ekf_std(&mag_calib_gyro.ekf, MCG_DN + i) < MAG_CALIB_GYRO_CONV_OFFSET;
-      conv &= mag_calib_gyro_ekf_std(&mag_calib_gyro.ekf, MCG_RHO + i) < MAG_CALIB_GYRO_CONV_ROT;
-      conv &= mag_calib_gyro_ekf_std(&mag_calib_gyro.ekf, MCG_SIG + i) < MAG_CALIB_GYRO_CONV_SCALE;
-    }
     mag_calib_gyro.status = conv ? MAG_CALIB_GYRO_STATUS_CONVERGED : MAG_CALIB_GYRO_STATUS_RUNNING;
   }
 }

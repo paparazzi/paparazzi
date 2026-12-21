@@ -139,9 +139,11 @@ can't. Two ways:
 
 + Online, with the ``mag_calib_gyro`` module: it estimates the same calibration in flight, on top of the
   calibration the airframe has. Its estimate is in the ``MAG_CALIB_GYRO`` message; the *apply to IMU*
-  setting sets it in the IMU module, and
+  setting sets it in the IMU module once it has converged (keeping the overall scale and the field
+  strength of the calibration the IMU has), and
   ``sw/tools/calibration/calibrate_mag_gyro.py --onboard <log>.data`` gives the airframe XML from the
-  last estimate in a log.
+  last estimate in a log. With more than one magnetometer, set ``MAG_CALIB_GYRO_MAG_ID`` to the one
+  the estimator uses.
 
 The output is an ``IMU_MAG_CALIB`` define, as for the sphere fit, merged with the other magnetometers of the
 airframe: put it in a section without prefix of your airframe file (or rename it ``MAG_CALIB`` in the *IMU*

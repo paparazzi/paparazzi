@@ -46,7 +46,7 @@
 struct MagCalibGyro {
   uint8_t mode;                       ///< when the filter runs (MAG_CALIB_GYRO_MODE_x)
   float min_height;                   ///< minimum height in flight mode (m above the local origin)
-  bool apply;                         ///< setting: set the estimated calibration in the IMU module
+  bool apply;                         ///< setting: set the estimated calibration in the IMU module, once converged
   bool reset;                         ///< setting: restart from the calibration of the IMU module
   uint8_t status;                     ///< MAG_CALIB_GYRO_STATUS_x
   uint8_t mag_id;                     ///< ABI id of the magnetometer
