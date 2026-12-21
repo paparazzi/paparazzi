@@ -260,8 +260,17 @@ def airframe_element(path, ac_id=None, keep_comments=False):
     of conf.xml. Raises ValueError when it can't be told which one."""
     import xml.etree.ElementTree as ET
     path = path[len("file://"):] if path.startswith("file://") else path
-    parser = ET.XMLParser(target=ET.TreeBuilder(insert_comments=True)) if keep_comments else None
-    root = ET.parse(path, parser).getroot()
+
+    def parser():
+        return ET.XMLParser(target=ET.TreeBuilder(insert_comments=True)) if keep_comments else None
+    try:
+        root = ET.parse(path, parser()).getroot()
+    except ET.ParseError:
+        # The configuration in a .log has the files of the aircraft as the server read them, some
+        # with a bare & (e.g. &stabilization.rc_sp in an autopilot): escape it and parse again
+        with open(path, "rb") as f:
+            text = re.sub(rb"&(?!(?:amp|lt|gt|quot|apos|#[0-9]+|#x[0-9a-fA-F]+);)", b"&amp;", f.read())
+        root = ET.fromstring(text, parser())
     if root.tag == "airframe":
         return root
     aircraft = [a for a in root.iter("aircraft") if a.find("airframe") is not None]
