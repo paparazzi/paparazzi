@@ -1487,14 +1487,15 @@ static void ins_ekf2_gnss_alt_align(uint64_t time_us)
   ekf.getEkfGlobalOrigin(origin_time, origin_lat, origin_lon, origin_alt);
   ekf2_log_origin_set(time_us, origin_lat, origin_lon, alt);
   if (ekf.setEkfGlobalOrigin(origin_lat, origin_lon, alt)) {
-    int32_t msl = ekf2.ltp_def.lla.alt - ekf2.ltp_def.hmsl; // reuse current MSL separation
+    // alt is above MSL (as all EKF2 altitudes), the LTP lla.alt is above the WGS84 ellipsoid
+    int32_t geoid_sep = ekf2.ltp_def.lla.alt - ekf2.ltp_def.hmsl; // geoid height over the ellipsoid (mm), unchanged
     struct LlaCoor_i lla_pos = {
       .lat = (int32_t)EM7DEG_OF_DEG(origin_lat),
       .lon = (int32_t)EM7DEG_OF_DEG(origin_lon),
-      .alt = (int32_t)MM_OF_M(alt)
+      .alt = (int32_t)MM_OF_M(alt) + geoid_sep
     };
     ltp_def_from_lla_i(&ekf2.ltp_def, &lla_pos);
-    ekf2.ltp_def.hmsl = lla_pos.alt - msl;
+    ekf2.ltp_def.hmsl = (int32_t)MM_OF_M(alt);
     stateSetLocalOrigin_i(MODULE_INS_EKF2_ID, &ekf2.ltp_def);
     /* update local ENU coordinates of global waypoints */
     waypoints_localize_all();
