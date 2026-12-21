@@ -65,7 +65,9 @@
         <define name="NAV_HYBRID_MAX_DECELERATION"          value="0.8"/>
         <define name="DEFAULT_CIRCLE_RADIUS"                value="100.0"/>
 
-        <!-- Ground detect -->
+        <!-- Ground detect: 4 triggers, so ground is not detected in cruise
+             (low vertical speed and acceleration, hover motors idle) without AGL or force sensor -->
+        <define name="GROUND_DETECT_NUM_TRIGGERS"           value="4"/>
         <define name="GROUND_DETECT_USE_INDI_THRUST"        value="TRUE"/>
         <define name="GROUND_DETECT_USE_AGL_DIST"           value="TRUE"/>
         <define name="GROUND_DETECT_SPECIFIC_THRUST_THRESHOLD"  value="-5.0"/>
