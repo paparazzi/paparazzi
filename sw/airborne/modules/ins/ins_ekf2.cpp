@@ -1285,13 +1285,20 @@ static void reset_ref(void)
 #endif
 }
 
+static bool ins_ekf2_gnss_alt_align(uint64_t time_us, bool force);
+
 /** Origin altitude at the current altitude, so the height here is 0.
- *  The EKF altitude is used, not the GNSS one: with the barometer as height reference the EKF altitude can be off
- *  by the barometer offset (pressure altitude) until it is aligned to GNSS (INS_EKF2_GNSS_ALT_ALIGN), and an
- *  origin at the GNSS altitude would put that offset in the height. The alignment moves the altitude and the
- *  origin together, so the height stays 0. Without a valid EKF altitude yet, the GNSS altitude is used. */
+ *  On the ground with an accurate GNSS height, the altitude is first aligned to it (INS_EKF2_GNSS_ALT_ALIGN, without
+ *  waiting), which also puts the origin there: the height is 0 and the origin altitude above MSL is right.
+ *  Otherwise the EKF altitude is used, not the GNSS one: with the barometer as height reference the EKF altitude can
+ *  be off by the barometer offset (pressure altitude) until it is aligned to GNSS, and an origin at the GNSS altitude
+ *  would put that offset in the height. The later alignment moves the altitude and the origin together, so the height
+ *  stays 0. Without a valid EKF altitude yet, the GNSS altitude is used. */
 static void reset_vertical_ref(void)
 {
+  if (ins_ekf2_gnss_alt_align(ekf2_time_us(get_sys_time_usec()), true)) {
+    return;
+  }
   float alt; // above MSL, as all EKF2 altitudes
   if (ekf.isGlobalVerticalPositionValid()) {
     alt = ekf.getLatLonAlt().altitude();
@@ -1462,35 +1469,51 @@ static void ins_ekf2_airspeed_update(void)
 }
 
 /* Update the INS state */
-/** Align the altitude to the GNSS height (see INS_EKF2_GNSS_ALT_ALIGN), logged for the replay */
-static void ins_ekf2_gnss_alt_align(uint64_t time_us)
+/** Align the altitude to the GNSS height (see INS_EKF2_GNSS_ALT_ALIGN), logged for the replay.
+ *  force: align now to the latest GNSS height (vertical reference reset), without waiting for the GNSS height bias
+ *  to converge and without the threshold. Still only on the ground with an accurate GNSS height.
+ *  Returns true if aligned. */
+static bool ins_ekf2_gnss_alt_align(uint64_t time_us, bool force)
 {
 #if INS_EKF2_GNSS_ALT_ALIGN
   const auto &flags = ekf.control_status_flags();
   if (ekf_params->ekf2_hgt_ref != EKF2_HGT_REF_BARO || !flags.baro_hgt || !flags.gps_hgt || ekf2.armed || ekf2.in_air) {
-    return;
+    return false;
   }
   // Once, until another height reset of the EKF (e.g. the barometer restarted, or a new origin)
   static bool aligned = false;
   static uint8_t aligned_reset_count = 0;
-  if (aligned && ekf.get_posD_reset_count() == aligned_reset_count) {
-    return;
-  }
-  aligned = false;
-  // GNSS height bias (GNSS height - altitude), updated by each fused GNSS sample, with an accurate GNSS height
-  // The bias follows the GNSS height with a time constant of a few seconds: only use it after the GNSS
-  // vertical accuracy stayed good for INS_EKF2_GNSS_ALT_ALIGN_TIME (not a bias from earlier inaccurate samples)
-  // and when the latest GNSS height agrees with it (innovation test passed)
-  const auto &bias_status = ekf.getGpsHgtBiasEstimatorStatus();
-  const float bias = bias_status.bias;
-  if (!(ekf2.gnss_vacc < INS_EKF2_GNSS_ALT_ALIGN_VACC) || ekf2.gnss_vacc_ok_time == 0 ||
-      time_us < ekf2.gnss_vacc_ok_time + (uint64_t)(INS_EKF2_GNSS_ALT_ALIGN_TIME * 1e6f) ||
-      !(bias_status.innov_test_ratio < 1.f) || !(fabsf(bias) > INS_EKF2_GNSS_ALT_ALIGN_THR)) {
-    return;
-  }
   const LatLonAlt lla = ekf.getLatLonAlt();
+  float alt;
+  if (force) {
+#if USE_GPS
+    if (!(ekf2.gnss_vacc < INS_EKF2_GNSS_ALT_ALIGN_VACC) || !GpsFixValid()) {
+      return false;
+    }
+    alt = gps.hmsl * 1e-3f; // above MSL, as all EKF2 altitudes
+#else
+    return false;
+#endif
+  } else {
+    if (aligned && ekf.get_posD_reset_count() == aligned_reset_count) {
+      return false;
+    }
+    aligned = false;
+    // GNSS height bias (GNSS height - altitude), updated by each fused GNSS sample, with an accurate GNSS height
+    // The bias follows the GNSS height with a time constant of a few seconds: only use it after the GNSS
+    // vertical accuracy stayed good for INS_EKF2_GNSS_ALT_ALIGN_TIME (not a bias from earlier inaccurate samples)
+    // and when the latest GNSS height agrees with it (innovation test passed)
+    const auto &bias_status = ekf.getGpsHgtBiasEstimatorStatus();
+    const float bias = bias_status.bias;
+    if (!(ekf2.gnss_vacc < INS_EKF2_GNSS_ALT_ALIGN_VACC) || ekf2.gnss_vacc_ok_time == 0 ||
+        time_us < ekf2.gnss_vacc_ok_time + (uint64_t)(INS_EKF2_GNSS_ALT_ALIGN_TIME * 1e6f) ||
+        !(bias_status.innov_test_ratio < 1.f) || !(fabsf(bias) > INS_EKF2_GNSS_ALT_ALIGN_THR)) {
+      return false;
+    }
+    alt = lla.altitude() + bias;
+  }
+  const float delta = alt - lla.altitude();
   int32_t ints[2] = {(int32_t)lround(lla.latitude_deg() * 1e7), (int32_t)lround(lla.longitude_deg() * 1e7)};
-  float alt = lla.altitude() + bias;
   ekf2_log(EKF2_IN_ALT_RESET, time_us, 2, ints, 1, &alt);
   ekf.resetGlobalPositionTo(ints[0] * 1e-7, ints[1] * 1e-7, alt);
   // The origin altitude at the aligned altitude, so the local height starts at 0 (as a vertical reference reset)
@@ -1518,11 +1541,14 @@ static void ins_ekf2_gnss_alt_align(uint64_t time_us)
   aligned_reset_count = ekf.get_posD_reset_count();
 #if INS_EKF2_EVENT_MSGS
   char text[48];
-  snprintf(text, sizeof(text), "altitude aligned to GNSS (%+.1f m)", (double)bias);
+  snprintf(text, sizeof(text), "altitude aligned to GNSS (%+.1f m)", (double)delta);
   ekf2_event_add(text, true);
 #endif
+  return true;
 #else
   (void)time_us;
+  (void)force;
+  return false;
 #endif
 }
 
@@ -1541,7 +1567,7 @@ void ins_ekf2_update(void)
     uint64_t update_time = ekf2_time_us(get_sys_time_usec());
     ekf2_log(EKF2_IN_UPDATE, update_time, 0, NULL, 0, NULL);
     ekf.update();
-    ins_ekf2_gnss_alt_align(update_time);
+    ins_ekf2_gnss_alt_align(update_time, false);
     ekf2_log_output(update_time);
     ins_ekf2_check_events();
     ins_ekf2_preflight_filter();
