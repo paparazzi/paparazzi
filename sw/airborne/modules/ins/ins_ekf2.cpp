@@ -1285,24 +1285,37 @@ static void reset_ref(void)
 #endif
 }
 
+/** Origin altitude at the current altitude, so the height here is 0.
+ *  The EKF altitude is used, not the GNSS one: with the barometer as height reference the EKF altitude can be off
+ *  by the barometer offset (pressure altitude) until it is aligned to GNSS (INS_EKF2_GNSS_ALT_ALIGN), and an
+ *  origin at the GNSS altitude would put that offset in the height. The alignment moves the altitude and the
+ *  origin together, so the height stays 0. Without a valid EKF altitude yet, the GNSS altitude is used. */
 static void reset_vertical_ref(void)
 {
+  float alt; // above MSL, as all EKF2 altitudes
+  if (ekf.isGlobalVerticalPositionValid()) {
+    alt = ekf.getLatLonAlt().altitude();
+  }
 #if USE_GPS
-  if (GpsFixValid()) {
-    struct LlaCoor_i lla_pos = lla_int_from_gps(&gps);
-    struct LlaCoor_i lla = {
-      .lat = stateGetLlaOrigin_i().lat,
-      .lon = stateGetLlaOrigin_i().lon,
-      .alt = lla_pos.alt
-    };
-    ekf2_log_origin_set(ekf2_time_us(get_sys_time_usec()), lla.lat * 1e-7, lla.lon * 1e-7, gps.hmsl * 1e-3);
-    if (ekf.setEkfGlobalOrigin(lla.lat * 1e-7, lla.lon * 1e-7, gps.hmsl * 1e-3)) {
-      ltp_def_from_lla_i(&ekf2.ltp_def, &lla);
-      ekf2.ltp_def.hmsl = gps.hmsl;
-      stateSetLocalOrigin_i(MODULE_INS_EKF2_ID, &ekf2.ltp_def);
-    }
+  else if (GpsFixValid()) {
+    alt = gps.hmsl * 1e-3f;
   }
 #endif
+  else {
+    return;
+  }
+  struct LlaCoor_i lla = {
+    .lat = stateGetLlaOrigin_i().lat,
+    .lon = stateGetLlaOrigin_i().lon,
+    .alt = 0
+  };
+  lla.alt = (int32_t)MM_OF_M(alt) + wgs84_ellipsoid_to_geoid_i(lla.lat, lla.lon); // above the WGS84 ellipsoid
+  ekf2_log_origin_set(ekf2_time_us(get_sys_time_usec()), lla.lat * 1e-7, lla.lon * 1e-7, alt);
+  if (ekf.setEkfGlobalOrigin(lla.lat * 1e-7, lla.lon * 1e-7, alt)) {
+    ltp_def_from_lla_i(&ekf2.ltp_def, &lla);
+    ekf2.ltp_def.hmsl = (int32_t)MM_OF_M(alt);
+    stateSetLocalOrigin_i(MODULE_INS_EKF2_ID, &ekf2.ltp_def);
+  }
 }
 
 static void reset_cb(uint8_t sender_id UNUSED, uint8_t flag)
