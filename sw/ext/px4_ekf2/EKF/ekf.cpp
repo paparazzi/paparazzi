@@ -118,7 +118,7 @@ void Ekf::reset()
 
 #if defined(CONFIG_EKF2_BAROMETER)
 	_baro_counter = 0;
-	_baro_hgt_ref_started = false;
+	_baro_hgt_ref_started = false; // Paparazzi change
 #endif // CONFIG_EKF2_BAROMETER
 
 #if defined(CONFIG_EKF2_MAGNETOMETER)
