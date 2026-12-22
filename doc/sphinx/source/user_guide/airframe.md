@@ -143,7 +143,7 @@ You can have multiple targets in an airframe file. Its common to have a simulati
 
 Include modules in you firmware with the `module` element. Modules can be restricted to a particular target by including it as a child element of this target.
 
-The `module` element has a mandatory attribute `name` and an optionnal attribute `type`. <br/>
+The `module` element has a mandatory attribute `name` and an optional attribute `type`. <br/>
 The included module is the file `<name>[_<type>].xml` from the `conf/modules` directory.
 
 :::{admonition} Example
@@ -171,7 +171,7 @@ Configures have this syntax:
 <configure name="MODEM_PORT" value="UART2">
 ```
 
-There is generaly a default value. If the default value suits you, its not needed to redefine it.
+There is generally a default value. If the default value suits you, its not needed to redefine it.
 
 :::{note} Configures create a makefile variable that can later be used in the build process, e.g. `$(MODEM_PORT)`
 :::
@@ -179,7 +179,7 @@ There is generaly a default value. If the default value suits you, its not neede
 
 ### Defines
 
-Defines have a similar syntax. A unit can optionaly be specified to automatically convert from this unit to the standard unit:
+Defines have a similar syntax. A unit can optionally be specified to automatically convert from this unit to the standard unit:
 
 ```XML
 <define name="MAX_ROLL" value="50" unit="deg"/>
