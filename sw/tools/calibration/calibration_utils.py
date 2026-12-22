@@ -254,22 +254,77 @@ def format_xml_define(sensor, structs, comments=()):
     return s
 
 
-def airframe_calib_structs(airframe, sensor, indent="  "):
-    """The structs of the IMU_<sensor>_CALIB define in an airframe file (path or file:// URL),
-    as a list of (abi_id, struct XML), in the order of the file. Empty when there is none."""
+def airframe_element(path, ac_id=None, keep_comments=False):
+    """The airframe element of an airframe file (path or file:// URL), or of the configuration in a .log
+    file: the one of the aircraft ac_id in the log of the ground station, which has all the aircraft
+    of conf.xml. Raises ValueError when it can't be told which one."""
+    import xml.etree.ElementTree as ET
+    path = path[len("file://"):] if path.startswith("file://") else path
+
+    def parser():
+        return ET.XMLParser(target=ET.TreeBuilder(insert_comments=True)) if keep_comments else None
+    try:
+        root = ET.parse(path, parser()).getroot()
+    except ET.ParseError:
+        # The configuration in a .log has the files of the aircraft as the server read them, some
+        # with a bare & (e.g. &stabilization.rc_sp in an autopilot): escape it and parse again
+        with open(path, "rb") as f:
+            text = re.sub(rb"&(?!(?:amp|lt|gt|quot|apos|#[0-9]+|#x[0-9a-fA-F]+);)", b"&amp;", f.read())
+        root = ET.fromstring(text, parser())
+    if root.tag == "airframe":
+        return root
+    aircraft = [a for a in root.iter("aircraft") if a.find("airframe") is not None]
+    if aircraft:
+        ids = ", ".join(f"{a.get('ac_id', '?')} ({a.get('name', '?')})" for a in aircraft)
+        if ac_id is not None:
+            match = [a for a in aircraft if a.get("ac_id") == str(ac_id)]
+            if not match:
+                raise ValueError(f"aircraft {ac_id} not in {path} (aircraft {ids})")
+            return match[0].find("airframe")
+        if len(aircraft) > 1:
+            raise ValueError(f"several aircraft in {path} ({ids}): give the aircraft id")
+        return aircraft[0].find("airframe")
+    airframes = list(root.iter("airframe"))
+    if not airframes:
+        raise ValueError(f"no airframe in {path}")
+    if len(airframes) > 1:
+        raise ValueError(f"several airframes in {path}")
+    return airframes[0]
+
+
+def airframe_defines(af):
+    """(name, define element) of the defines of an airframe element, in the order of the file, with the
+    name as in the code: with the prefix of its section (e.g. IMU_MAG_CALIB)."""
+    out = []
+
+    def walk(el, prefix):
+        for c in el:
+            if not isinstance(c.tag, str):
+                continue
+            if c.tag == "section":
+                walk(c, c.get("prefix", ""))
+            elif c.tag == "define":
+                out.append((prefix + c.get("name", ""), c))
+            else:
+                walk(c, prefix)
+    walk(af, "")
+    return out
+
+
+def airframe_calib_structs(airframe, sensor, indent="  ", ac_id=None):
+    """The structs of the IMU_<sensor>_CALIB define in an airframe file (path or file:// URL, or a
+    .log file, with the aircraft ac_id), as a list of (abi_id, struct XML), in the order of the file.
+    Empty when there is none."""
     import xml.etree.ElementTree as ET
     if not airframe:
         return []
-    path = airframe[len("file://"):] if airframe.startswith("file://") else airframe
     try:
-        root = ET.parse(path, ET.XMLParser(target=ET.TreeBuilder(insert_comments=True))).getroot()
+        af = airframe_element(airframe, ac_id, keep_comments=True)
     except (OSError, ET.ParseError):
         return []
     define = None
-    for d in root.iter("define"):
-        name = d.get("name", "")
-        if name == f"IMU_{sensor}_CALIB" or name == f"{sensor}_CALIB" and any(
-                sec.get("prefix") == "IMU_" and d in list(sec) for sec in root.iter("section")):
+    for name, d in airframe_defines(af):
+        if name == f"IMU_{sensor}_CALIB":
             define = d
     if define is None:
         return []
@@ -286,7 +341,9 @@ def airframe_calib_structs(airframe, sensor, indent="  "):
 
 
 def _keep_other_fields(old_xml, new_xml, indent="  "):
-    """New calibration struct with the fields of the old one it doesn't set (e.g. the filter or the rotation)."""
+    """New calibration struct with the fields of the old one it doesn't set (e.g. the filter or the rotation).
+    A new rotation (rot_euler) replaces an old rotation matrix (calibrated.rotation and body_to_sensor, also
+    given as an unnamed value expanding to .body_to_sensor=...), which the IMU would use first."""
     import xml.etree.ElementTree as ET
 
     def parse(text):
@@ -296,17 +353,30 @@ def _keep_other_fields(old_xml, new_xml, indent="  "):
         return next((f for f in struct.findall("field") if f.get("name") == "calibrated"), None)
 
     old, new = parse(old_xml), parse(new_xml)
-    set_fields = {f.get("name") for f in new.findall("field")} | {"scale", "scale_f"}
-    extra = [f for f in old.findall("field") if f.get("name") not in set_fields]
     old_cal, new_cal = calibrated(old), calibrated(new)
-    if not extra and (old_cal is None or all(f.get("name") in set_fields | {"neutral"} for f in old_cal)):
+    new_flags = {f.get("name") for f in new_cal.findall("field")} if new_cal is not None else set()
+    rot_euler = "rot_euler" in new_flags
+    set_fields = {f.get("name") for f in new.findall("field")} | {"scale", "scale_f"}
+    extra, removed = [], []
+    for f in old.findall("field"):
+        if f.get("name") in set_fields:
+            continue
+        if rot_euler and f.get("name") in (None, "body_to_sensor"):
+            removed.append(f)
+        else:
+            extra.append(f)
+    replaced_flags = {"neutral", "scale", "scale_f"} | new_flags | ({"rotation"} if rot_euler else set())
+    flags = [f for f in old_cal.findall("field") if f.get("name") not in replaced_flags] \
+        if old_cal is not None and new_cal is not None else []
+    if not extra and not flags and not removed:
         return new_xml
-    if old_cal is not None and new_cal is not None:
-        for f in old_cal.findall("field"):
-            if f.get("name") not in ("neutral", "scale", "scale_f"):
-                new_cal.append(f)
+    for f in flags:
+        new_cal.append(f)
     for f in extra:
         new.append(f)
+    for f in removed:
+        what = f.get("name") or f.get("value", "")
+        new.append(ET.Comment(f" removed {what}: rotation matrix, replaced by body_to_sensor_f "))
     ET.indent(new, space="  ")
     return "".join(indent + line + "\n" for line in ET.tostring(new, encoding="unicode").splitlines())
 
