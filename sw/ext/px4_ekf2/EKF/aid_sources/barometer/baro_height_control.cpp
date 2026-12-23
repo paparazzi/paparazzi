@@ -162,17 +162,16 @@ void Ekf::controlBaroHeightFusion(const imuSample &imu_sample)
 
 		} else {
 			if (starting_conditions_passing) {
-				if ((_params.ekf2_hgt_ref == static_cast<int32_t>(HeightSensor::BARO))
-				    && _baro_hgt_ref_started && isOtherSourceOfVerticalPositionAidingThan(false)) {
-					// Paparazzi change: restart after a data gap while another height source kept the height:
-					// keep the height and take the barometer offset from it. A reset to the raw pressure altitude
-					// would lose the offset found before (e.g. the altitude aligned to GNSS on the ground).
-					// The filter is reset to the new sample: its state is mostly from before the gap, and the
-					// offset of the reference sensor isn't estimated afterwards.
-					ECL_INFO("restarting %s height fusion, keeping height", HGT_SRC_NAME);
+				if ((_params.ekf2_hgt_ref == static_cast<int32_t>(HeightSensor::BARO)) && _baro_hgt_ref_started) {
+					// Paparazzi change: on a restart (e.g. after a data gap) keep the barometer offset and reset only
+					// the height. The offset isn't updated while the barometer isn't fused, so it still holds the value
+					// from before (e.g. the altitude aligned to GNSS on the ground). A reset to the raw pressure
+					// altitude would put that offset in the height.
+					ECL_INFO("restarting %s height fusion, keeping offset", HGT_SRC_NAME);
 					_height_sensor_ref = HeightSensor::BARO;
-					_baro_lpf.reset(measurement);
-					bias_est.setBias(-_gpos.altitude() + _baro_lpf.getState());
+
+					_information_events.flags.reset_hgt_to_baro = true;
+					resetAltitudeTo(measurement - bias_est.getBias(), measurement_var);
 					resetAidSourceStatusZeroInnovation(aid_src);
 
 				} else if (_params.ekf2_hgt_ref == static_cast<int32_t>(HeightSensor::BARO)) {
