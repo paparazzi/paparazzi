@@ -15,6 +15,7 @@
       <define name="COORDINATED_TURN_MIN_AIRSPEED" value="10.0" description="Yaw-rate computations based on airspeed are dividing by the airspeed, so a lower bound is important"/>
       <define name="COORDINATED_TURN_MAX_AIRSPEED" value="30.0" description="Maximum airspeed in yaw-rate computations"/>
       <define name="COORDINATED_TURN_AIRSPEED_MARGIN" value="0.0" description="Margin above maximum speed where we are sure the sensor reading is false"/>
+      <define name="AIR_DATA_WIND" value="FALSE|TRUE" description="use the wind selected by air_data (e.g. AIR_DATA_WIND_PITOT) while it has a healthy source, instead of the ground speed minus the airspeed along the heading of this instant (default: FALSE)"/>
     </section>
   </doc>
   <settings>
