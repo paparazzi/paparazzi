@@ -119,7 +119,6 @@ class InstallWindow(QWidget):
             self.execute('wget -O - https://apt.kitware.com/keys/kitware-archive-latest.asc 2>/dev/null | sudo apt-key add -')
             self.execute('sudo apt-add-repository -y \'deb https://apt.kitware.com/ubuntu/ bionic main\'')
         self.execute('sudo -E apt-get install -y cmake')
-        self.execute('sudo -E apt-get install -y libboost-program-options-dev libboost-filesystem-dev')
         # SDL 1.2 for the joystick (sw/ground_segment/joystick, NPS joystick): not pulled in by paparazzi-dev on 26.04
         self.execute('sudo -E apt-get install -y libsdl1.2-dev')
         # pyserial: upload to Cube Orange / Pixhawk (PX4 bootloader) and serial bootloader (not pulled in by paparazzi-dev)
