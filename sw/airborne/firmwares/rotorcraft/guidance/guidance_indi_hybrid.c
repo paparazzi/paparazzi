@@ -160,6 +160,12 @@ float guidance_indi_pitch_pref_deg = 0;
 #define GUIDANCE_INDI_ZERO_AIRSPEED FALSE
 #endif
 
+// Use the wind of this air_data source (ABI id, e.g. WIND_PITOT_ID) while air_data uses it (healthy), instead of
+// the ground speed minus the airspeed along the heading of this instant
+#ifdef GUIDANCE_INDI_WIND_ID
+#include "modules/air_data/air_data.h"
+#endif
+
 /*Airspeed threshold where making a turn is "worth it"*/
 #ifndef TURN_AIRSPEED_TH
 #define TURN_AIRSPEED_TH 13.0
@@ -607,9 +613,17 @@ static struct FloatVect3 compute_accel_from_speed_sp(struct FloatVect3 *speed_sp
   }
 #endif
   struct NedCoor_f *groundspeed = stateGetSpeedNed_f();
-  struct FloatVect2 airspeed_v = { cpsi * airspeed, spsi * airspeed };
   struct FloatVect2 windspeed;
-  VECT2_DIFF(windspeed, *groundspeed, airspeed_v);
+#if defined(GUIDANCE_INDI_WIND_ID) && !GUIDANCE_INDI_ZERO_AIRSPEED
+  if (air_data.wind_used == GUIDANCE_INDI_WIND_ID) {
+    windspeed.x = air_data.wind.x;
+    windspeed.y = air_data.wind.y;
+  } else
+#endif
+  {
+    struct FloatVect2 airspeed_v = { cpsi * airspeed, spsi * airspeed };
+    VECT2_DIFF(windspeed, *groundspeed, airspeed_v);
+  }
 
   VECT2_DIFF(desired_airspeed, *speed_sp, windspeed); // Use 2d part of speed_sp
   float norm_des_as = FLOAT_VECT2_NORM(desired_airspeed);

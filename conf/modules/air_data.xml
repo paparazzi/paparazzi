@@ -47,6 +47,17 @@
     and sends it in AIR_DATA; WIND_RAW sends every source in turn. The WIND_INFO wind (from a ground wind sensor: the wind at the ground)
     and airspeed are only used without an estimator or airspeed sensor on board, or when forced with windId (WIND_INFO_SENDER_ID).
     The WIND_INFO temperature is a temperature sensor, only used without an air temperature on board.
+
+    Pitot wind (AIR_DATA_WIND_PITOT TRUE): a wind source WIND_PITOT_ID from the pitot in use and the GPS, the wind triangle
+    with the air flowing along the body x axis (w = v_gps - TAS x_body), low-pass filtered with time constant WIND_PITOT_TAU.
+    It samples in flight above WIND_PITOT_MIN_AIRSPEED, with the pitch and bank below WIND_PITOT_MAX_PITCH and WIND_PITOT_MAX_BANK,
+    and without sideslip: the GPS minus wind velocity (at first the GPS velocity) within WIND_PITOT_MAX_SIDESLIP of the body x axis.
+    It is known (sent) after WIND_PITOT_TAU seconds of samples. Then it also gives the airspeed estimate AIRSPEED_WIND_PITOT_ID
+    (the GPS minus the wind, along the body x axis), and in flight above WIND_PITOT_MIN_AIRSPEED a pitot below WIND_PITOT_RATIO
+    times that estimate is rejected (blocked or failed): the airspeed falls back to another sensor or the estimate, for every user
+    of the airspeed, until the pitot reads above WIND_PITOT_RATIO_OK times the estimate. The wind is held while it cannot sample,
+    and forgotten on the ground and after WIND_PITOT_TIMEOUT without samples, which also ends a rejection.
+    A pitot that degrades slowly (over more than about WIND_PITOT_TAU) goes into the wind and is not caught.
     </description>
     <define name="AIR_DATA_BARO_CALIB" value="array of structs" description="calibration of the barometers, also their priority (see the description)"/>
     <define name="AIR_DATA_DIFF_CALIB" value="array of structs" description="calibration of the differential pressure sensors, the scale is the pitot correction"/>
@@ -70,6 +81,15 @@
     <define name="AIR_DATA_WIND_ID" value="ABI_SENDER_ID" description="wind source to use (default: ABI_BROADCAST, the first healthy estimator, then WIND_INFO)"/>
     <define name="AIR_DATA_WIND_SEND_ID" value="ABI_SENDER_ID" description="wind source in the WIND_RAW telemetry (default: ABI_BROADCAST, all in turn; ABI_DISABLE for none)"/>
     <define name="USE_AIRSPEED_AIR_DATA" value="TRUE|FALSE" description="set airspeed in state interface (default: TRUE)"/>
+    <define name="AIR_DATA_WIND_PITOT" value="FALSE|TRUE" description="wind from the pitot and the GPS, and the pitot check (default: FALSE)"/>
+    <define name="AIR_DATA_WIND_PITOT_MIN_AIRSPEED" value="8." description="pitot wind: samples and checks the pitot only above this airspeed in m/s"/>
+    <define name="AIR_DATA_WIND_PITOT_MAX_PITCH" value="15." description="pitot wind: samples only below this pitch of the body x axis in deg"/>
+    <define name="AIR_DATA_WIND_PITOT_MAX_BANK" value="15." description="pitot wind: samples only below this bank in deg"/>
+    <define name="AIR_DATA_WIND_PITOT_MAX_SIDESLIP" value="20." description="pitot wind: samples only below this sideslip of the GPS minus wind velocity in deg"/>
+    <define name="AIR_DATA_WIND_PITOT_TAU" value="15." description="pitot wind: low-pass time constant in s, also the sample time before it is known"/>
+    <define name="AIR_DATA_WIND_PITOT_TIMEOUT" value="30." description="pitot wind: forgotten after this time without samples in s, also the longest rejection (default: 2 * WIND_PITOT_TAU)"/>
+    <define name="AIR_DATA_WIND_PITOT_RATIO" value="0.6" description="pitot wind: a pitot below this times the GPS minus wind airspeed is rejected"/>
+    <define name="AIR_DATA_WIND_PITOT_RATIO_OK" value="0.8" description="pitot wind: a rejected pitot is used again above this times the GPS minus wind airspeed"/>
   </doc>
   <settings>
     <dl_settings>

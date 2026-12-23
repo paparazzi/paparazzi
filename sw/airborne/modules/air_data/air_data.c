@@ -146,7 +146,37 @@
 #endif
 
 /** Airspeed estimates (not sensors): only used when no sensor is healthy, and not sent as AIRSPEED */
-#define AIR_DATA_IS_ESTIMATE(_id) ((_id) == AIRSPEED_WE_QUAD_ID || (_id) == WIND_INFO_SENDER_ID)
+#define AIR_DATA_IS_ESTIMATE(_id) ((_id) == AIRSPEED_WE_QUAD_ID || (_id) == WIND_INFO_SENDER_ID || \
+                                   (_id) == AIRSPEED_WIND_PITOT_ID)
+
+/** Wind from the pitot and the GPS (see air_data_wind_pitot_periodic) */
+#ifndef AIR_DATA_WIND_PITOT
+#define AIR_DATA_WIND_PITOT FALSE
+#endif
+#ifndef AIR_DATA_WIND_PITOT_MIN_AIRSPEED
+#define AIR_DATA_WIND_PITOT_MIN_AIRSPEED 8.f
+#endif
+#ifndef AIR_DATA_WIND_PITOT_MAX_BANK
+#define AIR_DATA_WIND_PITOT_MAX_BANK 15.f
+#endif
+#ifndef AIR_DATA_WIND_PITOT_MAX_PITCH
+#define AIR_DATA_WIND_PITOT_MAX_PITCH 15.f
+#endif
+#ifndef AIR_DATA_WIND_PITOT_MAX_SIDESLIP
+#define AIR_DATA_WIND_PITOT_MAX_SIDESLIP 20.f
+#endif
+#ifndef AIR_DATA_WIND_PITOT_TAU
+#define AIR_DATA_WIND_PITOT_TAU 15.f
+#endif
+#ifndef AIR_DATA_WIND_PITOT_TIMEOUT
+#define AIR_DATA_WIND_PITOT_TIMEOUT (2.f * AIR_DATA_WIND_PITOT_TAU)
+#endif
+#ifndef AIR_DATA_WIND_PITOT_RATIO
+#define AIR_DATA_WIND_PITOT_RATIO 0.6f
+#endif
+#ifndef AIR_DATA_WIND_PITOT_RATIO_OK
+#define AIR_DATA_WIND_PITOT_RATIO_OK 0.8f
+#endif
 
 /** Set the airspeed in the state interface */
 #ifndef USE_AIRSPEED_AIR_DATA
@@ -267,7 +297,7 @@ static bool air_data_healthy(uint8_t abi_id, float time, float dt, float now)
 
 static bool air_data_sensor_healthy(struct air_data_sensor_t *s, float now)
 {
-  return air_data_healthy(s->abi_id, s->time, s->dt, now);
+  return !s->rejected && air_data_healthy(s->abi_id, s->time, s->dt, now);
 }
 
 /** Select a sensor: the one of the setting (id) if healthy, otherwise the healthy one with the lowest rank,
@@ -452,6 +482,28 @@ static void air_data_set_airspeed(float eas, bool send_abi)
   }
 }
 
+#if AIR_DATA_WIND_PITOT
+static struct FloatVect2 wind_pitot;                  ///< Wind estimate north/east (m/s)
+static float wind_pitot_time = 0.f;                   ///< Time it sampled (s, up to AIR_DATA_WIND_PITOT_TAU): known at TAU
+static float wind_pitot_last = 0.f;                   ///< Time of the last sample (s)
+static float wind_pitot_eas = -INFINITY;              ///< Airspeed (EAS, m/s) a pitot should read, -INFINITY if no check
+
+/** Airspeed (EAS) of a differential pressure or an airspeed sensor */
+static float air_data_sensor_eas(struct air_data_sensor_t *s)
+{
+  bool is_diff = (s >= air_data.diffs && s < air_data.diffs + AIR_DATA_MAX_SENSORS);
+  return is_diff ? eas_from_dynamic_pressure(s->value) : s->value;
+}
+
+/** Reject a pitot far below the GPS minus wind airspeed, at each value so a wrong one is never used.
+ * A rejected pitot is used again above AIR_DATA_WIND_PITOT_RATIO_OK times that airspeed (hysteresis). */
+static void air_data_wind_pitot_check(struct air_data_sensor_t *s)
+{
+  const float ratio = s->rejected ? AIR_DATA_WIND_PITOT_RATIO_OK : AIR_DATA_WIND_PITOT_RATIO;
+  s->rejected = !AIR_DATA_IS_ESTIMATE(s->abi_id) && air_data_sensor_eas(s) < ratio * wind_pitot_eas;
+}
+#endif
+
 /*
  * ABI callbacks of the drivers
  */
@@ -498,6 +550,9 @@ static void diff_raw_cb(uint8_t sender_id, uint32_t stamp, float pressure)
   }
   float now = get_sys_time_float();
   air_data_sensor_update(s, stamp, pressure, now);
+#if AIR_DATA_WIND_PITOT
+  air_data_wind_pitot_check(s);
+#endif
 #if AIR_DATA_SEND_ALL_SENSORS
   AbiSendMsgBARO_DIFF(sender_id, s->value);
   AbiSendMsgAIRSPEED(sender_id, eas_from_dynamic_pressure(s->value));
@@ -524,6 +579,9 @@ static void airspeed_raw_cb(uint8_t sender_id, uint32_t stamp, float eas)
   }
   float now = get_sys_time_float();
   air_data_sensor_update(s, stamp, eas, now);
+#if AIR_DATA_WIND_PITOT
+  air_data_wind_pitot_check(s);
+#endif
 #if AIR_DATA_SEND_ALL_SENSORS
   if (!AIR_DATA_IS_ESTIMATE(sender_id)) {
     AbiSendMsgAIRSPEED(sender_id, s->value);
@@ -938,6 +996,77 @@ float air_data_get_amsl(void)
   return stateGetPositionLla_f()->alt;
 }
 
+#if AIR_DATA_WIND_PITOT
+/** Wind from the pitot and the GPS: the wind triangle with the air flowing along the body x axis,
+ * w = v_gps - TAS x_body, low-pass filtered with time constant AIR_DATA_WIND_PITOT_TAU (a mean until then).
+ * It samples in flight, with a pitot in use above AIR_DATA_WIND_PITOT_MIN_AIRSPEED, a gentle attitude and no sideslip
+ * (the GPS minus wind velocity, at first the GPS velocity, within AIR_DATA_WIND_PITOT_MAX_SIDESLIP of the body x axis).
+ * Once known it is a wind source (WIND_PITOT_ID) and gives the airspeed the pitot should read, from the GPS minus
+ * the wind (AIRSPEED_WIND_PITOT_ID, an estimate). In flight above AIR_DATA_WIND_PITOT_MIN_AIRSPEED, a pitot below
+ * AIR_DATA_WIND_PITOT_RATIO times that estimate is blocked or failed: rejected (unhealthy), so the selection falls
+ * back to another sensor or the estimate, until it reads above AIR_DATA_WIND_PITOT_RATIO_OK times the estimate.
+ * A pitot that degrades slowly (over more than about AIR_DATA_WIND_PITOT_TAU) goes into the wind: not caught.
+ * The wind is forgotten on the ground and after AIR_DATA_WIND_PITOT_TIMEOUT without samples (long turns, a pitot
+ * rejected that long): a stale wind would reject a good pitot. Called before the selection.
+ */
+static void air_data_wind_pitot_periodic(float now)
+{
+  static float last_time = 0.f;
+  const float dt = now - last_time;
+  last_time = now;
+  if (!autopilot_in_flight() || now - wind_pitot_last > AIR_DATA_WIND_PITOT_TIMEOUT) {
+    wind_pitot_time = 0.f;
+    FLOAT_VECT2_ZERO(wind_pitot);
+  }
+  const bool known = wind_pitot_time >= AIR_DATA_WIND_PITOT_TAU;
+  const bool flying = autopilot_in_flight() && dt > 0.f && dt < 0.5f;
+
+  // the body axes in NED are the rows of the rotation matrix; the air velocity is the GPS minus the wind
+  const struct FloatRMat *R = stateGetNedToBodyRMat_f();
+  const struct FloatVect3 x_b = { MAT33_ELMT(*R, 0, 0), MAT33_ELMT(*R, 0, 1), MAT33_ELMT(*R, 0, 2) };
+  const struct FloatVect3 y_b = { MAT33_ELMT(*R, 1, 0), MAT33_ELMT(*R, 1, 1), MAT33_ELMT(*R, 1, 2) };
+  const struct NedCoor_f *v = stateGetSpeedNed_f();
+  const struct FloatVect3 air = { v->x - wind_pitot.x, v->y - wind_pitot.y, v->z };
+  const float tas_est = VECT3_DOT_PRODUCT(air, x_b);
+  const float eas_est = eas_from_tas(tas_est);
+
+  // reject a pitot far below the GPS minus wind airspeed (also checked at each pitot value)
+  const bool check = known && flying && eas_est > AIR_DATA_WIND_PITOT_MIN_AIRSPEED;
+  wind_pitot_eas = check ? eas_est : -INFINITY;
+  struct air_data_sensor_t *sensors[] = {air_data.diffs, air_data.airspeeds};
+  for (uint8_t k = 0; k < 2; k++) {
+    for (uint8_t i = 0; i < AIR_DATA_MAX_SENSORS; i++) {
+      air_data_wind_pitot_check(&sensors[k][i]);
+    }
+  }
+
+  // learn the wind from the pitot in use, in forward flight without sideslip
+  struct air_data_sensor_t *sel = air_data_select_airspeed(now);
+  const bool gentle = fabsf(x_b.z) < sinf(RadOfDeg(AIR_DATA_WIND_PITOT_MAX_PITCH)) &&
+                      fabsf(y_b.z) < sinf(RadOfDeg(AIR_DATA_WIND_PITOT_MAX_BANK));
+  const bool forward = eas_est > AIR_DATA_WIND_PITOT_MIN_AIRSPEED &&
+                       fabsf(VECT3_DOT_PRODUCT(air, y_b)) < tanf(RadOfDeg(AIR_DATA_WIND_PITOT_MAX_SIDESLIP)) * tas_est;
+  if (flying && gentle && forward && sel != NULL && !AIR_DATA_IS_ESTIMATE(sel->abi_id)) {
+    const float eas = air_data_sensor_eas(sel);
+    if (eas > AIR_DATA_WIND_PITOT_MIN_AIRSPEED) {
+      const float tas = tas_from_eas(eas);
+      const float a = dt / (wind_pitot_time + dt);
+      wind_pitot.x += a * (v->x - tas * x_b.x - wind_pitot.x);
+      wind_pitot.y += a * (v->y - tas * x_b.y - wind_pitot.y);
+      wind_pitot_time = Min(wind_pitot_time + dt, AIR_DATA_WIND_PITOT_TAU);
+      wind_pitot_last = now;
+    }
+  }
+
+  if (known) {
+    uint32_t stamp = get_sys_time_usec();
+    struct FloatVect3 wind = { wind_pitot.x, wind_pitot.y, NAN };
+    AbiSendMsgWIND_RAW(WIND_PITOT_ID, stamp, &wind);
+    AbiSendMsgAIRSPEED_RAW(AIRSPEED_WIND_PITOT_ID, stamp, eas_est);
+  }
+}
+#endif
+
 void air_data_periodic(void)
 {
   // Watchdog on baro
@@ -949,6 +1078,9 @@ void air_data_periodic(void)
 
   // Sensors in use, also when they stop sending
   float now = get_sys_time_float();
+#if AIR_DATA_WIND_PITOT
+  air_data_wind_pitot_periodic(now);
+#endif
   struct air_data_sensor_t *s = air_data_select_baro(now);
   air_data.baro_used = (s != NULL) ? s->abi_id : ABI_DISABLE;
   s = air_data_select_airspeed(now);
