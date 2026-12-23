@@ -740,7 +740,7 @@ void float_eulers_of_quat_yxz(struct FloatEulers *e, const struct FloatQuat *q)
   const float qxqz = q->qx * q->qz;
   const float qyqz = q->qy * q->qz;
   const float r11  = 2.f * (qxqz + qiqy);
-  const float r12  = qi2 - qx2 + qy2 + qz2;
+  const float r12  = qi2 - qx2 - qy2 + qz2;
   float r21  = -2.f * (qyqz - qiqx);
   const float r31  = 2.f * (qxqy + qiqz);
   const float r32  = qi2 - qx2 + qy2 - qz2;
