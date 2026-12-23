@@ -11,7 +11,12 @@
       
       If instead using online adaptation is an option, be sure to 
       not use this module at the same time!
+
+      The effectiveness values are given per normalized command (per MAX_PPRZ), like G1 and G2 of stabilization_indi.
     </description>
+    <section name="EFF_SCHEDULING" prefix="FWD_">
+      <define name="G1" value="matrix" description="control effectiveness in forward flight, per normalized command (MAX_PPRZ), as STABILIZATION_INDI_G1 (or FWD_G1_ROLL, FWD_G1_PITCH, FWD_G1_YAW, FWD_G1_THRUST)"/>
+    </section>
   </doc>
   <header>
     <file name="eff_scheduling_generic.h"/>

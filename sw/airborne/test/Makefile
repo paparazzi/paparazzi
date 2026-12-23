@@ -27,7 +27,7 @@ test_geo: test_geo_conversions.c ../math/pprz_trig_int.c ../math/pprz_algebra_in
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
 
 test_alloc: test_alloc.c ../math/wls/wls_alloc.c ../math/qr_solve/r8lib_min.c ../math/qr_solve/qr_solve.c
-	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS) -DWLS_N_U=8 -DWLS_N_V=4
+	$(CC) $(CFLAGS) -DTEST_ALLOC -DWLS_N_U_MAX=8 -DWLS_N_V_MAX=4 -o $@ $^ $(LDFLAGS)
 
 test_filter: test_filter.c
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)

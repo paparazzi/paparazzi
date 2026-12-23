@@ -31,8 +31,8 @@
     </target>
 
     <module name="eff_scheduling_falcon">
-      <define name="EFF_PITCH_A" value="0.35"/>
-      <define name="EFF_YAW_A" value="0.045"/>
+      <define name="EFF_PITCH_A" value="3.36"/>
+      <define name="EFF_YAW_A" value="0.432"/>
     </module>
 
     <module name="current_sensor">
@@ -209,23 +209,24 @@
   </section>
 
   <section name="EFF_SCHEDULING" prefix="FWD_">
-    <!-- control effectiveness, scaled by INDI_G_SCALING (1000)-->
+    <!-- control effectiveness per normalized command (MAX_PPRZ) -->
     <define name="G1" type="matrix">
-      <field value="{  -9.0,  -9.0,    9.0,   9.0,   0.0,   0.0}"/>
-      <field value="{ -20.0,  20.0,   20.0, -20.0,  15.0, -15.0}"/> <!-- 12 , -12 -->
-      <field value="{  -3.0,   3.0,   -3.0,   3.0, -10.0, -10.0}"/> <!-- -20  -20 -->
-      <field value="{  -0.6,  -0.6,   -0.6,  -0.6,   0.0,   0.0}"/>
+      <field value="{ -86.4, -86.4,   86.4,  86.4,   0.0,   0.0}"/>
+      <field value="{ -192.0, 192.0,  192.0, -192.0, 144.0, -144.0}"/> <!-- 115.2, -115.2 -->
+      <field value="{ -28.8,  28.8,  -28.8,  28.8, -96.0, -96.0}"/> <!-- -192  -192 -->
+      <field value="{ -5.76, -5.76,  -5.76, -5.76,   0.0,   0.0}"/>
     </define>
   </section>
 
   <section name="STABILIZATION_ATTITUDE_INDI" prefix="STABILIZATION_INDI_">
+    <define name="EFF_U_NORMALIZED" value="TRUE" description="G1, G2 per normalized command (MAX_PPRZ)"/>
     <!--  UR BR BL UL-->
-    <!-- control effectiveness, scaled by INDI_G_SCALING (1000)-->
+    <!-- control effectiveness per normalized command (MAX_PPRZ) -->
     <define name="G1" type="matrix">
-      <field value="{  -9.0,  -9.0,    9.0,   9.0,   0.0,   0.0}"/>
-      <field value="{ -19.5,  19.5,   19.5, -19.5,   0.0,   0.0}"/>
-      <field value="{  -3.0,   3.0,   -3.0,   3.0,   0.0,   0.0}"/>
-      <field value="{ -0.85,  -0.85,  -0.85, -0.85,  0.0,   0.0}"/>
+      <field value="{ -86.4, -86.4,   86.4,  86.4,   0.0,   0.0}"/>
+      <field value="{ -187.2, 187.2,  187.2, -187.2,   0.0,   0.0}"/>
+      <field value="{ -28.8,  28.8,  -28.8,  28.8,   0.0,   0.0}"/>
+      <field value="{ -8.16,  -8.16,  -8.16, -8.16,  0.0,   0.0}"/>
     </define>
 
     <!--Counter torque effect of spinning up a rotor-->
@@ -249,7 +250,6 @@
 
     <!-- Adaptive Learning Rate -->
     <define name="USE_ADAPTIVE" value="FALSE"/>
-    <define name="ADAPTIVE_MU" value="0.0001"/>
   </section>
 
   <section name="GUIDANCE_H" prefix="GUIDANCE_H_">

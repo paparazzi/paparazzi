@@ -102,13 +102,14 @@
   </section>
 
   <section name="STABILIZATION_ATTITUDE_INDI" prefix="STABILIZATION_INDI_">
+    <define name="EFF_U_NORMALIZED" value="TRUE" description="G1, G2 per normalized command (MAX_PPRZ)"/>
     <!-- control effectiveness -->
-    <define name="G1_ROLL" value="{18.f, -18.f, -18.f , 18.f}"/>
-    <define name="G1_PITCH" value="{15.f , 15.f, -15.f, -15.f }"/>
-    <define name="G1_YAW" value="{0.65f, -0.65f, 0.65f, -0.65f}"/>
-    <define name="G1_THRUST" value="{-.7f, -.7f, -.7f, -.7f}"/>
+    <define name="G1_ROLL" value="{172.8f, -172.8f, -172.8f , 172.8f}"/>
+    <define name="G1_PITCH" value="{144.f , 144.f, -144.f, -144.f }"/>
+    <define name="G1_YAW" value="{6.24f, -6.24f, 6.24f, -6.24f}"/>
+    <define name="G1_THRUST" value="{-6.72f, -6.72f, -6.72f, -6.72f}"/>
     <!--Counter torque effect of spinning up a rotor-->
-    <define name="G2" value="{ 110.f,   -110.f,   110.f,   -110.f}"/>
+    <define name="G2" value="{ 1056.f,  -1056.f,  1056.f,  -1056.f}"/>
 
     <!-- reference acceleration for attitude control -->
     <define name="REF_ERR_P" value="380.f"/>
@@ -127,7 +128,6 @@
 
     <!-- Adaptive Learning Rate -->
     <define name="USE_ADAPTIVE" value="FALSE"/>
-    <define name="ADAPTIVE_MU" value="0.0001f"/>
 
     <!--Priority for each axis (roll, pitch, yaw and thrust)-->
     <define name="WLS_PRIORITIES" value="{1000.f, 1000.f, 1.f, 100.f}"/>

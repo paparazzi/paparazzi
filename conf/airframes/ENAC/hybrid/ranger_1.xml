@@ -218,13 +218,14 @@
   </section>
 
   <section name="STABILIZATION_ATTITUDE_INDI" prefix="STABILIZATION_INDI_">
+    <define name="EFF_U_NORMALIZED" value="TRUE" description="G1, G2 per normalized command (MAX_PPRZ)"/>
     <!--  MR ML MT Y -->
-    <!-- control effectiveness, scaled by INDI_G_SCALING (1000)-->
+    <!-- control effectiveness per normalized command (MAX_PPRZ) -->
     <define name="G1" type="matrix">
-      <field value="{ -16.,    16.,    0.,  0.  }"/>
-      <field value="{   8.,     8.,  -12.,  0.  }"/>
-      <field value="{   0.,     0.,    0.,  20.0 }"/>
-      <field value="{ -0.85,  -0.85,  -0.85, 0.}"/>
+      <field value="{ -153.6,  153.6,    0.,  0.  }"/>
+      <field value="{ 76.8,   76.8, -115.2,  0.  }"/>
+      <field value="{   0.,     0.,    0., 192.0 }"/>
+      <field value="{ -8.16,  -8.16,  -8.16, 0.}"/>
     </define>
 
     <!--Counter torque effect of spinning up a rotor-->
@@ -248,7 +249,6 @@
 
     <!-- Adaptive Learning Rate -->
     <define name="USE_ADAPTIVE" value="FALSE"/>
-    <define name="ADAPTIVE_MU" value="0.0001"/>
   </section>
 
   <section name="STABILIZATION_PLANE" prefix="STABILIZATION_PLANE_">

@@ -59,7 +59,7 @@ static float g1g2_hover[INDI_OUTPUTS][INDI_NUM_ACT] = {
 };
 #endif
 
-static float g2_both[INDI_NUM_ACT] = STABILIZATION_INDI_G2; //scaled by INDI_G_SCALING
+static float g2_both[INDI_NUM_ACT] = STABILIZATION_INDI_G2; // per normalized command, like G1
 
 void eff_scheduling_generic_init(void)
 {
@@ -69,11 +69,11 @@ void eff_scheduling_generic_init(void)
   for (i = 0; i < INDI_OUTPUTS; i++) {
     for (j = 0; j < INDI_NUM_ACT; j++) {
       if (i != 2) {
-        g1g2_hover[i][j] = g1g2_hover[i][j] / INDI_G_SCALING;
-        g1g2_forward[i][j] = g1g2_forward[i][j] / INDI_G_SCALING;
+        g1g2_hover[i][j] = g1g2_hover[i][j] / MAX_PPRZ;
+        g1g2_forward[i][j] = g1g2_forward[i][j] / MAX_PPRZ;
       } else {
-        g1g2_forward[i][j] = (g1g2_forward[i][j] + g2_both[j]) / INDI_G_SCALING;
-        g1g2_hover[i][j] = (g1g2_hover[i][j] + g2_both[j]) / INDI_G_SCALING;
+        g1g2_forward[i][j] = (g1g2_forward[i][j] + g2_both[j]) / MAX_PPRZ;
+        g1g2_hover[i][j] = (g1g2_hover[i][j] + g2_both[j]) / MAX_PPRZ;
       }
     }
   }

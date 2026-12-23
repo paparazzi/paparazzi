@@ -318,18 +318,19 @@
   </section>
 
   <section name="STABILIZATION_ATTITUDE_INDI" prefix="STABILIZATION_INDI_">
-    <define name="G1_ROLL"   value="{ 0.8, -0.8,  1.6, -1.6, 0.0,  0.0, 0.0,  0.0}"/>
-    <define name="G1_PITCH"  value="{ 0.95,  0.95, -1.425, -1.425, -0.5,  -0.5,  -0.5, -0.5}"/>
-    <define name="G1_YAW"    value="{  0.00,  0.0,  -0.00,   0.00, 0.4, -0.4, -0.4, 0.4}"/>
-    <define name="G1_THRUST" value="{ -0.3,  -0.3,  -0.45,  -0.45, 0.0,  0.0, 0.0,  0.0}"/>
+    <define name="EFF_U_NORMALIZED" value="TRUE" description="G1, G2 per normalized command (MAX_PPRZ)"/>
+    <define name="G1_ROLL"   value="{ 7.68, -7.68, 15.36, -15.36, 0.0,  0.0, 0.0,  0.0}"/>
+    <define name="G1_PITCH"  value="{ 9.12,  9.12, -13.68, -13.68, -4.8,  -4.8,  -4.8, -4.8}"/>
+    <define name="G1_YAW"    value="{   0.0,  0.0,   -0.0,    0.0, 3.84, -3.84, -3.84, 3.84}"/>
+    <define name="G1_THRUST" value="{ -2.88, -2.88,  -4.32,  -4.32, 0.0,  0.0, 0.0,  0.0}"/>
     <!--Counter torque effect of spinning up a rotor-->
     <define name="G2" value="{0, 0, 0, 0, 0, 0, 0, 0}"/>
 
     <!-- Forward gains -->
-    <define name="G1_ROLL_FWD"   value="{ 0.5, -0.5, 0.96, -0.96, 0.0,   0.0,   0.0,  0.0}"/>
-    <define name="G1_PITCH_FWD"  value="{ 0.6,    0.6,  -0.86,   -0.86,  -1.4,  -1.4,  -1.4, -1.4}"/>
-    <define name="G1_YAW_FWD"    value="{ 0.0,    0.0,   0.0,    0.0,   0.94, -0.94, -0.94, 0.94}"/>
-    <define name="G1_THRUST_FWD" value="{-0.18   -0.18,  -0.27, -0.27,  0.0,   0.0,   0.0,  0.0}"/>
+    <define name="G1_ROLL_FWD"   value="{ 4.8, -4.8, 9.216, -9.216, 0.0,   0.0,   0.0,  0.0}"/>
+    <define name="G1_PITCH_FWD"  value="{ 5.76,   5.76, -8.256,  -8.256, -13.44, -13.44, -13.44, -13.44}"/>
+    <define name="G1_YAW_FWD"    value="{ 0.0,    0.0,   0.0,    0.0,  9.024, -9.024, -9.024, 9.024}"/>
+    <define name="G1_THRUST_FWD" value="{-1.728  -1.728, -2.592, -2.592,  0.0,   0.0,   0.0,  0.0}"/>
 
 
     <!-- reference acceleration for attitude control -->
@@ -362,7 +363,6 @@
 
     <!-- Adaptive Learning Rate -->
     <define name="USE_ADAPTIVE" value="FALSE"/>
-    <define name="ADAPTIVE_MU" value="0.0001"/>
   </section>
 
   <section name="GUIDANCE_V" prefix="GUIDANCE_V_">

@@ -193,18 +193,18 @@
 
     <!-- Adaptive Learning Rate -->
     <define name="USE_ADAPTIVE" value="FALSE" />
-    <define name="ADAPTIVE_MU" value="0.0001" />
 
+    <define name="EFF_U_NORMALIZED" value="TRUE" description="G1, G2 per normalized command (MAX_PPRZ)"/>
     <!-- control effectiveness Hexa Form-->
     <define name="G1" type="matrix">
-      <field value="-12, -24, -12, 12, 24, 12" type="float[]"/>
-      <field value="11, 0, -11, -11, 0, 11" type="float[]"/>
-      <field value="8, -8, 8, -8, 8, -8" type="float[]"/>
-      <field value="-0.25, 0.5, -0.25, -0.25, 0.5, -0.25" type="float[]"/>
-      <field value="0.34, 0, -0.34, 0.34, 0, -0.34" type="float[]"/>
-      <field value="-0.3, -0.3, -0.3, -0.3, -0.3, -0.3" type="float[]"/>
+      <field value="-115.2, -230.4, -115.2, 115.2, 230.4, 115.2" type="float[]"/>
+      <field value="105.6, 0, -105.6, -105.6, 0, 105.6" type="float[]"/>
+      <field value="76.8, -76.8, 76.8, -76.8, 76.8, -76.8" type="float[]"/>
+      <field value="-2.4, 4.8,  -2.4,  -2.4, 4.8,  -2.4" type="float[]"/>
+      <field value="3.264, 0, -3.264, 3.264, 0, -3.264" type="float[]"/>
+      <field value="-2.88, -2.88, -2.88, -2.88, -2.88, -2.88" type="float[]"/>
     </define>
-    <define name="G2" value="{50, -50, 50, -50, 50, -50}"/>
+    <define name="G2" value="{480, -480, 480, -480, 480, -480}"/>
     <define name="ACT_FREQ" value="{15.20, 15.20, 15.20, 15.20, 15.20, 15.20}"/>
 
     <!-- INDI outputs to commands association -->

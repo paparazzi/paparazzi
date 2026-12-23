@@ -139,18 +139,18 @@
 
     <!-- Adaptive Learning Rate -->
     <define name="USE_ADAPTIVE" value="FALSE"/>
-    <define name="ADAPTIVE_MU" value="0.0001"/>
 
+    <define name="EFF_U_NORMALIZED" value="TRUE" description="G1, G2 per normalized command (MAX_PPRZ)"/>
     <!-- Full INDI -->
     <!-- control effectiveness -->
     <define name="G1" type="matrix">
-      <field value="{ -14.0,  -14.0,  14.0,  14.0 }"/>
-      <field value="{  14.0,  -14.0, -14.0,  14.0 }"/>
-      <field value="{  0.9,   -0.9,  0.9,  -0.9 }"/>
-      <field value="{ -0.7, -0.7 -0.7, -0.7}"/>
+      <field value="{ -134.4, -134.4, 134.4, 134.4 }"/>
+      <field value="{ 134.4, -134.4, -134.4, 134.4 }"/>
+      <field value="{ 8.64,  -8.64, 8.64, -8.64 }"/>
+      <field value="{ -6.72, -6.72 -6.72, -6.72}"/>
     </define>
     <!--Counter torque effect of spinning up a rotor-->
-    <define name="G2"        value="{80, -80, 80, -80.0 }"/>
+    <define name="G2"        value="{768, -768, 768, -768.0 }"/>
     <!-- first order actuator dynamics -->
     <define name="ACT_FREQ" value="{15.0, 15.0, 15.0, 15.0}"/>
     <define name="ESTIMATION_FILT_CUTOFF" value="4.0"/>
