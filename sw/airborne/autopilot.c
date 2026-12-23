@@ -82,8 +82,11 @@ static void send_alive(struct transport_tx *trans, struct link_device *dev)
 
 static void send_attitude(struct transport_tx *trans, struct link_device *dev)
 {
-  struct FloatEulers *att = stateGetNedToBodyEulers_f();
-  pprz_msg_send_ATTITUDE(trans, dev, AC_ID, &(att->phi), &(att->psi), &(att->theta));
+  /* From the float quaternion: the float eulers of the state may come from the integer eulers,
+   * too coarse near +-90 deg pitch for the ZXY conversion of the ground server */
+  struct FloatEulers att;
+  float_eulers_of_quat(&att, stateGetNedToBodyQuat_f());
+  pprz_msg_send_ATTITUDE(trans, dev, AC_ID, &att.phi, &att.psi, &att.theta);
 };
 
 static void send_dl_value(struct transport_tx *trans, struct link_device *dev)
