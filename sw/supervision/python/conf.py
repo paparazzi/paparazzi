@@ -59,6 +59,7 @@ class Aircraft:
     gui_color: str = "red"
     settings: List[Setting] = field(default_factory=list)
     settings_modules: List[Setting] = field(default_factory=list)
+    flight_tag: str = ""    # "" off, "local", or git remote/URL to push flight tags to (sw/tools/flight_tag.sh)
     boards: Dict[str, str] = field(default_factory=dict, init=False)    # {target: board}
 
     def get_color(self) -> str:
@@ -144,6 +145,8 @@ class Aircraft:
         xml.set("settings", settings)
         xml.set("settings_modules", settings_modules)
         xml.set("gui_color", self.gui_color)
+        if self.flight_tag:
+            xml.set("flight_tag", self.flight_tag)
         return xml
 
     def to_string(self):
@@ -157,6 +160,8 @@ class Aircraft:
         xml += "   settings=\"{}\"\n".format(" ".join(str(setting) for setting in self.settings))
         xml += "   settings_modules=\"{}\"\n".format(" ".join(str(setting) for setting in self.settings_modules))
         xml += "   gui_color=\"{}\"\n".format(self.gui_color)
+        if self.flight_tag:
+            xml += "   flight_tag=\"{}\"\n".format(self.flight_tag)
         xml += "  />"
         return xml
 
@@ -232,7 +237,8 @@ class Conf:
             settings = list(map(make_setting, ac_xml.attrib["settings"].split()))
             settings_modules = list(map(make_setting, ac_xml.attrib["settings_modules"].split()))
             ac = Aircraft(name, ac_id, airframe, radio, telemetry, flight_plan,
-                          gui_color, settings, settings_modules)
+                          gui_color, settings, settings_modules,
+                          ac_xml.attrib.get("flight_tag", ""))
             self.aircrafts.append(ac)
 
     def __getitem__(self, item) -> Aircraft:

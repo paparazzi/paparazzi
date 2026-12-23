@@ -224,6 +224,7 @@ hitl.compile: hitl.ac_h | print_version
 
 %.upload: %.compile
 	cd $(AIRBORNE); $(MAKE) TARGET=$* upload
+	-$(Q)$(PAPARAZZI_SRC)/sw/tools/flight_tag.sh $(AIRCRAFT) $* $(CONF_XML)
 
 hitl.upload: hitl.compile
 	cd $(AIRBORNE); $(MAKE) TARGET=ap upload

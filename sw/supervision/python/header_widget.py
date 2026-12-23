@@ -8,6 +8,7 @@ import utils
 import os
 import sys
 import paparazzi
+import subprocess
 from typing import List
 
 
@@ -42,6 +43,10 @@ class HeaderWidget(QWidget, Ui_ConfHeader):
         self.duplicate_action.triggered.connect(lambda: self.ac_duplicate.emit(self.currentAc))
         self.menu_button.addAction(self.new_ac_action)
         self.new_ac_action.triggered.connect(self.ac_new)
+        self.flight_tag_action = QAction("Flight tags...", self)
+        self.flight_tag_action.setToolTip("Tag the uploaded code of this aircraft (sw/tools/flight_tag.sh)")
+        self.menu_button.addAction(self.flight_tag_action)
+        self.flight_tag_action.triggered.connect(self.edit_flight_tag)
 
     def set_multi_mode(self, enabled: bool):
         for widget in (self.color_button, self.id_spinBox, self.ac_combo, self.menu_button):
@@ -82,6 +87,33 @@ class HeaderWidget(QWidget, Ui_ConfHeader):
     def rename_ac(self, new_name):
         i = self.ac_combo.currentIndex()
         self.ac_combo.setItemText(i, new_name)
+
+    def edit_flight_tag(self):
+        if self.currentAc is None:
+            return
+        off, local = "(off)", "local"
+        items = [off, local]
+        try:
+            remotes = subprocess.run(["git", "remote"], cwd=utils.PAPARAZZI_SRC, capture_output=True,
+                                     text=True, timeout=5).stdout.split()
+            items += sorted(remotes)
+        except (OSError, subprocess.SubprocessError):
+            pass
+        current = self.currentAc.flight_tag or off
+        if current not in items:
+            items.append(current)
+        text, ok = QInputDialog.getItem(
+            self, "Flight tags",
+            "After each upload of {}, tag the code as flight/{}/<date>-<sha>\n"
+            "so flight logs stay traceable after a rebase.\n\n"
+            "local: only tag in this clone\n"
+            "remote name or git URL: also push the tags (in the background,\n"
+            "retried at the next upload when offline)".format(self.currentAc.name, self.currentAc.name),
+            items, items.index(current), True)
+        if ok:
+            text = text.strip()
+            self.currentAc.flight_tag = "" if text in ("", off) else text
+            self.ac_edited.emit(self.currentAc)
 
     def change_color(self):
         initial = QtGui.QColor(self.currentAc.get_color())
