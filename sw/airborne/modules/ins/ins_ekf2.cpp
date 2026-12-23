@@ -1293,9 +1293,13 @@ static bool ins_ekf2_gnss_alt_align(uint64_t time_us, bool force);
  *  Otherwise the EKF altitude is used, not the GNSS one: with the barometer as height reference the EKF altitude can
  *  be off by the barometer offset (pressure altitude) until it is aligned to GNSS, and an origin at the GNSS altitude
  *  would put that offset in the height. The later alignment moves the altitude and the origin together, so the height
- *  stays 0. Without a valid EKF altitude yet, the GNSS altitude is used. */
+ *  stays 0. Without a valid EKF altitude yet, the GNSS altitude is used.
+ *  Without an origin yet nothing is done, as there is no origin latitude and longitude to keep. */
 static void reset_vertical_ref(void)
 {
+  if (!ekf.global_origin_valid()) {
+    return;
+  }
   if (ins_ekf2_gnss_alt_align(ekf2_time_us(get_sys_time_usec()), true)) {
     return;
   }
@@ -1470,8 +1474,9 @@ static void ins_ekf2_airspeed_update(void)
 
 /* Update the INS state */
 /** Align the altitude to the GNSS height (see INS_EKF2_GNSS_ALT_ALIGN), logged for the replay.
- *  force: align now to the latest GNSS height (vertical reference reset), without waiting for the GNSS height bias
- *  to converge and without the threshold. Still only on the ground with an accurate GNSS height.
+ *  force: align now (vertical reference reset), without the threshold. Until the GNSS height bias has converged the
+ *  latest GNSS height is used, and the normal alignment can still follow. Still only on the ground with an accurate
+ *  GNSS height.
  *  Returns true if aligned. */
 static bool ins_ekf2_gnss_alt_align(uint64_t time_us, bool force)
 {
@@ -1483,34 +1488,34 @@ static bool ins_ekf2_gnss_alt_align(uint64_t time_us, bool force)
   // Once, until another height reset of the EKF (e.g. the barometer restarted, or a new origin)
   static bool aligned = false;
   static uint8_t aligned_reset_count = 0;
-  const LatLonAlt lla = ekf.getLatLonAlt();
-  float alt;
-  if (force) {
-#if USE_GPS
-    if (!(ekf2.gnss_vacc < INS_EKF2_GNSS_ALT_ALIGN_VACC) || !GpsFixValid()) {
-      return false;
-    }
-    alt = gps.hmsl * 1e-3f; // above MSL, as all EKF2 altitudes
-#else
+  if (!force && aligned && ekf.get_posD_reset_count() == aligned_reset_count) {
     return false;
-#endif
-  } else {
-    if (aligned && ekf.get_posD_reset_count() == aligned_reset_count) {
-      return false;
-    }
-    aligned = false;
-    // GNSS height bias (GNSS height - altitude), updated by each fused GNSS sample, with an accurate GNSS height
-    // The bias follows the GNSS height with a time constant of a few seconds: only use it after the GNSS
-    // vertical accuracy stayed good for INS_EKF2_GNSS_ALT_ALIGN_TIME (not a bias from earlier inaccurate samples)
-    // and when the latest GNSS height agrees with it (innovation test passed)
-    const auto &bias_status = ekf.getGpsHgtBiasEstimatorStatus();
-    const float bias = bias_status.bias;
-    if (!(ekf2.gnss_vacc < INS_EKF2_GNSS_ALT_ALIGN_VACC) || ekf2.gnss_vacc_ok_time == 0 ||
-        time_us < ekf2.gnss_vacc_ok_time + (uint64_t)(INS_EKF2_GNSS_ALT_ALIGN_TIME * 1e6f) ||
-        !(bias_status.innov_test_ratio < 1.f) || !(fabsf(bias) > INS_EKF2_GNSS_ALT_ALIGN_THR)) {
-      return false;
-    }
+  }
+  aligned = false;
+  if (!(ekf2.gnss_vacc < INS_EKF2_GNSS_ALT_ALIGN_VACC)) {
+    return false;
+  }
+  // GNSS height bias (GNSS height - altitude), updated by each fused GNSS sample, with an accurate GNSS height
+  // The bias follows the GNSS height with a time constant of a few seconds: only use it after the GNSS
+  // vertical accuracy stayed good for INS_EKF2_GNSS_ALT_ALIGN_TIME (not a bias from earlier inaccurate samples)
+  // and when the latest GNSS height agrees with it (innovation test passed)
+  const auto &bias_status = ekf.getGpsHgtBiasEstimatorStatus();
+  const float bias = bias_status.bias;
+  const bool bias_converged = ekf2.gnss_vacc_ok_time != 0 &&
+                              time_us >= ekf2.gnss_vacc_ok_time + (uint64_t)(INS_EKF2_GNSS_ALT_ALIGN_TIME * 1e6f) &&
+                              bias_status.innov_test_ratio < 1.f;
+  const LatLonAlt lla = ekf.getLatLonAlt();
+  float alt; // above MSL, as all EKF2 altitudes
+  if (bias_converged && (force || fabsf(bias) > INS_EKF2_GNSS_ALT_ALIGN_THR)) {
     alt = lla.altitude() + bias;
+  }
+#if USE_GPS
+  else if (force && GpsFixValid()) {
+    alt = gps.hmsl * 1e-3f;
+  }
+#endif
+  else {
+    return false;
   }
   const float delta = alt - lla.altitude();
   int32_t ints[2] = {(int32_t)lround(lla.latitude_deg() * 1e7), (int32_t)lround(lla.longitude_deg() * 1e7)};
@@ -1537,7 +1542,7 @@ static bool ins_ekf2_gnss_alt_align(uint64_t time_us, bool force)
     waypoints_localize_all();
     ekf2.ltp_stamp = origin_time;
   }
-  aligned = true;
+  aligned = bias_converged; // a single GNSS height can be off, check again once the bias has converged
   aligned_reset_count = ekf.get_posD_reset_count();
 #if INS_EKF2_EVENT_MSGS
   char text[48];
