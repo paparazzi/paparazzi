@@ -57,7 +57,9 @@
     WIND_PITOT_MIN_AIRSPEED a pitot below WIND_PITOT_RATIO times that estimate is rejected (blocked or failed): the airspeed
     falls back to another sensor or the estimate, for every user of the airspeed, until the pitot reads above
     WIND_PITOT_RATIO + 0.2 times the estimate. The wind is held while a pitot is rejected, and otherwise forgotten after
-    2 * WIND_PITOT_TAU without samples (long turns, sideslip), and on the ground.
+    2 * WIND_PITOT_TAU without samples (long turns, sideslip), and on the ground. So a rejected pitot keeps the wind, and its
+    own rejection, until it reads above WIND_PITOT_RATIO + 0.2 times the estimate or the landing: the trade-off against a
+    stale wind keeping a good pitot rejected.
     A pitot that degrades slowly (over more than about WIND_PITOT_TAU) goes into the wind and is not caught.
     </description>
     <define name="AIR_DATA_BARO_CALIB" value="array of structs" description="calibration of the barometers, also their priority (see the description)"/>

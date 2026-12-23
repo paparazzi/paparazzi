@@ -493,11 +493,13 @@ static float air_data_sensor_eas(struct air_data_sensor_t *s)
 }
 
 /** Reject a pitot far below the GPS minus wind airspeed, at each value so a wrong one is never used.
- * A rejected pitot is used again above WIND_PITOT_RATIO_OK times that airspeed (hysteresis). */
-static void air_data_wind_pitot_check(struct air_data_sensor_t *s)
+ * A rejected pitot is used again above WIND_PITOT_RATIO_OK times that airspeed (hysteresis).
+ * Only the sensors that send (not the empty slots or a silent sensor), not the estimates. */
+static void air_data_wind_pitot_check(struct air_data_sensor_t *s, float now)
 {
   const float ratio = s->rejected ? WIND_PITOT_RATIO_OK : AIR_DATA_WIND_PITOT_RATIO;
-  s->rejected = !AIR_DATA_IS_ESTIMATE(s->abi_id) && air_data_sensor_eas(s) < ratio * wind_pitot_eas;
+  s->rejected = air_data_healthy(s->abi_id, s->time, s->dt, now) && !AIR_DATA_IS_ESTIMATE(s->abi_id) &&
+                air_data_sensor_eas(s) < ratio * wind_pitot_eas;
 }
 #endif
 
@@ -548,7 +550,7 @@ static void diff_raw_cb(uint8_t sender_id, uint32_t stamp, float pressure)
   float now = get_sys_time_float();
   air_data_sensor_update(s, stamp, pressure, now);
 #if AIR_DATA_WIND_PITOT
-  air_data_wind_pitot_check(s);
+  air_data_wind_pitot_check(s, now);
 #endif
 #if AIR_DATA_SEND_ALL_SENSORS
   AbiSendMsgBARO_DIFF(sender_id, s->value);
@@ -577,7 +579,7 @@ static void airspeed_raw_cb(uint8_t sender_id, uint32_t stamp, float eas)
   float now = get_sys_time_float();
   air_data_sensor_update(s, stamp, eas, now);
 #if AIR_DATA_WIND_PITOT
-  air_data_wind_pitot_check(s);
+  air_data_wind_pitot_check(s, now);
 #endif
 #if AIR_DATA_SEND_ALL_SENSORS
   if (!AIR_DATA_IS_ESTIMATE(sender_id)) {
@@ -1004,8 +1006,10 @@ float air_data_get_amsl(void)
  * AIR_DATA_WIND_PITOT_RATIO times that estimate is blocked or failed: rejected (unhealthy), so the selection falls
  * back to another sensor or the estimate, until it reads above WIND_PITOT_RATIO_OK times the estimate.
  * A pitot that degrades slowly (over more than about AIR_DATA_WIND_PITOT_TAU) goes into the wind: not caught.
- * The wind is held while a pitot is rejected (it can't sample), and forgotten on the ground and after
- * WIND_PITOT_TIMEOUT without samples otherwise (long turns, sideslip). Called before the selection.
+ * The wind is held while a pitot that still sends is rejected (it can't sample), and forgotten on the ground and
+ * after WIND_PITOT_TIMEOUT without samples otherwise (long turns, sideslip). So a rejected pitot keeps the wind,
+ * and its own rejection, until it reads above WIND_PITOT_RATIO_OK times the estimate or the landing: the trade-off
+ * against a stale wind keeping a good pitot rejected. Called before the selection.
  */
 static void air_data_wind_pitot_periodic(float now)
 {
@@ -1016,7 +1020,7 @@ static void air_data_wind_pitot_periodic(float now)
   for (uint8_t k = 0; k < 2; k++) {
     for (uint8_t i = 0; i < AIR_DATA_MAX_SENSORS; i++) {
       if (sensors[k][i].rejected) {
-        wind_pitot_last = now;  // held while a pitot is rejected
+        wind_pitot_last = now;  // held while a pitot is rejected (it sends)
       }
     }
   }
@@ -1041,7 +1045,7 @@ static void air_data_wind_pitot_periodic(float now)
   wind_pitot_eas = check ? eas_est : -INFINITY;
   for (uint8_t k = 0; k < 2; k++) {
     for (uint8_t i = 0; i < AIR_DATA_MAX_SENSORS; i++) {
-      air_data_wind_pitot_check(&sensors[k][i]);
+      air_data_wind_pitot_check(&sensors[k][i], now);
     }
   }
 

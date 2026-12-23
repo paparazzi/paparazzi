@@ -160,8 +160,9 @@ float guidance_indi_pitch_pref_deg = 0;
 #define GUIDANCE_INDI_ZERO_AIRSPEED FALSE
 #endif
 
-/** Use the wind selected by air_data (e.g. AIR_DATA_WIND_PITOT) while it has a healthy source, instead of
- * the ground speed minus the airspeed along the heading of this instant */
+/** Use the wind selected by air_data while it has a healthy source, instead of the ground speed minus the airspeed
+ * along the heading of this instant. Any source: an estimator on board (e.g. AIR_DATA_WIND_PITOT, ins_ekf2), or
+ * without one the WIND_INFO wind from the ground (the wind at the ground) */
 #ifndef GUIDANCE_INDI_AIR_DATA_WIND
 #define GUIDANCE_INDI_AIR_DATA_WIND FALSE
 #endif
