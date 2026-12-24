@@ -32,35 +32,6 @@
 /**
  * @param Gmat array to write the matrix to [3x3]
  *
- * Calculate the matrix of partial derivatives of the roll, pitch and thrust.
- * w.r.t. the NED accelerations for ZYX eulers
- * ddx = G*[dtheta,dphi,dT]
- */
-UNUSED static void guidance_indi_calcG_zyx(float Gmat[3][3], struct FloatEulers euler_zyx)
-{
-  float sphi = sinf(euler_zyx.phi);
-  float cphi = cosf(euler_zyx.phi);
-  float stheta = sinf(euler_zyx.theta);
-  float ctheta = cosf(euler_zyx.theta);
-  float spsi = sinf(euler_zyx.psi);
-  float cpsi = cosf(euler_zyx.psi);
-  // minus gravity is a guesstimate of the thrust force, thrust measurement would be better
-  float T = -9.81f;
-
-  Gmat[0][0] = (cphi * spsi - sphi * cpsi * stheta) * T;
-  Gmat[1][0] = (-sphi * spsi * stheta - cpsi * cphi) * T;
-  Gmat[2][0] = -ctheta * sphi * T;
-  Gmat[0][1] = (cphi * cpsi * ctheta) * T;
-  Gmat[1][1] = (cphi * spsi * ctheta) * T;
-  Gmat[2][1] = -stheta * cphi * T;
-  Gmat[0][2] = sphi * spsi + cphi * cpsi * stheta;
-  Gmat[1][2] = cphi * spsi * stheta - cpsi * sphi;
-  Gmat[2][2] = cphi * ctheta;
-}
-
-/**
- * @param Gmat array to write the matrix to [3x3]
- *
  * Calculate the matrix of partial derivatives of the pitch, roll and thrust.
  * w.r.t. the NED accelerations for YXZ eulers
  * ddx = G*[dtheta,dphi,dT]
@@ -90,14 +61,8 @@ static void guidance_indi_calcG_yxz(float Gmat[3][3], struct FloatEulers euler_y
  * @param Gmat Dynamics matrix
  */
 void guidance_indi_calcG(float Gmat[3][3], const struct FloatQuat *att) {
-#ifdef GUIDANCE_INDI_CALC_G_ZYX
-  struct FloatEulers eulers_zyx;
-  float_eulers_of_quat_zxy(&eulers_zyx, att);
-  guidance_indi_calcG_zyx(Gmat, eulers_zyx);
-#else
   struct FloatEulers eulers_yxz;
   float_eulers_of_quat_yxz(&eulers_yxz, att);
-  guidance_indi_calcG_yxz(Gmat, eulers_yxz); // default case
-#endif
+  guidance_indi_calcG_yxz(Gmat, eulers_yxz);
 }
 
