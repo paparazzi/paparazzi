@@ -12,6 +12,10 @@
 #   flight_tag="origin"                                 tag, push to this git remote
 #   flight_tag="git@github.com:<org>/<repo>.git"        tag, push to this URL
 #
+# A URL is pushed through a local remote of the same repository when there is
+# one (git@host:org/repo, ssh:// and https:// forms match, .git is ignored), so
+# a clone with only HTTPS access still pushes for an aircraft set up with ssh.
+#
 # Tags are named flight/<aircraft>/<YYYY-MM-DD>-<sha>. A clean tree tags HEAD.
 # A dirty tree tags a snapshot commit (HEAD + tracked changes, parent HEAD),
 # named ...-<HEADsha>-dirty-<snapsha>; the working tree is not touched.
@@ -89,11 +93,36 @@ user: $(git config --get user.name)" || { warn "creating tag $TAG failed"; exit 
 fi
 
 [ "$MODE" = local ] && exit 0
+
+# host/org/repo of a git URL, in lower case; other values unchanged
+norm_url() {
+  local u=${1%/}
+  u=${u%.git}
+  case $u in
+    *://*) u=${u#*://}; u=${u#*@}; local h=${u%%/*}; u=${h%%:*}/${u#*/} ;;
+    /*|.*) ;;
+    *:*) u=${u#*@}; u=${u%%:*}/${u#*:} ;;
+  esac
+  echo "${u,,}"
+}
+DEST=$MODE
+case $MODE in
+  */*|*:*)
+    WANT=$(norm_url "$MODE")
+    while read -r key url; do
+      if [ "$(norm_url "$url")" = "$WANT" ]; then
+        DEST=${key#remote.}; DEST=${DEST%.*}
+        [ "$url" = "$MODE" ] && break
+      fi
+    done < <(git config --get-regexp '^remote\..*\.(push)?url$')
+    [ "$DEST" != "$MODE" ] && echo "flight_tag: pushing to $MODE through local remote $DEST"
+    ;;
+esac
 LOG="${PAPARAZZI_HOME:-$PWD}/var/flight_tag_push.log"
 mkdir -p "$(dirname "$LOG")" 2>/dev/null
 LAST=$(grep "^$AIRCRAFT " "$LOG" 2>/dev/null | tail -1)
 [ -n "$LAST" ] && echo "flight_tag: last push: $LAST"
-echo "flight_tag: pushing flight/$AIRCRAFT/* to $MODE in the background (log: $LOG)"
+echo "flight_tag: pushing flight/$AIRCRAFT/* to $DEST in the background (log: $LOG)"
 # detached and fully redirected, so make and the Center do not wait for it
 setsid bash -c '
   if GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10" \
@@ -101,5 +130,5 @@ setsid bash -c '
     echo "$2 $(date "+%F %T") OK to $1"
   else
     echo "$2 $(date "+%F %T") FAILED to $1 (offline?), retried at next upload: $(grep -m1 -iE "fatal|error" /tmp/flight_tag_push.$$)"
-  fi >> "$3"; rm -f /tmp/flight_tag_push.$$' _ "$MODE" "$AIRCRAFT" "$LOG" </dev/null >/dev/null 2>&1 &
+  fi >> "$3"; rm -f /tmp/flight_tag_push.$$' _ "$DEST" "$AIRCRAFT" "$LOG" </dev/null >/dev/null 2>&1 &
 exit 0
