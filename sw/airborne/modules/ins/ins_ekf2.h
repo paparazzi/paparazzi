@@ -61,6 +61,8 @@ struct ekf2_t {
   struct FloatVect3 accel_ned;    ///< Latest NED acceleration from the EKF (m/s^2)
   float gnss_vacc;                ///< Vertical accuracy of the last GNSS sample (m)
   uint64_t gnss_vacc_ok_time;     ///< Time since the GNSS vertical accuracy is below INS_EKF2_GNSS_ALT_ALIGN_VACC (EKF time, us), 0 when not
+  bool gnss_alt_aligned;          ///< The altitude was aligned to the converged GNSS height (see INS_EKF2_GNSS_ALT_ALIGN)
+  uint8_t gnss_alt_reset_count;   ///< EKF height reset count at that alignment, a later height reset undoes it
 };
 
 extern void ins_ekf2_init(void);

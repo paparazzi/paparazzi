@@ -206,7 +206,8 @@ PRINT_CONFIG_VAR(INS_EKF2_GNSS_CHECK)
  *  the ground with an accurate GNSS height (vertical accuracy below INS_EKF2_GNSS_ALT_ALIGN_VACC, so not
  *  indoors) that differs more than INS_EKF2_GNSS_ALT_ALIGN_THR, the altitude and the origin altitude are
  *  set to the GNSS height. The barometer offset follows, so the barometer stays the height reference with
- *  the GNSS altitude. It is done again only after another height reset of the EKF.
+ *  the GNSS altitude. It is done again only after another height reset of the EKF. Until it is done, a difference
+ *  above INS_EKF2_GNSS_ALT_ALIGN_THR fails the preflight check.
  *  Disabled by default if the flag INS_EKF2_FORCE_NAV_REF is set to TRUE. */
 #ifndef INS_EKF2_GNSS_ALT_ALIGN
 #if INS_EKF2_FORCE_NAV_REF
@@ -1023,6 +1024,14 @@ static void ins_ekf2_check_events(void)
 #define ins_ekf2_check_events() {}
 #endif /* INS_EKF2_EVENT_MSGS */
 
+#if INS_EKF2_GNSS_ALT_ALIGN
+/** The altitude was aligned to GNSS and not reset by the EKF since (see INS_EKF2_GNSS_ALT_ALIGN) */
+static bool ins_ekf2_gnss_alt_aligned(void)
+{
+  return ekf2.gnss_alt_aligned && ekf.get_posD_reset_count() == ekf2.gnss_alt_reset_count;
+}
+#endif
+
 /*
  * Preflight check: the EKF is aligned, without faults, and uses the configured position source
  */
@@ -1118,6 +1127,17 @@ static void ins_ekf2_preflight(struct preflight_result_t *result)
   }
 #endif
 
+#if INS_EKF2_GNSS_ALT_ALIGN
+  // The origin altitude is off by the barometer offset until the altitude is aligned to GNSS, and so are the waypoints
+  // when they are relative to it (USE_ALT_LLA_WAYPOINTS). Only when the GNSS height is used, so not indoors without GNSS.
+  // Not after the alignment (the barometer can drift during a flight), nor in the air (a motor restart).
+  const float gnss_alt_diff = ekf.getGpsHgtBiasEstimatorStatus().bias; // GNSS height - altitude
+  if (ekf_params->ekf2_hgt_ref == EKF2_HGT_REF_BARO && flags.baro_hgt && flags.gps_hgt && !ekf2.in_air &&
+      !ins_ekf2_gnss_alt_aligned() && fabsf(gnss_alt_diff) > INS_EKF2_GNSS_ALT_ALIGN_THR) {
+    preflight_error(result, "EKF2 altitude not aligned to GNSS (%+.1f m, vacc %.1f m)", gnss_alt_diff, ekf2.gnss_vacc);
+  }
+#endif
+
   // Filtered innovation test ratios above 1 mean the measurements are rejected
   for (uint8_t i = 0; i < EKF2_PREFLIGHT_INNOV_NB; i++) {
     if (PX4_ISFINITE(ekf2_preflight.ratio[i]) && ekf2_preflight.ratio[i] > 1.f) {
@@ -1190,6 +1210,8 @@ void ins_ekf2_init(void)
   ekf2.in_air = false;
   ekf2.gnss_vacc = INFINITY;
   ekf2.gnss_vacc_ok_time = 0;
+  ekf2.gnss_alt_aligned = false;
+  ekf2.gnss_alt_reset_count = 0;
   ekf2.armed = false;
   ekf2.fixed_wing = false;
   ekf2.air_density = PPRZ_ISA_AIR_DENSITY;
@@ -1285,24 +1307,63 @@ static void reset_ref(void)
 #endif
 }
 
+static bool ins_ekf2_gnss_alt_align(uint64_t time_us, bool force);
+
+/** Move the altitude of the EKF origin and of the local frame, keeping the latitude and longitude.
+ *  alt is above MSL (as all EKF2 altitudes), the altitude above the WGS84 ellipsoid follows from the geoid model, as in
+ *  the periodic origin update. Only with a valid EKF origin. */
+static void ins_ekf2_set_origin_alt(uint64_t time_us, float alt)
+{
+  uint64_t origin_time;
+  double lat, lon;
+  float prev_alt;
+  ekf.getEkfGlobalOrigin(origin_time, lat, lon, prev_alt);
+  ekf2_log_origin_set(time_us, lat, lon, alt);
+  if (!ekf.setEkfGlobalOrigin(lat, lon, alt)) {
+    return;
+  }
+  struct LlaCoor_i lla = {
+    .lat = (int32_t)lround(lat * 1e7),
+    .lon = (int32_t)lround(lon * 1e7),
+    .alt = 0
+  };
+  lla.alt = (int32_t)MM_OF_M(alt) + wgs84_ellipsoid_to_geoid_i(lla.lat, lla.lon);
+  ltp_def_from_lla_i(&ekf2.ltp_def, &lla);
+  ekf2.ltp_def.hmsl = (int32_t)MM_OF_M(alt);
+  stateSetLocalOrigin_i(MODULE_INS_EKF2_ID, &ekf2.ltp_def);
+  /* update local ENU coordinates of global waypoints */
+  waypoints_localize_all();
+}
+
+/** Origin altitude at the current altitude, so the height here is 0.
+ *  On the ground with an accurate GNSS height, the altitude is first aligned to it (INS_EKF2_GNSS_ALT_ALIGN, without
+ *  waiting), which also puts the origin there: the height is 0 and the origin altitude above MSL is right.
+ *  Otherwise the EKF altitude is used, not the GNSS one: with the barometer as height reference the EKF altitude can
+ *  be off by the barometer offset (pressure altitude) until it is aligned to GNSS, and an origin at the GNSS altitude
+ *  would put that offset in the height. The later alignment moves the altitude and the origin together, so the height
+ *  stays 0. Without a valid EKF altitude yet, the GNSS altitude is used.
+ *  Without an origin yet nothing is done, as there is no origin latitude and longitude to keep. */
 static void reset_vertical_ref(void)
 {
+  if (!ekf.global_origin_valid()) {
+    return;
+  }
+  if (ins_ekf2_gnss_alt_align(ekf2_time_us(get_sys_time_usec()), true)) {
+    return;
+  }
+  float alt; // above MSL, as all EKF2 altitudes
+  if (ekf.isGlobalVerticalPositionValid()) {
+    alt = ekf.getLatLonAlt().altitude();
+  }
 #if USE_GPS
-  if (GpsFixValid()) {
-    struct LlaCoor_i lla_pos = lla_int_from_gps(&gps);
-    struct LlaCoor_i lla = {
-      .lat = stateGetLlaOrigin_i().lat,
-      .lon = stateGetLlaOrigin_i().lon,
-      .alt = lla_pos.alt
-    };
-    ekf2_log_origin_set(ekf2_time_us(get_sys_time_usec()), lla.lat * 1e-7, lla.lon * 1e-7, gps.hmsl * 1e-3);
-    if (ekf.setEkfGlobalOrigin(lla.lat * 1e-7, lla.lon * 1e-7, gps.hmsl * 1e-3)) {
-      ltp_def_from_lla_i(&ekf2.ltp_def, &lla);
-      ekf2.ltp_def.hmsl = gps.hmsl;
-      stateSetLocalOrigin_i(MODULE_INS_EKF2_ID, &ekf2.ltp_def);
-    }
+  else if (GpsFixValid()) {
+    alt = gps.hmsl * 1e-3f;
   }
 #endif
+  else {
+    return;
+  }
+  ins_ekf2_set_origin_alt(ekf2_time_us(get_sys_time_usec()), alt);
 }
 
 static void reset_cb(uint8_t sender_id UNUSED, uint8_t flag)
@@ -1449,67 +1510,71 @@ static void ins_ekf2_airspeed_update(void)
 }
 
 /* Update the INS state */
-/** Align the altitude to the GNSS height (see INS_EKF2_GNSS_ALT_ALIGN), logged for the replay */
-static void ins_ekf2_gnss_alt_align(uint64_t time_us)
+/** Align the altitude to the GNSS height (see INS_EKF2_GNSS_ALT_ALIGN), logged for the replay.
+ *  force: align now (vertical reference reset), without the threshold. Until the GNSS height bias has converged the
+ *  latest GNSS height is used, which can be a few meters off. The normal alignment then follows once the bias has
+ *  converged (before arming), also below the threshold. Still only on the ground with an accurate GNSS height.
+ *  Returns true if aligned. */
+static bool ins_ekf2_gnss_alt_align(uint64_t time_us, bool force)
 {
 #if INS_EKF2_GNSS_ALT_ALIGN
+  static bool provisional = false; ///< aligned to a single GNSS height, to be refined once the bias has converged
   const auto &flags = ekf.control_status_flags();
+  if (ekf2.armed || ekf2.in_air) {
+    provisional = false; // don't move the origin for a small difference after a flight
+  }
   if (ekf_params->ekf2_hgt_ref != EKF2_HGT_REF_BARO || !flags.baro_hgt || !flags.gps_hgt || ekf2.armed || ekf2.in_air) {
-    return;
+    return false;
   }
   // Once, until another height reset of the EKF (e.g. the barometer restarted, or a new origin)
-  static bool aligned = false;
-  static uint8_t aligned_reset_count = 0;
-  if (aligned && ekf.get_posD_reset_count() == aligned_reset_count) {
-    return;
+  if (!force && ins_ekf2_gnss_alt_aligned()) {
+    return false;
   }
-  aligned = false;
+  ekf2.gnss_alt_aligned = false;
+  if (!(ekf2.gnss_vacc < INS_EKF2_GNSS_ALT_ALIGN_VACC)) {
+    return false;
+  }
   // GNSS height bias (GNSS height - altitude), updated by each fused GNSS sample, with an accurate GNSS height
   // The bias follows the GNSS height with a time constant of a few seconds: only use it after the GNSS
   // vertical accuracy stayed good for INS_EKF2_GNSS_ALT_ALIGN_TIME (not a bias from earlier inaccurate samples)
   // and when the latest GNSS height agrees with it (innovation test passed)
   const auto &bias_status = ekf.getGpsHgtBiasEstimatorStatus();
   const float bias = bias_status.bias;
-  if (!(ekf2.gnss_vacc < INS_EKF2_GNSS_ALT_ALIGN_VACC) || ekf2.gnss_vacc_ok_time == 0 ||
-      time_us < ekf2.gnss_vacc_ok_time + (uint64_t)(INS_EKF2_GNSS_ALT_ALIGN_TIME * 1e6f) ||
-      !(bias_status.innov_test_ratio < 1.f) || !(fabsf(bias) > INS_EKF2_GNSS_ALT_ALIGN_THR)) {
-    return;
-  }
+  const bool bias_converged = ekf2.gnss_vacc_ok_time != 0 &&
+                              time_us >= ekf2.gnss_vacc_ok_time + (uint64_t)(INS_EKF2_GNSS_ALT_ALIGN_TIME * 1e6f) &&
+                              bias_status.innov_test_ratio < 1.f;
   const LatLonAlt lla = ekf.getLatLonAlt();
+  float alt; // above MSL, as all EKF2 altitudes
+  if (bias_converged && (force || provisional || fabsf(bias) > INS_EKF2_GNSS_ALT_ALIGN_THR)) {
+    alt = lla.altitude() + bias;
+  }
+#if USE_GPS
+  else if (force && GpsFixValid()) {
+    alt = gps.hmsl * 1e-3f;
+  }
+#endif
+  else {
+    return false;
+  }
+  const float delta = alt - lla.altitude();
   int32_t ints[2] = {(int32_t)lround(lla.latitude_deg() * 1e7), (int32_t)lround(lla.longitude_deg() * 1e7)};
-  float alt = lla.altitude() + bias;
   ekf2_log(EKF2_IN_ALT_RESET, time_us, 2, ints, 1, &alt);
   ekf.resetGlobalPositionTo(ints[0] * 1e-7, ints[1] * 1e-7, alt);
   // The origin altitude at the aligned altitude, so the local height starts at 0 (as a vertical reference reset)
-  uint64_t origin_time;
-  double origin_lat, origin_lon;
-  float origin_alt;
-  ekf.getEkfGlobalOrigin(origin_time, origin_lat, origin_lon, origin_alt);
-  ekf2_log_origin_set(time_us, origin_lat, origin_lon, alt);
-  if (ekf.setEkfGlobalOrigin(origin_lat, origin_lon, alt)) {
-    // alt is above MSL (as all EKF2 altitudes), the LTP lla.alt is above the WGS84 ellipsoid
-    int32_t geoid_sep = ekf2.ltp_def.lla.alt - ekf2.ltp_def.hmsl; // geoid height over the ellipsoid (mm), unchanged
-    struct LlaCoor_i lla_pos = {
-      .lat = (int32_t)EM7DEG_OF_DEG(origin_lat),
-      .lon = (int32_t)EM7DEG_OF_DEG(origin_lon),
-      .alt = (int32_t)MM_OF_M(alt) + geoid_sep
-    };
-    ltp_def_from_lla_i(&ekf2.ltp_def, &lla_pos);
-    ekf2.ltp_def.hmsl = (int32_t)MM_OF_M(alt);
-    stateSetLocalOrigin_i(MODULE_INS_EKF2_ID, &ekf2.ltp_def);
-    /* update local ENU coordinates of global waypoints */
-    waypoints_localize_all();
-    ekf2.ltp_stamp = origin_time;
-  }
-  aligned = true;
-  aligned_reset_count = ekf.get_posD_reset_count();
+  ins_ekf2_set_origin_alt(time_us, alt);
+  ekf2.gnss_alt_aligned = bias_converged;
+  provisional = !bias_converged;
+  ekf2.gnss_alt_reset_count = ekf.get_posD_reset_count();
 #if INS_EKF2_EVENT_MSGS
   char text[48];
-  snprintf(text, sizeof(text), "altitude aligned to GNSS (%+.1f m)", (double)bias);
+  snprintf(text, sizeof(text), "altitude aligned to GNSS (%+.1f m)", (double)delta);
   ekf2_event_add(text, true);
 #endif
+  return true;
 #else
   (void)time_us;
+  (void)force;
+  return false;
 #endif
 }
 
@@ -1528,7 +1593,7 @@ void ins_ekf2_update(void)
     uint64_t update_time = ekf2_time_us(get_sys_time_usec());
     ekf2_log(EKF2_IN_UPDATE, update_time, 0, NULL, 0, NULL);
     ekf.update();
-    ins_ekf2_gnss_alt_align(update_time);
+    ins_ekf2_gnss_alt_align(update_time, false);
     ekf2_log_output(update_time);
     ins_ekf2_check_events();
     ins_ekf2_preflight_filter();
