@@ -247,8 +247,13 @@ class AircraftListWidget(QWidget):
                 self.items[ac.name] = item
                 self.list_widget.addItem(item)
         self.update_global_checkbox()
-        if aircrafts:
-            self.list_widget.setCurrentItem(self.items[aircrafts[0].name])
+
+    def set_current(self, ac: Aircraft):
+        """Highlight the row of ac, without emitting current_aircraft_changed."""
+        item = self.items.get(ac.name)
+        if item is not None:
+            with QtCore.QSignalBlocker(self.list_widget):
+                self.list_widget.setCurrentItem(item)
 
     def set_all(self, checked: bool):
         state = QtCore.Qt.Checked if checked else QtCore.Qt.Unchecked
