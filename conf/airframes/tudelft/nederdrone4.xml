@@ -446,4 +446,7 @@
     <define name="BAT_NB_CELLS" value="6"/>
   </section>
 
+  <section name="GCS">
+    <define name="ATTITUDE_EULER_ORDER" value="ZXY"/>
+  </section>
 </airframe>
