@@ -502,6 +502,7 @@ class PprzCenter(QMainWindow, Ui_SupervisionWindow):
 
     def change_ac(self, ac):
         self.currentAc = ac
+        self.aircraft_list.set_current(ac)
         self.header.set_ac(ac)
         self.configuration_panel.set_ac(ac)
         if self.selection_mode == MODE_MONO:
@@ -524,6 +525,8 @@ class PprzCenter(QMainWindow, Ui_SupervisionWindow):
         if self.conf is None:
             return
         self.aircraft_list.set_aircrafts(self.conf.aircrafts)
+        if self.currentAc is not None:
+            self.aircraft_list.set_current(self.currentAc)
         self.check_only_current_aircraft()
         if self.selection_mode == MODE_MULTI:
             self.update_multi_selection_config()
