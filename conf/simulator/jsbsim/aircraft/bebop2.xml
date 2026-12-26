@@ -6,7 +6,7 @@
     <author>Ewoud Smeur</author>
     <filecreationdate>07-03-2017</filecreationdate>
     <version>Version 0.9 - beta</version>
-    <description>Bebop1 with actuator dynamics (NE/SW turning CCW, NW/SE CW)</description>
+    <description>Bebop 2 with actuator dynamics, matched to the control effectiveness (G1/G2) in conf/airframes/tudelft/bebop2_indi.xml (NE/SW turning CCW, NW/SE CW)</description>
   </fileheader>
 
   <metrics>
@@ -35,8 +35,8 @@
   </metrics>
 
   <mass_balance>
-    <ixx unit="SLUG*FT2"> 0.001030 </ixx>
-    <iyy unit="SLUG*FT2"> 0.001111 </iyy>
+    <ixx unit="SLUG*FT2"> 0.001038 </ixx>
+    <iyy unit="SLUG*FT2"> 0.001016 </iyy>
     <izz unit="SLUG*FT2"> 0.00081 </izz>
     <ixy unit="SLUG*FT2"> 0. </ixy>
     <ixz unit="SLUG*FT2"> 0. </ixz>
@@ -121,55 +121,55 @@
       <!--First order filter represents actuator dynamics-->
       <lag_filter name="ne_motor_lag">
         <input> fcs/ne_motor </input>
-        <c1> 30 </c1>
+        <c1> 42.7 </c1>
         <output> fcs/ne_motor_lag</output>
       </lag_filter>
       <lag_filter name="se_motor_lag">
         <input> fcs/se_motor </input>
-        <c1> 30 </c1>
+        <c1> 42.7 </c1>
         <output> fcs/se_motor_lag</output>
       </lag_filter>
       <lag_filter name="sw_motor_lag">
         <input> fcs/sw_motor </input>
-        <c1> 30 </c1>
+        <c1> 42.7 </c1>
         <output> fcs/sw_motor_lag</output>
       </lag_filter>
       <lag_filter name="nw_motor_lag">
         <input> fcs/nw_motor </input>
-        <c1> 30 </c1>
+        <c1> 42.7 </c1>
         <output> fcs/nw_motor_lag</output>
       </lag_filter>
 
       <!--Derivative of actuator dynamics for spinup torque-->
       <washout_filter name="ne_motor_d">
         <input> fcs/ne_motor </input>
-        <c1> 30 </c1>
+        <c1> 42.7 </c1>
         <output> fcs/ne_motor_d</output>
       </washout_filter>
       <washout_filter name="se_motor_d">
         <input> fcs/se_motor </input>
-        <c1> 30 </c1>
+        <c1> 42.7 </c1>
         <output> fcs/se_motor_d</output>
       </washout_filter>
       <washout_filter name="sw_motor_d">
         <input> fcs/sw_motor </input>
-        <c1> 30 </c1>
+        <c1> 42.7 </c1>
         <output> fcs/sw_motor_d</output>
       </washout_filter>
       <washout_filter name="nw_motor_d">
         <input> fcs/nw_motor </input>
-        <c1> 30 </c1>
+        <c1> 42.7 </c1>
         <output> fcs/nw_motor_d</output>
       </washout_filter>
 
       <pure_gain name="g2timesactd">
         <input>fcs/ne_motor_d</input>
-        <gain>0.295</gain>
+        <gain>0.2174</gain>
         <output>fcs/g2timesactd</output>
       </pure_gain>
       <pure_gain name="g1timesact">
         <input>fcs/ne_motor_lag</input>
-        <gain>0.0425</gain>
+        <gain>0.0154</gain>
         <output>fcs/g1timesact</output>
       </pure_gain>
       <summer name="summer0">
@@ -180,12 +180,12 @@
 
       <pure_gain name="g2timesactd1">
         <input>fcs/se_motor_d</input>
-        <gain>0.295</gain>
+        <gain>0.2174</gain>
         <output>fcs/g2timesactd1</output>
       </pure_gain>
       <pure_gain name="g1timesact1">
         <input>fcs/se_motor_lag</input>
-        <gain>0.0425</gain>
+        <gain>0.0154</gain>
         <output>fcs/g1timesact1</output>
       </pure_gain>
       <summer name="summer1">
@@ -196,12 +196,12 @@
 
       <pure_gain name="g2timesactd2">
         <input>fcs/sw_motor_d</input>
-        <gain>0.295</gain>
+        <gain>0.2174</gain>
         <output>fcs/g2timesactd2</output>
       </pure_gain>
       <pure_gain name="g1timesact">
         <input>fcs/sw_motor_lag</input>
-        <gain>0.0425</gain>
+        <gain>0.0154</gain>
         <output>fcs/g1timesact2</output>
       </pure_gain>
       <summer name="summer2">
@@ -212,12 +212,12 @@
 
       <pure_gain name="g2timesactd3">
         <input>fcs/nw_motor_d</input>
-        <gain>0.295</gain>
+        <gain>0.2174</gain>
         <output>fcs/g2timesactd3</output>
       </pure_gain>
       <pure_gain name="g1timesact">
         <input>fcs/nw_motor_lag</input>
-        <gain>0.0425</gain>
+        <gain>0.0154</gain>
         <output>fcs/g1timesact3</output>
       </pure_gain>
       <summer name="summer3">
@@ -246,7 +246,7 @@
       <function>
         <product>
           <property>fcs/ne_motor_lag</property>
-          <value> 0.42 </value>
+          <value> 0.5754 </value>
         </product>
       </function>
       <location unit="IN">
@@ -265,7 +265,7 @@
       <function>
         <product>
           <property>fcs/sw_motor_lag</property>
-          <value> 0.42 </value>
+          <value> 0.5754 </value>
         </product>
       </function>
       <location unit="IN">
@@ -284,7 +284,7 @@
       <function>
         <product>
           <property>fcs/se_motor_lag</property>
-          <value> 0.42 </value>
+          <value> 0.5754 </value>
         </product>
       </function>
       <location unit="IN">
@@ -303,7 +303,7 @@
       <function>
         <product>
           <property>fcs/nw_motor_lag</property>
-          <value> 0.42 </value>
+          <value> 0.5754 </value>
         </product>
       </function>
       <location unit="IN">
