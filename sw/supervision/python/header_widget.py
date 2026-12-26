@@ -93,6 +93,7 @@ class HeaderWidget(QWidget, Ui_ConfHeader):
             return
         off, local = "(off)", "local"
         items = [off, local]
+        remotes = []
         try:
             remotes = subprocess.run(["git", "remote"], cwd=utils.PAPARAZZI_SRC, capture_output=True,
                                      text=True, timeout=5).stdout.split()
@@ -107,11 +108,20 @@ class HeaderWidget(QWidget, Ui_ConfHeader):
             "After each upload of {}, tag the code as flight/{}/<date>-<sha>\n"
             "so flight logs stay traceable after a rebase.\n\n"
             "local: only tag in this clone\n"
-            "remote name or git URL: also push the tags (in the background,\n"
-            "retried at the next upload when offline)".format(self.currentAc.name, self.currentAc.name),
+            "remote or git URL: also push the tags (in the background,\n"
+            "retried at the next upload when offline). A remote is stored as\n"
+            "its URL, so it works on other computers sharing this conf.xml".format(self.currentAc.name, self.currentAc.name),
             items, items.index(current), True)
         if ok:
             text = text.strip()
+            if text in remotes:
+                # store the URL: remote names differ between clones
+                try:
+                    url = subprocess.run(["git", "remote", "get-url", text], cwd=utils.PAPARAZZI_SRC,
+                                         capture_output=True, text=True, timeout=5).stdout.strip()
+                    text = url or text
+                except (OSError, subprocess.SubprocessError):
+                    pass
             self.currentAc.flight_tag = "" if text in ("", off) else text
             self.ac_edited.emit(self.currentAc)
 
