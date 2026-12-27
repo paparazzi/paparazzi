@@ -65,8 +65,8 @@ bool nps_bypass_ins;
 #define NPS_BYPASS_INS FALSE
 #endif
 
-#if INDI_RPM_FEEDBACK
-#error "INDI_RPM_FEEDBACK can not be used in simulation!"
+#if STABILIZATION_INDI_RPM_FEEDBACK
+#error "STABILIZATION_INDI_RPM_FEEDBACK can not be used in simulation!"
 #endif
 
 void sys_tick_handler(void);
