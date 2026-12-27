@@ -38,7 +38,7 @@ import struct
 # file is a reasonable substitute
 PPRZ_HOME = getenv("PAPARAZZI_HOME", path.normpath(path.join(path.dirname(path.abspath(__file__)), '../../../../')))
 sys.path.append(PPRZ_HOME + "/var/lib/python")
-sys.path.append(PPRZ_HOME + "/sw/ground_segment/python/natnet3.x")
+sys.path.append(PPRZ_HOME + "/sw/ground_segment/tools/natnet3.x")
 
 from NatNetClient import NatNetClient
 

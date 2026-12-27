@@ -22,6 +22,6 @@ if len(sys.argv) > 1 and sys.argv[1] == "-legacy":
     path = os.path.normpath(os.path.join(dirname, 'sw', 'supervision', 'paparazzicenter'))
     os.execve(path, sys.argv, env)
 else:
-    path = os.path.normpath(os.path.join(dirname, 'sw', 'supervision', 'python', 'paparazzicenter.py'))
+    path = os.path.normpath(os.path.join(dirname, 'sw', 'supervision', 'paparazzicenter.py'))
     os.execve(path, sys.argv, env)
 

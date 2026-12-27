@@ -210,7 +210,7 @@ class WindWindow(QtWidgets.QMainWindow):
     def __init__(self, ivy_bus):
         super().__init__()
         self.setWindowTitle("Wind Tool")
-        self.setWindowIcon(QtGui.QIcon(os.path.join(PPRZ_SRC, "sw/ground_segment/python/wind/wind.png")))
+        self.setWindowIcon(QtGui.QIcon(os.path.join(PPRZ_SRC, "sw/ground_segment/tools/wind/wind.png")))
         self.wind = WindWidget(self)
         self.setCentralWidget(self.wind)
 

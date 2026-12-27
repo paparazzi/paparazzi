@@ -1,4 +1,4 @@
-<program command="sw/ground_segment/python/natnet3.x/display_objects.py" name="Display Objects from Natnet" icon="natnet3.svg">
+<program command="sw/ground_segment/tools/natnet3.x/display_objects.py" name="Display Objects from Natnet" icon="natnet3.svg">
   <doc>
     <description>
       Receives marker sets from an OptiTrack system (NatNet) and shows a convex hull of each selected object in the GCS (SHAPE message).
