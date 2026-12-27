@@ -814,7 +814,7 @@ void guidance_indi_init_filters(struct FloatEulers *eulers)
   init_butterworth_2_low_pass_vect3(&filt_accel_ned, &omegas, sample_time);
   struct FloatQuat q0;
   float_quat_of_eulers_zxy(&q0, eulers);
-  init_quat_butterworth_low_pass(&quat_filt, filter_cutoff, sample_time, q0);
+  init_quat_butterworth_low_pass(&quat_filt, omega_c, sample_time, q0);
   init_butterworth_2_low_pass(&accely_filt, tau, sample_time, 0.0f);
 
   float tau_guidance_indi_airspeed = 1.0f / (2.0f * M_PI * guidance_indi_airspeed_filt_cutoff);

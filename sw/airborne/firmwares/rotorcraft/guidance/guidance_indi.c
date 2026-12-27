@@ -216,13 +216,14 @@ void guidance_indi_enter(void)
   thrust_dyn = 1-exp(-GUIDANCE_INDI_THRUST_DYNAMICS_FREQ/PERIODIC_FREQUENCY);
 #endif //GUIDANCE_INDI_SPECIFIC_FORCE_GAIN
 
-  float tau = 1.0 / (2.0 * M_PI * filter_cutoff);
+  float omega_c = 2.0 * M_PI * filter_cutoff; // [rad/s]
+  float tau = 1.0 / omega_c;
   float sample_time = 1.0 / PERIODIC_FREQUENCY;
   for (int8_t i = 0; i < 3; i++) {
     init_butterworth_2_low_pass(&filt_accel_ned[i], tau, sample_time, 0.0);
   }
   init_butterworth_2_low_pass(&thrust_filt, tau, sample_time, thrust_in);
-  init_quat_butterworth_low_pass(&quat_filt, filter_cutoff, sample_time, *stateGetNedToBodyQuat_f());
+  init_quat_butterworth_low_pass(&quat_filt, omega_c, sample_time, *stateGetNedToBodyQuat_f());
 }
 
 /**

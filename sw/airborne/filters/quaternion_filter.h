@@ -44,7 +44,7 @@ struct QuatSecondOrderLowPass {
 /** Init second order quaternion low pass filter.
  *
  * @param filter second order low pass filter structure
- * @param omega cutoff frequency of the second order low pass filter
+ * @param omega cutoff frequency of the second order low pass filter [rad/s]
  * @param damp damping coefficient of the second order low pass filter
  * @param sample_time sampling period of the signal
  * @param q0 initial orientation of the filter
@@ -137,7 +137,7 @@ typedef struct QuatSecondOrderLowPass QuatButterworthLowPass;
  * with zeta = 0.7071 = 1/sqrt(2)
  *
  * @param filter second order quaternion Butterworth low pass filter structure
- * @param omega cutoff frequency of the second order low pass filter
+ * @param omega cutoff frequency of the second order low pass filter [rad/s]
  * @param sample_time sampling period of the signal
  * @param q0 initial orientation of the filter
  */
