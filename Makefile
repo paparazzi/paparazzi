@@ -71,11 +71,11 @@ TOOLS=sw/tools
 # build some stuff in subdirs
 # nothing should depend on these...
 #
-MISC=sw/ground_segment/misc
 LOGALIZER=sw/logalizer
+GPS_TOOLS=sw/ground_segment/tools/gps
+METEO_TOOLS=sw/ground_segment/tools/meteo
 
-SUBDIRS = $(LOGALIZER) sw/tools
-SUBDIRS_EXTRA = $(MISC)
+SUBDIRS = $(LOGALIZER) sw/tools $(GPS_TOOLS) $(METEO_TOOLS)
 
 #
 # Communication protocol version
@@ -117,9 +117,9 @@ MAVLINK_PROTOCOL_H=$(MAVLINK_DIR)protocol.h
 
 GEN_HEADERS = $(UBX_PROTOCOL_H) $(MTK_PROTOCOL_H) $(XSENS_PROTOCOL_H) $(ABI_MESSAGES_H)
 
-core: ground_segment ext subdirs_extra
+core: ground_segment ext
 
-all: ground_segment ext subdirs_extra $(MAVLINK_PROTOCOL_H)
+all: ground_segment ext $(MAVLINK_PROTOCOL_H)
 
 _print_building:
 	@echo "------------------------------------------------------------"
@@ -191,14 +191,10 @@ mocap:
 # make misc subdirs
 #
 subdirs: $(SUBDIRS)
-subdirs_extra: $(SUBDIRS_EXTRA)
 
 $(MISC): ext
 
 $(SUBDIRS): libpprz
-	$(MAKE) -C $@
-
-$(SUBDIRS_EXTRA): libpprz
 	$(MAKE) -C $@
 
 $(LOGALIZER): libpprz

@@ -1,4 +1,4 @@
-<program command="sw/ground_segment/python/rotwing_mon/rotwing_mon.py" name="RotWingStatus">
+<program command="sw/ground_segment/tools/rotwing_mon/rotwing_mon.py" name="RotWingStatus">
   <doc>
     <description>
       Rotwing Status Monitor
