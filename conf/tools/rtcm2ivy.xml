@@ -1,4 +1,4 @@
-<program command="sw/ground_segment/misc/rtcm2ivy" name="rtcm2ivy">
+<program command="sw/ground_segment/tools/gps/rtcm2ivy" name="rtcm2ivy">
   <doc>
     <description>
       Reads RTCM3 messages from a GPS base station receiver (e.g. u-blox M8P) on a serial port and forwards them over Ivy for DGPS and RTK.

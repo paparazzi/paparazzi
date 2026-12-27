@@ -1,4 +1,4 @@
-<program command="sw/ground_segment/tmtc/gpsd2ivy" name="GPSd position display">
+<program command="sw/ground_segment/tools/gps/gpsd2ivy" name="GPSd position display">
   <doc>
     <description>
       Reads the position of a GPS receiver through gpsd and moves a waypoint of an aircraft to it (MOVE_WP).

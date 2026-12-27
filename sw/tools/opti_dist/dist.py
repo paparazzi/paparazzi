@@ -10,7 +10,7 @@ import argparse
 import matplotlib.pyplot as plt
 
 PPRZ_HOME = os.getenv("PAPARAZZI_HOME", os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../')))
-sys.path.append(PPRZ_HOME + "/sw/ground_segment/python/natnet3.x")
+sys.path.append(PPRZ_HOME + "/sw/ground_segment/tools/natnet3.x")
 
 from NatNetClient import NatNetClient
 

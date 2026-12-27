@@ -1,4 +1,4 @@
-<program command="sw/ground_segment/python/matlab2pprz/matlab2pprz.py" name="Matlab/PPRZ/Natnet bridge">
+<program command="sw/ground_segment/tools/matlab2pprz/matlab2pprz.py" name="Matlab/PPRZ/Natnet bridge">
   <doc>
     <description>
       Forwards rigid body positions and orientations from NatNet to Matlab/Simulink over UDP, and forwards the commands received from Simulink over Ivy.

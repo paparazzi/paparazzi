@@ -42,7 +42,7 @@
     Without filter_freq it isn't filtered. The airspeedFilter setting changes it for the airspeed sensor in use.
 
     Wind: the estimators (ins_ekf2, ins_mekf_wind, wind_estimator, wind_estimation_quadrotor) and the WIND_INFO datalink message
-    (ground wind estimator or a ground wind sensor like sw/ground_segment/python/wind_sensor/ft742.py) send WIND_RAW with their own ids.
+    (ground wind estimator or a ground wind sensor like sw/ground_segment/tools/wind_sensor/ft742.py) send WIND_RAW with their own ids.
     air_data selects one like the sensors (the one of windId, otherwise the first healthy estimator, then WIND_INFO), sets it in the state
     and sends it in AIR_DATA; WIND_RAW sends every source in turn. The WIND_INFO wind (from a ground wind sensor: the wind at the ground)
     and airspeed are only used without an estimator or airspeed sensor on board, or when forced with windId (WIND_INFO_SENDER_ID).

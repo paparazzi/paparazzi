@@ -1,4 +1,4 @@
-<program command="sw/ground_segment/python/redundant_link/link_combiner.py" name="Link Combiner">
+<program command="sw/ground_segment/tools/redundant_link/link_combiner.py" name="Link Combiner">
   <doc>
     <description>
       Link_Combiner listens to the ivy messages received from multiple Link agents
