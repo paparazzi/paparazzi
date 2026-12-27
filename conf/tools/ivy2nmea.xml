@@ -1,4 +1,4 @@
-<program command="sw/ground_segment/tmtc/ivy2nmea" name="Ivy2Nmea">
+<program command="sw/ground_segment/tools/gps/ivy2nmea" name="Ivy2Nmea">
   <doc>
     <description>
       Sends the position of an aircraft from the Ivy bus as NMEA GPRMC and GPGGA sentences on a serial port.

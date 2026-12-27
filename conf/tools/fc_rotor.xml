@@ -1,4 +1,4 @@
-<program name="FC Rotorcraft" command="sw/ground_segment/python/multi/fc_rotor/fc_rotor.py">
+<program name="FC Rotorcraft" command="sw/ground_segment/tools/multi/fc_rotor/fc_rotor.py">
   <doc>
     <description>
       Formation Control for Rotorcrafts
