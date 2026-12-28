@@ -63,6 +63,7 @@ struct Indi_gains {
 };
 
 extern float stablization_indi_yaw_dist_limit;
+extern float stabilization_indi_max_r;
 
 extern struct Indi_gains indi_gains;
 extern float stabilization_indi_filter_freq; //for setting handler
