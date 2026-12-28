@@ -35,8 +35,8 @@ MATHSRC_PATH=$(PAPARAZZI_SRC)/sw/airborne/math
 MATHLIB_PATH=$(PAPARAZZI_SRC)/var/build/math
 
 #####################################################
-# If you add more test files you add their names here
-TESTS = test_pprz_math.run test_pprz_geodetic.run test_state_interface.run
+# All test_*.c files are built and run; add extra sources or flags per test below
+TESTS = $(patsubst %.c,%.run,$(wildcard test_*.c))
 
 ###################################################
 # You should not need to touch the rest of the file
@@ -54,10 +54,14 @@ math_shlib:
 build_tests: math_shlib $(TESTS)
 
 test: build_tests
-	LD_LIBRARY_PATH=$(MATHLIB_PATH):$LD_LIBRARY_PATH prove $(VERBOSE) --exec '' ./*.run
+	LD_LIBRARY_PATH=$(MATHLIB_PATH):$LD_LIBRARY_PATH prove $(VERBOSE) --exec '' $(addprefix ./,$(TESTS))
 
 # test_state_interface also depends on state.c
 test_state_interface.run: $(PAPARAZZI_SRC)/sw/airborne/state.c
+
+# test_wls_alloc also depends on the WLS solver (not in the math library)
+test_wls_alloc.run: $(MATHSRC_PATH)/wls/wls_alloc.c $(MATHSRC_PATH)/qr_solve/r8lib_min.c $(MATHSRC_PATH)/qr_solve/qr_solve.c
+test_wls_alloc.run: USER_CFLAGS += -O2 -DTEST_ALLOC -DWLS_N_U_MAX=8 -DWLS_N_V_MAX=4
 
 %.run: %.c | math_shlib
 	@echo BUILD $@
