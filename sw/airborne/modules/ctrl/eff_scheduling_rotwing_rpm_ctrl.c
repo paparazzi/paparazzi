@@ -498,8 +498,10 @@ void stabilization_indi_set_wls_settings(void)
         // dt (min to max) MAX_PPRZ / (dt * f) dt_min == 0.002
         Bound(eff_sched_pusher_time, 0.002, 5.);
         float max_increment = MAX_PPRZ / (eff_sched_pusher_time * 500);
-        wls_stab_p.u_min[i] = actuators_pprz[i] - max_increment;
-        wls_stab_p.u_max[i] = actuators_pprz[i] + max_increment;
+        // Centre on the previous allocation output (u^2), actuators_pprz is the ESC command
+        float *indi_u_prev = stabilization_indi_get_indi_u();
+        wls_stab_p.u_min[i] = indi_u_prev[i] - max_increment;
+        wls_stab_p.u_max[i] = indi_u_prev[i] + max_increment;
 
         // With RPM control we need to limit the max command to the pusher motor based on the battery voltage
         wls_stab_p.u_min[i] = Max((int16_t)((float)SERVO_MOTOR_PUSH_NEUTRAL * ((float)SERVO_MOTOR_PUSH_NEUTRAL * ((float)MAX_PPRZ / (float)SERVO_MOTOR_PUSH_MAX) / (float)SERVO_MOTOR_PUSH_MAX)), wls_stab_p.u_min[i]);
