@@ -756,24 +756,23 @@ let root_dir_of_build = fun real_id conf root_dir alive_md5sum ->
  * a file it includes. PprzGCS reads the same define *)
 let eulers_zxy_of_airframe = fun ac_id airframe_xml ->
   try
-    let sections = List.filter
-        (fun x -> ExtXml.tag_is x "section" && ExtXml.attrib_or_default x "name" "" = "GCS")
-        (Xml.children (Airframe.expand_includes ac_id airframe_xml)) in
-    let defines = List.concat (List.map (fun s ->
-      let prefix = ExtXml.attrib_or_default s "prefix" "" in
-      List.filter (fun d -> ExtXml.tag_is d "define"
-        && prefix ^ ExtXml.attrib_or_default d "name" "" = "ATTITUDE_EULER_ORDER") (Xml.children s)) sections) in
-    match defines with
-    | [] -> false
-    | d :: _ ->
-      begin match String.uppercase_ascii (String.trim (ExtXml.attrib_or_default d "value" "")) with
-      | "ZXY" -> true
-      | "ZYX" -> false
-      | o ->
-        fprintf stderr "A/C %s: ATTITUDE_EULER_ORDER '%s' is not ZXY or ZYX, attitude shown in ZYX eulers\n%!" ac_id o;
-        false
-      end
-  with e ->
+    let name = fun x -> ExtXml.attrib_or_default x "name" "" in
+    let euler_order = fun section ->
+      let prefix = ExtXml.attrib_or_default section "prefix" "" in
+      ExtXml.child section ~select:(fun x -> prefix ^ name x = "ATTITUDE_EULER_ORDER") "define" in
+    (* an included file can have a GCS section of its own: take the first that has the define *)
+    let has_order = fun section ->
+      name section = "GCS" && (try ignore (euler_order section); true with Not_found -> false) in
+    let define = euler_order (ExtXml.child (Airframe.expand_includes ac_id airframe_xml) ~select:has_order "section") in
+    match String.uppercase_ascii (String.trim (ExtXml.attrib_or_default define "value" "ZYX")) with
+    | "ZXY" -> true
+    | "ZYX" -> false
+    | o ->
+      fprintf stderr "A/C %s: ATTITUDE_EULER_ORDER '%s' is not ZXY or ZYX, attitude shown in ZYX eulers\n%!" ac_id o;
+      false
+  with
+  | Not_found -> false (* not defined *)
+  | e ->
     fprintf stderr "A/C %s: GCS section of the airframe not read (%s), attitude shown in ZYX eulers\n%!"
       ac_id (Printexc.to_string e);
     false
