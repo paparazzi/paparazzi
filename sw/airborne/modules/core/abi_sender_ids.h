@@ -133,6 +133,10 @@
 #define AIRSPEED_WE_QUAD_ID 5
 #endif
 
+#ifndef AIRSPEED_WIND_PITOT_ID
+#define AIRSPEED_WIND_PITOT_ID 6 ///< air_data: GPS minus the pitot wind estimate, an airspeed estimate
+#endif
+
 #ifndef AIRSPEED_AMSYS_ID
 #define AIRSPEED_AMSYS_ID 7
 #endif
@@ -154,6 +158,10 @@
 
 #ifndef WIND_WE_QUAD_ID
 #define WIND_WE_QUAD_ID 4
+#endif
+
+#ifndef WIND_PITOT_ID
+#define WIND_PITOT_ID 5 ///< air_data: wind from the pitot and the GPS (AIR_DATA_WIND_PITOT)
 #endif
 
 /*

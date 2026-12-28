@@ -63,6 +63,7 @@ struct air_data_sensor_t {
   uint32_t stamp;                     ///< Driver timestamp of the last value (us)
   float time;                         ///< System time of the last valid value (s), 0 if never
   float dt;                           ///< Filtered interval between the values (s), for the health check
+  bool rejected;                      ///< Not believable (pitot far below GPS minus wind, AIR_DATA_WIND_PITOT): unhealthy
   float calib_sum;                    ///< Sum of the raw values while calibrating
   uint16_t calib_cnt;                 ///< Number of raw values while calibrating
   float filter_freq;                  ///< Low-pass filter cut-off frequency (Hz), 0 for no filter
