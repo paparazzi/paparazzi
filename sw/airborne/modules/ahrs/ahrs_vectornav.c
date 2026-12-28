@@ -124,13 +124,15 @@ void ahrs_vectornav_propagate(void)
 {
   // Rates [rad/s]
   static struct FloatRates body_rate;
-  float_rmat_ratemult(&body_rate, orientationGetRMat_f(&ahrs_vn.body_to_imu), &ahrs_vn.vn_data.gyro); // compute body rates
+  float_rmat_transp_ratemult(&body_rate, orientationGetRMat_f(&ahrs_vn.body_to_imu), &ahrs_vn.vn_data.gyro); // compute body rates
   stateSetBodyRates_f(MODULE_AHRS_VECTORNAV_ID, &body_rate);   // Set state [rad/s]
 
   // Attitude [deg]
   static struct FloatQuat imu_quat; // convert from euler to quat
   float_quat_of_eulers(&imu_quat, &ahrs_vn.vn_data.attitude);
-  stateSetNedToBodyQuat_f(MODULE_AHRS_VECTORNAV_ID, &imu_quat);
+  static struct FloatQuat ltp_to_body_quat; // rotate to body frame
+  float_quat_comp_inv(&ltp_to_body_quat, &imu_quat, orientationGetQuat_f(&ahrs_vn.body_to_imu));
+  stateSetNedToBodyQuat_f(MODULE_AHRS_VECTORNAV_ID, &ltp_to_body_quat);
 
 }
 
