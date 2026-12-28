@@ -61,7 +61,7 @@
       <define name="GUIDANCE_H_REF_MAX_SPEED" value="18.0"/>
       <define name="GUIDANCE_INDI_MAX_AIRSPEED" value="17.0"/>
       <define name="GUIDANCE_INDI_HEADING_BANK_GAIN" value="5"/>
-      <define name="GUIDANCE_INDI_LINE_GAIN" value="0.2"/>
+      <define name="NAV_HYBRID_LINE_GAIN" value="0.2"/>
       <define name="GUIDANCE_INDI_MIN_THROTTLE" value="1500"/>
       <define name="GUIDANCE_INDI_MIN_THROTTLE_FWD" value="1500"/>
       <define name="GUIDANCE_INDI_LIFTD_P50" value="6.0"/>

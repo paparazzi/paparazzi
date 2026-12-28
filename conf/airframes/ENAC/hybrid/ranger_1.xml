@@ -293,7 +293,6 @@
     <define name="GUIDANCE_INDI_HEADING_BANK_GAIN" value="18.0"/>
     <define name="GUIDANCE_INDI_PITCH_OFFSET_GAIN" value="0.06"/>
     <define name="GUIDANCE_INDI_FILTER_CUTOFF" value="1.5"/>
-    <define name="GUIDANCE_INDI_LINE_GAIN" value="0.7"/>
     <define name="FWD_SIDESLIP_GAIN" value="0.20"/>
     <!--Flap effectiveness on lift-->
     <define name="FE_LIFT_A_PITCH" value="0.00018"/>
