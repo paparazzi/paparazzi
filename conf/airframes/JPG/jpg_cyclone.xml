@@ -278,4 +278,8 @@
         <define name="BODY_TO_IMU_THETA" value="90." unit="deg"/>
         <define name="BODY_TO_IMU_PSI"   value="0."  unit="deg"/>
     </section>
+
+  <section name="GCS">
+    <define name="ATTITUDE_EULER_ORDER" value="ZXY"/>
+  </section>
 </airframe>

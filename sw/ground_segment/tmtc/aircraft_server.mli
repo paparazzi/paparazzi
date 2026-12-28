@@ -135,7 +135,8 @@ type aircraft = {
     mutable last_msg_date : float;
     mutable time_since_last_survey_msg : float;
     mutable dist_to_wp : float;
-    mutable ap_modes : string array option
+    mutable ap_modes : string array option;
+    mutable eulers_zxy : bool (* attitude shown as ZXY eulers (tailsitters), else ZYX *)
 }
 
 val new_aircraft : string -> string -> Xml.xml -> Xml.xml -> aircraft

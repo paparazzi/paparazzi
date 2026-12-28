@@ -320,6 +320,7 @@
   </section>
   
   <section name="GCS">
+    <define name="ATTITUDE_EULER_ORDER" value="ZXY"/>
     <define name="ALT_SHIFT_PLUS_PLUS" value="3"/>
     <define name="ALT_SHIFT_PLUS" value="1"/>
     <define name="ALT_SHIFT_MINUS" value="-1"/>

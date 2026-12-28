@@ -154,14 +154,13 @@ static void send_fp(struct transport_tx *trans, struct link_device *dev)
   int32_t carrot_heading = ANGLE_BFP_OF_REAL(guidance_h.sp.heading);
   int32_t thrust = (int32_t)autopilot.throttle;
   struct EnuCoor_i *pos = stateGetPositionEnu_i();
-#if GUIDANCE_INDI_HYBRID
-  struct FloatEulers eulers_zxy;
-  eulers_zxy = *stateGetNedToBodyEulersZxy_f();
+  /* Always ZYX eulers, also for hybrids: the ground server shows the attitude of tailsitters in ZXY.
+   * From the float quaternion: near +-90 deg pitch, phi and psi of the integer eulers are too coarse
+   * to rebuild the attitude from them, and the float eulers of the state may come from these */
+  struct FloatEulers eulers;
+  float_eulers_of_quat(&eulers, stateGetNedToBodyQuat_f());
   struct Int32Eulers att;
-  EULERS_BFP_OF_REAL(att, eulers_zxy);
-#else
-  struct Int32Eulers att = *stateGetNedToBodyEulers_i();
-#endif
+  EULERS_BFP_OF_REAL(att, eulers);
   pprz_msg_send_ROTORCRAFT_FP(trans, dev, AC_ID,
                               &pos->x,
                               &pos->y,

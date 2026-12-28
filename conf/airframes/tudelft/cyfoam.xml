@@ -331,4 +331,8 @@
     </module-->
 
   </firmware>
+
+  <section name="GCS">
+    <define name="ATTITUDE_EULER_ORDER" value="ZXY"/>
+  </section>
 </airframe>
