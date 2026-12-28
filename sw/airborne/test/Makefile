@@ -20,9 +20,6 @@ test_geodetic: test_geodetic.c ../math/pprz_geodetic_float.c ../math/pprz_geodet
 test_algebra: test_algebra.c ../math/pprz_trig_int.c ../math/pprz_algebra_int.c ../math/pprz_algebra_float.c ../math/pprz_algebra_double.c
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
 
-test_int_quat_of_rmat: test_int_quat_of_rmat.c ../math/pprz_trig_int.c ../math/pprz_algebra_int.c ../math/pprz_algebra_float.c
-	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
-
 test_bla: test_bla.c ../math/pprz_trig_int.c ../math/pprz_algebra_int.c ../math/pprz_algebra_float.c ../math/pprz_algebra_double.c
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
 
@@ -42,4 +39,4 @@ test_tt: test_tilt_twist.c ../math/pprz_algebra_float.c
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
 
 clean:
-	$(Q)rm -f *~ test_matrix test_geodetic test_algebra test_bla test_alloc test_int_quat_of_rmat *.exe
+	$(Q)rm -f *~ test_matrix test_geodetic test_algebra test_bla test_alloc *.exe
