@@ -80,8 +80,8 @@ equipped with onboard storage, which can be used to store the logs. First, it is
     </module>
   </firmware>
 
-Then, in the C file ``sw/airborne/modules/loggers/file_logger.c`` add the header of the module that
-contains the variables that you want to log. Within ``file_logger.c`` you can specify which variables
+Then, in the C file ``sw/airborne/modules/loggers/logger_file.c`` add the header of the module that
+contains the variables that you want to log. Within ``logger_file.c`` you can specify which variables
 you want to have logged in the same fashion as normal ``fprintf`` as described in the previous sesction.
 The variable names and types have to be specified.
 
