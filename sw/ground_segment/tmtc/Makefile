@@ -37,7 +37,7 @@ XLINKPKG = $(XPKG) -linkpkg -dllpath-pkg pprz.xlib,pprzlink,$(USE_LABELGTK)
 SERVERCMO = server_globals.cmo aircraft_server.cmo wind.cmo kml.cmo parse_messages_v1.ml intruder.cmo server.cmo
 SERVERCMX = $(SERVERCMO:.cmo=.cmx)
 
-all: link server ivy_tcp_aircraft ivy_tcp_controller ivy2udp ivy2serial ivy2nmea gpsd2ivy gtk_tools
+all: link server ivy_tcp_aircraft ivy_tcp_controller ivy2udp ivy2serial gtk_tools
 
 ifeq ($(USE_LABELGTK),lablgtk2)
 gtk_tools: messages
@@ -46,7 +46,7 @@ endif
 opt: server.opt
 
 clean:
-	$(Q)rm -f link server messages *.bak *~ core *.o .depend *.opt *.out *.cm* ivy_tcp_aircraft ivy_tcp_controller ivy2udp ivy2serial ivy_serial_bridge gpsd2ivy c_ivy_client_example_1 c_ivy_client_example_2 ivy2nmea
+	$(Q)rm -f link server messages *.bak *~ core *.o .depend *.opt *.out *.cm* ivy_tcp_aircraft ivy_tcp_controller ivy2udp ivy2serial ivy_serial_bridge
 
 messages : messages.cmo $(LIBPPRZCMA) $(LIBPPRZLINKCMA)
 	@echo OL $@
@@ -64,16 +64,13 @@ link : link.cmo $(LIBPPRZCMA) $(LIBPPRZLINKCMA)
 	@echo OL $@
 	$(Q)$(OCAMLC) $(INCLUDES) -o $@ $(LINKPKG) $<
 
-
 ivy_tcp_aircraft : ivy_tcp_aircraft.cmo $(LIBPPRZCMA) $(LIBPPRZLINKCMA)
 	@echo OL $@
 	$(Q)$(OCAMLC) $(INCLUDES) -o $@ $(LINKPKG) $<
 
-
 ivy_tcp_controller : ivy_tcp_controller.cmo $(LIBPPRZCMA) $(LIBPPRZLINKCMA)
 	@echo OL $@
 	$(Q)$(OCAMLC) $(INCLUDES) -o $@ $(LINKPKG) $<
-
 
 ivy2udp : ivy2udp.cmo $(LIBPPRZCMA) $(LIBPPRZLINKCMA)
 	@echo OL $@
@@ -96,46 +93,6 @@ ivy2serial : ivy2serial.cmo $(LIBPPRZCMA) $(LIBPPRZLINKCMA)
 	@echo OC $<
 	$(Q)$(OCAMLC) $(INCLUDES) $(PKG) $<
 
-
-CC = gcc
-
-PCRE_CHECK = $(shell ldd /usr/lib/libivy.so | grep libpcre2-8)
-ifneq ($(PCRE_CHECK),)
-PCRE_LDFLAGS= $(shell pcre2-config --libs8)
-else
-PCRE_LDFLAGS= $(shell pcre-config --libs)
-endif
-
-GLIBIVY_CFLAGS = -Wall -fPIC $(shell pkg-config --cflags ivy-glib)
-GLIBIVY_LDFLAGS = $(shell pkg-config --libs ivy-glib) $(PCRE_LDFLAGS)
-
-#
-# try to find include locations on OSX
-#
-UNAME = $(shell uname -s)
-ifeq ("$(UNAME)","Darwin")
-  IVY_C_LIB_INC = $(shell if test -d /opt/paparazzi/lib; then echo "-L/opt/paparazzi/lib"; elif test -d /opt/local/lib; then echo "-L/opt/local/lib"; fi)
-  IVY_C_INCLUDES = $(shell if test -d /opt/paparazzi/include; then echo "-I/opt/paparazzi/include"; elif test -d /opt/local/include; then echo "-I/opt/local/include"; fi)
-  GLIBIVY_CFLAGS += $(IVY_C_LIB_INC) $(IVY_C_INCLUDES)
-endif
-
-
-gpsd2ivy: gpsd2ivy.c Makefile
-ifeq (, $(shell which gpsd))
-	$(info GPSD not installed)
-else
-	$(Q)$(CC) $(GLIBIVY_CFLAGS) -o $@ $< $(GLIBIVY_LDFLAGS) -lgps
-endif
-
-ivy2nmea: ivy2nmea.c Makefile
-	@echo OL $@
-	$(Q)$(CC) $(GLIBIVY_CFLAGS) -o $@ $< $(GLIBIVY_LDFLAGS)
-
-c_ivy_client_example_1: c_ivy_client_example_1.c Makefile
-	$(CC) $(GLIBIVY_CFLAGS) -o $@ $< $(GLIBIVY_LDFLAGS)
-
-c_ivy_client_example_2: c_ivy_client_example_2.c Makefile
-	$(CC) $(GLIBIVY_CFLAGS) -o $@ $< $(GLIBIVY_LDFLAGS)
 
 .PHONY: all opt clean gtk_tools
 

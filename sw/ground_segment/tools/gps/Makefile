@@ -25,7 +25,7 @@ Q=@
 
 CC = gcc
 
-PAPARAZZI_SRC=../../..
+PAPARAZZI_SRC ?= ../../../..
 UNAME = $(shell uname -s)
 
 ifeq ("$(UNAME)","Darwin")
@@ -53,18 +53,19 @@ endif
 # GLIB libraries
 GLIB_LDFLAGS = $(shell pkg-config glib-2.0 --libs) -lglibivy -lm $(PCRE_LDFLAGS)
 
+# GLIBIVY libraries
+GLIBIVY_CFLAGS = -Wall -fPIC $(shell pkg-config --cflags ivy-glib)
+GLIBIVY_LDFLAGS = $(shell pkg-config --libs ivy-glib) $(PCRE_LDFLAGS)
+
+
 # Paparazzi includes
 INCLUDES += $(shell pkg-config glib-2.0 --cflags) -I$(PAPARAZZI_SRC)/sw/airborne/ -I$(PAPARAZZI_SRC)/sw/include/ $(IVY_INC)
 INCLUDES += -I$(PAPARAZZI_SRC)/sw/airborne/modules/gps/librtcm3/ -I$(PAPARAZZI_SRC)/sw/airborne/arch/linux/
 
-all: davis2ivy rtcm2ivy ublox2ivy
+all: rtcm2ivy ublox2ivy gpsd2ivy ivy2nmea
 
 clean:
-	$(Q)rm -f *.o davis2ivy rtcm2ivy ublox2ivy
-
-davis2ivy: davis2ivy.o
-	@echo CC $@
-	$(Q)$(CC) $(CFLAGS) -o $@ $^ $(LIBRARYS) $(IVY_LDFLAGS)
+	$(Q)rm -f *.o rtcm2ivy ublox2ivy gpsd2ivy ivy2nmea
 
 rtcm2ivy: rtcm2ivy.o serial_port.o pprz_geodetic_float.o
 	@echo CC $@
@@ -73,6 +74,18 @@ rtcm2ivy: rtcm2ivy.o serial_port.o pprz_geodetic_float.o
 ublox2ivy: ublox2ivy.o
 	@echo CC $@
 	$(Q)$(CC) $(CFLAGS) -o $@ $^ $(INCLUDES) $(LIBRARYS) -lpthread $(GLIB_LDFLAGS) $(IVY_LDFLAGS)
+
+gpsd2ivy: gpsd2ivy.c Makefile
+	@echo CC $@
+ifeq (, $(shell which gpsd))
+	$(info GPSD not installed)
+else
+	$(Q)$(CC) $(GLIBIVY_CFLAGS) -o $@ $< $(GLIBIVY_LDFLAGS) -lgps
+endif
+
+ivy2nmea: ivy2nmea.c Makefile
+	@echo CC $@
+	$(Q)$(CC) $(GLIBIVY_CFLAGS) -o $@ $< $(GLIBIVY_LDFLAGS)
 
 pprz_geodetic_float.o : $(PAPARAZZI_SRC)/sw/airborne/math/pprz_geodetic_float.c
 	$(Q)$(CC) $(CFLAGS) -c -O2 -Wall $(INCLUDES) $<

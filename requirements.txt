@@ -11,7 +11,7 @@ empy
 pexpect
 dronecan
 # Programs with a requirements.txt of their own
--r sw/supervision/python/requirements.txt
+-r sw/supervision/requirements.txt
 -r sw/logalizer/requirements.txt
 -r sw/tools/create_module/requirements.txt
 -r sw/tools/parrot/requirements.txt

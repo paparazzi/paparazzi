@@ -16,10 +16,9 @@ TO USE:
 For example, the following agents run in Paparazzi center will allow 2 links to be used, each of which is connected to it's own USB serial port:
 
 sw/ground_segment/tmtc/server
-sw/ground_segment/cockpit/gcs
 sw/ground_segment/tmtc/link  -d /dev/ttyUSB0 -id 1 -redlink
 sw/ground_segment/tmtc/link  -d /dev/ttyUSB1 -id 2 -redlink
-sw/ground_segment/python/redundant_link/link_combiner.py
+sw/ground_segment/tools/redundant_link/link_combiner.py
 
 
 HOW IT WORKS:
