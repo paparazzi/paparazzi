@@ -158,7 +158,7 @@
       <define name="GUIDANCE_INDI_SPECIFIC_FORCE_GAIN_45" value="-500.0"/>
       <define name="GUIDANCE_INDI_SPECIFIC_FORCE_GAIN_FWD" value="-1600.0"/-->
       <!-- <define name="GUIDANCE_INDI_FILTER_CUTOFF" value="0.5"/> -->
-      <define name="GUIDANCE_INDI_LINE_GAIN" value="0.2"/>
+      <define name="NAV_HYBRID_LINE_GAIN" value="0.2"/>
       <define name="GUIDANCE_INDI_MIN_THROTTLE" value="1500"/>
       <define name="GUIDANCE_INDI_MIN_THROTTLE_FWD" value="1500"/>
       <define name="GUIDANCE_INDI_LIFTD_P50" value="6.0"/>
