@@ -45,7 +45,7 @@
       <define name="REF_RATE_P" value="28.0" description="INDI gains linear controller"/>
       <define name="REF_RATE_Q" value="28.0" description="INDI gains linear controller"/>
       <define name="REF_RATE_R" value="28.0" description="INDI gains linear controller"/>
-      <define name="MAX_R" value="120.0" description="max yaw rate" unit="deg/s"/>
+      <define name="MAX_R" value="0" description="max yaw rate setpoint of the attitude controller, 0 for no limit (default)" unit="deg/s"/>
       <define name="FILT_CUTOFF" value="8.0" description="second order cutoff frequency for angular accelerations in Hz"/>
       <define name="FILTER_RATES_SECOND_ORDER" value="FALSE|TRUE" description="use second order rate filters instead of first order"/>
       <define name="STABILIZATION_INDI_FILT_CUTOFF_P" value="20.0" description="First order cutoff freq for angular rate in Hz"/>
@@ -79,6 +79,7 @@
         <dl_setting var="indi_gains.att.r" min="0" step="1" max="2500" shortname="kp_r" param="STABILIZATION_INDI_REF_ERR_R"/>
         <dl_setting var="indi_gains.rate.r" min="0.1" step="0.1" max="100" shortname="kd_r" param="STABILIZATION_INDI_REF_RATE_P"/>
         <dl_setting var="indi_use_adaptive" min="0" step="1" max="1" shortname="use_adaptive" values="FALSE|TRUE" param="STABILIZATION_INDI_USE_ADAPTIVE" type="uint8"/>
+        <dl_setting var="stabilization_indi_max_r" min="0" step="0.01" max="7.0" shortname="max_yaw_rate" param="STABILIZATION_INDI_MAX_R" unit="rad/s" alt_unit="deg/s"/>
         <dl_setting var="stablization_indi_yaw_dist_limit" min="0" step=".01" max="10.0" shortname="lim_yaw_spec_moment" param="STABILIZATION_INDI_YAW_DISTURBANCE_LIMIT"/>
         <dl_setting MAX="50." MIN="1." STEP="0.1" VAR="stabilization_indi_filter_freq" shortname="filt_freq" module="stabilization/stabilization_indi" handler="update_filt_freq"/>
       </dl_settings>
