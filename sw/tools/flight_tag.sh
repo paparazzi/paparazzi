@@ -22,7 +22,7 @@
 # One tag per aircraft and code version: re-uploading the same code is a no-op.
 #
 # Pushing runs in the background and never delays or fails the upload. It
-# pushes all flight/<aircraft>/* tags, so tags made offline in the field go
+# pushes the flight/<aircraft>/* tags missing on the remote, so tags made offline in the field go
 # out at the first upload with internet. Result: var/flight_tag_push.log.
 # Never fails: problems are printed as warnings and the upload stays OK.
 
@@ -123,12 +123,26 @@ mkdir -p "$(dirname "$LOG")" 2>/dev/null
 LAST=$(grep "^$AIRCRAFT " "$LOG" 2>/dev/null | tail -1)
 [ -n "$LAST" ] && echo "flight_tag: last push: $LAST"
 echo "flight_tag: pushing flight/$AIRCRAFT/* to $DEST in the background (log: $LOG)"
+# Only tags missing on the remote are pushed: a tag of the same name made elsewhere (other laptop, same
+# code and day) is another object and would be rejected, which failed every later push. The name holds
+# the commit, so the tag on the remote already points to the same code.
 # detached and fully redirected, so make and the Center do not wait for it
 setsid bash -c '
-  if GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10" \
-     timeout 120 git push -q "$1" "refs/tags/flight/$2/*:refs/tags/flight/$2/*" 2>/tmp/flight_tag_push.$$; then
-    echo "$2 $(date "+%F %T") OK to $1"
+  export GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10"
+  E=/tmp/flight_tag_push.$$
+  if REMOTE=$(timeout 60 git ls-remote --tags "$1" "refs/tags/flight/$2/*" 2>$E); then
+    REFS=()
+    for t in $(git tag -l "flight/$2/*"); do
+      cut -f2 <<<"$REMOTE" | grep -qxF -e "refs/tags/$t" || REFS+=("refs/tags/$t:refs/tags/$t")
+    done
+    if [ ${#REFS[@]} -eq 0 ]; then
+      echo "$2 $(date "+%F %T") OK to $1 (up to date)"
+    elif timeout 120 git push -q "$1" "${REFS[@]}" 2>$E; then
+      echo "$2 $(date "+%F %T") OK to $1 (${#REFS[@]} tags)"
+    else
+      echo "$2 $(date "+%F %T") FAILED to $1, retried at next upload: $(grep -m1 -iE "fatal|error|rejected" $E)"
+    fi
   else
-    echo "$2 $(date "+%F %T") FAILED to $1 (offline?), retried at next upload: $(grep -m1 -iE "fatal|error" /tmp/flight_tag_push.$$)"
-  fi >> "$3"; rm -f /tmp/flight_tag_push.$$' _ "$DEST" "$AIRCRAFT" "$LOG" </dev/null >/dev/null 2>&1 &
+    echo "$2 $(date "+%F %T") FAILED to $1 (offline?), retried at next upload: $(grep -m1 -iE "fatal|error" $E)"
+  fi >> "$3"; rm -f $E' _ "$DEST" "$AIRCRAFT" "$LOG" </dev/null >/dev/null 2>&1 &
 exit 0

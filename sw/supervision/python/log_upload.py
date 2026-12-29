@@ -612,6 +612,7 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.video_thread = None
         self.audio_thread = None
         self.flights_thread = None
+        self.media_queued = []      # start_flight_media calls made while the flights thread ran
         self.cleanup_thread = None
         self.flights = []
         self.media_after_logs = None   # flights whose media wait for their logs
@@ -713,6 +714,7 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.logbook.connect(self.handle_logbook)
         self.flights_done.connect(self.refresh_flights)
         self.flights_done.connect(self.auto_cleanup)     # after the auto upload of the media
+        self.flights_done.connect(self.start_queued_media)
         settings = utils.get_settings()
         self.period_combo.setCurrentIndex(settings.value("log_upload/flights_period", 1, int))
         kinds = settings.value("log_upload/flights_kinds", "", str).split(",")     # none by default
@@ -898,6 +900,7 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.video_cancel.set()
         self.audio_cancel.set()
         self.media_after_logs = None
+        self.media_queued = []
         self.task_label.setText("Stopping...")
 
     def handle_blocked(self, problem):
@@ -1576,8 +1579,13 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
             self.transcribe_for_review(flight, again=True)
 
     def start_flight_media(self, keys, kinds=None, force=False):
-        """Upload the media of these flights: kinds (default: the ticked ones), force: also when uploaded."""
+        """Upload the media of these flights: kinds (default: the ticked ones), force: also when uploaded.
+        While the flights thread runs (e.g. the auto upload), it is started once that one is done."""
         import flight_media as fm
+        if self.flights_thread is not None and self.flights_thread.is_alive():
+            self.media_queued.append((set(keys), kinds, force))
+            self.status.emit("Flights: waiting for the running upload")
+            return
         server, key = self.settings()
         if kinds is None:
             kinds = {k for k, c in self.include_checks().items() if c.isChecked()}
@@ -1612,6 +1620,13 @@ class LogUploadWidget(QWidget, Ui_LogUpload):
         self.flights_thread = threading.Thread(target=run, daemon=True)
         self.flights_thread.start()
         self.update_buttons()
+
+    def start_queued_media(self):
+        if self.flights_thread is not None:
+            self.flights_thread.join(1)     # flights_done is emitted at its end
+        if self.media_queued and not (self.flights_thread is not None and self.flights_thread.is_alive()):
+            keys, kinds, force = self.media_queued.pop(0)
+            self.start_flight_media(keys, kinds, force)
 
     def open_logbook(self):
         import flight_media as fm

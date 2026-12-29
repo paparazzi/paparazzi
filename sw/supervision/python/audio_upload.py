@@ -425,21 +425,37 @@ def plan(selected, all_audio, mode, margin, folder=lu.LOGS_DIR, known=None):
 
 
 def make_audio_clips(clip, out_dir):
-    """The audio of the clip, a file per microphone, as [(path, label)] (encoded again: cheap for audio)."""
+    """The audio of the clip, a file per microphone, as [(path, label)] (encoded again: cheap for audio).
+    Every file starts at the clip start, like the transcript states: a microphone which starts later and a gap
+    between its files are filled with silence."""
     out = []
     for name, label in audio_clip_names(clip):
-        parts = [x for x in clip["files"] if x["label"] == label]
+        parts = sorted((x for x in clip["files"] if x["label"] == label), key=lambda x: x["start"])
+        channels = max(x.get("channels", 1) for x in parts)
+        layout = {1: "mono", 2: "stereo"}.get(channels, f"{channels}c")
         path = os.path.join(out_dir, name)
-        listing = os.path.join(out_dir, "concat.txt")
-        with open(listing, "w") as f:
-            for x in parts:
-                f.write("file '" + x["path"].replace("'", r"'\''") + "'\n")
-        offset = clip["start"] - parts[0]["start"]
-        args = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "concat", "-safe", "0",
-                "-i", listing]
-        if offset > 0:
-            args += ["-ss", f"{offset:.3f}"]
-        args += ["-t", f"{clip['end'] - clip['start']:.3f}", "-map", "0:a:0", "-c:a", "libopus", "-b:a", "48k", path]
+        inputs = []     # ffmpeg input arguments, a piece of a file or silence, in time order
+
+        def silence(duration):
+            inputs.append(["-f", "lavfi", "-t", f"{duration:.3f}", "-i", f"anullsrc=r=48000:cl={layout}"])
+        t = clip["start"]
+        for x in parts:
+            a, b = max(x["start"], t), min(x["end"], clip["end"])
+            if b - a < 0.001:
+                continue
+            if a - t >= 0.001:
+                silence(a - t)
+            inputs.append(["-ss", f"{a - x['start']:.3f}", "-t", f"{b - a:.3f}", "-i", x["path"]])
+            t = b
+        if not inputs:
+            silence(clip["end"] - clip["start"])
+        args = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y"]
+        for i in inputs:
+            args += i
+        filters = "".join(f"[{i}:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts={layout}[a{i}];"
+                          for i in range(len(inputs)))
+        filters += "".join(f"[a{i}]" for i in range(len(inputs))) + f"concat=n={len(inputs)}:v=0:a=1[out]"
+        args += ["-filter_complex", filters, "-map", "[out]", "-c:a", "libopus", "-b:a", "48k", path]
         r = subprocess.run(args, capture_output=True, text=True)
         if r.returncode != 0 or not os.path.exists(path):
             raise RuntimeError(f"ffmpeg: {(r.stderr or 'failed').strip().splitlines()[-1]}")
@@ -523,7 +539,7 @@ def transcript_json(clip, segments, speakers, engines, reviewed, audio):
     """The transcript of a clip as the log server reads it (format "paparazzi-transcript", times in Unix seconds):
     only the lines given, so lines left out in the review are not uploaded. audio: the clip its audio is cut from,
     which can start later than the transcript (lines from before it added in the review)."""
-    languages = list(dict.fromkeys(a["transcript"].get("language", "") for a in clip["files"]))
+    languages = list(dict.fromkeys(a["transcript"].get("language", "") for a in clip["files"] if a["transcript"]))
     return {"format": "paparazzi-transcript", "version": 1, "start": clip["start"], "end": clip["end"],
             "flights": [list(w) for w in clip["flights"]], "speakers": list(dict.fromkeys(speakers)),
             "engine": engines, "language": languages[0] if len(languages) == 1 else "", "reviewed": reviewed,
@@ -544,10 +560,11 @@ def upload_transcript(client, clip, mode, tmp, found, category, when, lines=None
             clip = dict(clip, start=min(clip["start"], segments[0]["start"]),
                         end=max(clip["end"], segments[-1]["end"]))
     else:
-        segments = sorted((s for a in clip["files"] for s in a["transcript"]["segments"]
+        segments = sorted((s for a in clip["files"] if a["transcript"] for s in a["transcript"]["segments"]
                            if clip["start"] <= s["start"] < clip["end"]), key=lambda s: s["start"])
-    speakers = [s for a in clip["files"] for s in a["transcript"]["speakers"]]
-    engines = ", ".join(dict.fromkeys(a["transcript"]["engine"] for a in clip["files"]))
+    # a file without a (valid) transcript, e.g. a microphone not transcribed, adds no speakers
+    speakers = [s for a in clip["files"] if a["transcript"] for s in a["transcript"]["speakers"]]
+    engines = ", ".join(dict.fromkeys(a["transcript"]["engine"] for a in clip["files"] if a["transcript"]))
     path = os.path.join(tmp, clip["name"])
     with open(path, "w") as f:
         json.dump(transcript_json(clip, segments, speakers, engines, lines is not None, audio), f, indent=1,
