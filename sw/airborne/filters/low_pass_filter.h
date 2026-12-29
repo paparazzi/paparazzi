@@ -406,7 +406,7 @@ typedef struct {
  *
  * based on two generic second order filters
  * with Q1 = 1.30651
- *  and Q2 = 0.541184
+ *  and Q2 = 0.541196 = 1 / (2 * cos(pi / 8))
  *
  * http://en.wikipedia.org/wiki/Butterworth_filter
  *
@@ -419,7 +419,7 @@ static inline void init_butterworth_4_low_pass(Butterworth4LowPass *filter, cons
     const float value)
 {
   init_second_order_low_pass(&filter->lp1, tau, 1.30651, sample_time, value);
-  init_second_order_low_pass(&filter->lp2, tau, 0.51184, sample_time, value);
+  init_second_order_low_pass(&filter->lp2, tau, 0.541196f, sample_time, value);
 }
 
 /** Update fourth order Butterworth low pass filter state with a new value.
@@ -471,7 +471,7 @@ typedef struct {
  *
  * based on two generic second order filters
  * with Q1 = 1.30651
- *  and Q2 = 0.541184
+ *  and Q2 = 0.541196 = 1 / (2 * cos(pi / 8))
  *
  * http://en.wikipedia.org/wiki/Butterworth_filter
  *
@@ -485,7 +485,7 @@ static inline void init_butterworth_4_low_pass_int(Butterworth4LowPass_int *filt
     int32_t value)
 {
   init_second_order_low_pass_int(&filter->lp1, cut_off, 1.30651, sample_time, value);
-  init_second_order_low_pass_int(&filter->lp2, cut_off, 0.51184, sample_time, value);
+  init_second_order_low_pass_int(&filter->lp2, cut_off, 0.541196f, sample_time, value);
 }
 
 /** Update fourth order Butterworth low pass filter state with a new value(fixed point version).
