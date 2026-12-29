@@ -288,7 +288,7 @@ static double compensate_temperature(struct bmp280_t *bmp)
   /* Store t_lin in dev. structure for pressure calculation */
   bmp->calib.t_fine = t_fine;
   /* Store compensated temperature in float in structure */
-  bmp->temperature = (((var1 + var2) / 5120.f) * 100);
+  bmp->temperature = (var1 + var2) / 5120.0;
 
   return (double)bmp->temperature;
 }
@@ -304,7 +304,7 @@ static double compensate_pressure(struct bmp280_t *bmp)
   double p;
 
   var1 = ((double)bmp->calib.t_fine / 2) - 64000.0;
-  var2 = (var1 * var1 * (double)bmp->calib.dig_p5) / 32768.0;
+  var2 = (var1 * var1 * (double)bmp->calib.dig_p6) / 32768.0;
   var2 = var2 + (var1 * (double)bmp->calib.dig_p5 * 2.0);
   var2 = (var2 / 4.0) + ((double)bmp->calib.dig_p4 * 65536.0);
   var1 = (((double)bmp->calib.dig_p3 * var1 * (var1 / 524288.0)) + ((double)bmp->calib.dig_p2 * var1)) / 524288.0;

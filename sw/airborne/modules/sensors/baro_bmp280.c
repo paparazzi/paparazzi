@@ -91,6 +91,6 @@ void baro_bmp280_event(void)
     baro_alt = pprz_isa_altitude_of_pressure(baro_bmp280.pressure);
     baro_alt_valid = true;
     baro_press = (float)baro_bmp280.pressure;
-    baro_temp = ((float)baro_bmp280.temperature) / 100;
+    baro_temp = baro_bmp280.temperature;
   }
 }

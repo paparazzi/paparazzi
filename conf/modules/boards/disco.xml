@@ -10,6 +10,7 @@
     <depends>baro_ms5611_i2c,sonar_bebop</depends>
   </dep>
   <makefile target="!sim|nps|fbw">
+    <configure name="MS5611_I2C_DEV" value="i2c1"/>
     <define name="MS5611_TYPE_MS5607" value="TRUE"/>
   </makefile>
 </module>

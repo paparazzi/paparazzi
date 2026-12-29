@@ -123,12 +123,13 @@ void mpl3115_event(struct Mpl3115 *mpl)
                           ((uint16_t)mpl->trans.buf[2] << 8) |
                           mpl->trans.buf[3]);
           if (mpl->alt_mode) {
-            mpl->altitude = (float)(tmp >> 4) / (1 << 4);
+            // signed Q16.4 in the upper 20 bits
+            mpl->altitude = (float)((int32_t)(tmp << 8) >> 12) / (1 << 4);
           } else { // Pressure mode
             mpl->pressure = (tmp >> 4);
           }
-          tmp = ((int16_t)mpl->trans.buf[4] << 8) | mpl->trans.buf[5];
-          mpl->temperature = (tmp >> 4);
+          // signed Q8.4 in the upper 12 bits
+          mpl->temperature = (int16_t)(((uint16_t)mpl->trans.buf[4] << 8) | mpl->trans.buf[5]) >> 4;
         }
         mpl->data_available = true;
       }
