@@ -35,10 +35,8 @@ MATHSRC_PATH=$(PAPARAZZI_SRC)/sw/airborne/math
 MATHLIB_PATH=$(PAPARAZZI_SRC)/var/build/math
 
 #####################################################
-# If you add more test files you add their names here
-TESTS = test_pprz_math.run test_pprz_geodetic.run test_state_interface.run
-TESTS += test_butterworth.run
-TESTS += test_ms5611.run
+# All test_*.c files are built and run; add extra sources or flags per test below
+TESTS = $(patsubst %.c,%.run,$(wildcard test_*.c))
 
 ###################################################
 # You should not need to touch the rest of the file
@@ -56,7 +54,7 @@ math_shlib:
 build_tests: math_shlib $(TESTS)
 
 test: build_tests
-	LD_LIBRARY_PATH=$(MATHLIB_PATH):$LD_LIBRARY_PATH prove $(VERBOSE) --exec '' ./*.run
+	LD_LIBRARY_PATH=$(MATHLIB_PATH):$$LD_LIBRARY_PATH prove $(VERBOSE) --exec '' $(addprefix ./,$(TESTS))
 
 # test_ms5611 also depends on the driver
 test_ms5611.run: $(PAPARAZZI_SRC)/sw/airborne/peripherals/ms5611.c
