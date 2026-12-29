@@ -38,6 +38,7 @@ MATHLIB_PATH=$(PAPARAZZI_SRC)/var/build/math
 # If you add more test files you add their names here
 TESTS = test_pprz_math.run test_pprz_geodetic.run test_state_interface.run
 TESTS += test_butterworth.run
+TESTS += test_ms5611.run
 
 ###################################################
 # You should not need to touch the rest of the file
@@ -56,6 +57,9 @@ build_tests: math_shlib $(TESTS)
 
 test: build_tests
 	LD_LIBRARY_PATH=$(MATHLIB_PATH):$LD_LIBRARY_PATH prove $(VERBOSE) --exec '' ./*.run
+
+# test_ms5611 also depends on the driver
+test_ms5611.run: $(PAPARAZZI_SRC)/sw/airborne/peripherals/ms5611.c
 
 # test_state_interface also depends on state.c
 test_state_interface.run: $(PAPARAZZI_SRC)/sw/airborne/state.c
