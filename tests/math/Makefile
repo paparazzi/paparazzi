@@ -54,7 +54,7 @@ math_shlib:
 build_tests: math_shlib $(TESTS)
 
 test: build_tests
-	LD_LIBRARY_PATH=$(MATHLIB_PATH):$LD_LIBRARY_PATH prove $(VERBOSE) --exec '' $(addprefix ./,$(TESTS))
+	LD_LIBRARY_PATH=$(MATHLIB_PATH):$$LD_LIBRARY_PATH prove $(VERBOSE) --exec '' $(addprefix ./,$(TESTS))
 
 # test_state_interface also depends on state.c
 test_state_interface.run: $(PAPARAZZI_SRC)/sw/airborne/state.c
