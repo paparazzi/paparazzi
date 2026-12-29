@@ -158,6 +158,9 @@ void intermcu_parse_IMCU_COMMANDS(uint8_t *buf)
   intermcu_ap_motors_on = INTERMCU_GET_CMD_STATUS(INTERMCU_CMD_MOTORS_ON);
   INTERMCU_CLR_CMD_STATUS(INTERMCU_CMD_MOTORS_ON);
 
+  if (size > COMMANDS_NB) {
+    size = COMMANDS_NB;
+  }
   for (int i = 0; i < size; i++) {
     intermcu_commands[i] = new_commands[i];
   }
