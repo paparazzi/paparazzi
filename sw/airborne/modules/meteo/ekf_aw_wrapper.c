@@ -284,8 +284,8 @@ void ekf_aw_wrapper_periodic(void)
 
   }
 
-  // Sample time of EKF filter
-  float sample_time = 1.0f / PERIODIC_FREQUENCY_AIRSPEED_EKF_FETCH;
+  // Sample time of EKF filter, propagated in this periodic
+  float sample_time = 1.0f / PERIODIC_FREQUENCY_AIRSPEED_EKF;
 
   // Check if in flight and altitude higher than 1m
   set_in_air_status(autopilot_in_flight() & (-stateGetPositionNed_f()->z > 1.0f));
