@@ -63,6 +63,11 @@ float actuator_state_filt_vect[EFF_MAT_COLS_NB] = {0};
 #error "NO ROTWING_EFF_SCHED_M defined"
 #endif
 
+/* Radius [m] at which the wing airspeed is taken from the yaw (spin) rate */
+#ifndef ROTWING_EFF_SCHED_SPIN_RADIUS
+#define ROTWING_EFF_SCHED_SPIN_RADIUS 0.5
+#endif
+
 bool manual_roll  = false;
 bool manual_pitch = false;
 bool manual_yaw   = false;
@@ -460,7 +465,10 @@ static float sim_time = 0.0f;
 void eff_scheduling_rotwing_update_airspeed(void)
 {
   struct FloatRates *body_rates = stateGetBodyRates_f();
-  RW.as = body_rates->r*0.5; //stateGetAirspeed_f(); FIXME
+  // Spinning vehicle: the airflow over the wing comes from the spin, not from the
+  // forward airspeed. The sign of r is kept in RW.as2, so the aileron effectiveness
+  // follows the spin direction. Forward airspeed (stateGetAirspeed_f()) is not used.
+  RW.as = body_rates->r * ROTWING_EFF_SCHED_SPIN_RADIUS;
   float sgn_as = copysignf(1.0,RW.as);
   BoundAbs(RW.as,30.);
   RW.as2 = sgn_as * RW.as * RW.as;
