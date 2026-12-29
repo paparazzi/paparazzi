@@ -431,7 +431,7 @@ void int32_quat_of_rmat(struct Int32Quat *q, struct Int32RMat *r)
   const int32_t tr = RMAT_TRACE(*r);
   if (tr > 0) {
     const int32_t two_qi_two = TRIG_BFP_OF_REAL(1.) + tr;
-    uint32_t two_qi = int32_sqrt(two_qi_two << INT32_TRIG_FRAC);
+    int32_t two_qi = (int32_t)int32_sqrt(two_qi_two << INT32_TRIG_FRAC);
     two_qi = two_qi << (INT32_QUAT_FRAC - INT32_TRIG_FRAC);
     if (two_qi != 0) {
       q->qi = two_qi / 2;
@@ -450,7 +450,7 @@ void int32_quat_of_rmat(struct Int32Quat *q, struct Int32RMat *r)
         RMAT_ELMT(*r, 0, 0) > RMAT_ELMT(*r, 2, 2)) {
       const int32_t two_qx_two = RMAT_ELMT(*r, 0, 0) - RMAT_ELMT(*r, 1, 1)
                                  - RMAT_ELMT(*r, 2, 2) + TRIG_BFP_OF_REAL(1.);
-      uint32_t two_qx = int32_sqrt(two_qx_two << INT32_TRIG_FRAC);
+      int32_t two_qx = (int32_t)int32_sqrt(two_qx_two << INT32_TRIG_FRAC);
       two_qx = two_qx << (INT32_QUAT_FRAC - INT32_TRIG_FRAC);
       if (two_qx != 0) {
         q->qi = ((RMAT_ELMT(*r, 1, 2) - RMAT_ELMT(*r, 2, 1)) <<
@@ -467,7 +467,7 @@ void int32_quat_of_rmat(struct Int32Quat *q, struct Int32RMat *r)
     } else if (RMAT_ELMT(*r, 1, 1) > RMAT_ELMT(*r, 2, 2)) {
       const int32_t two_qy_two = RMAT_ELMT(*r, 1, 1) - RMAT_ELMT(*r, 0, 0)
                                  - RMAT_ELMT(*r, 2, 2) + TRIG_BFP_OF_REAL(1.);
-      uint32_t two_qy = int32_sqrt(two_qy_two << INT32_TRIG_FRAC);
+      int32_t two_qy = (int32_t)int32_sqrt(two_qy_two << INT32_TRIG_FRAC);
       two_qy = two_qy << (INT32_QUAT_FRAC - INT32_TRIG_FRAC);
       if (two_qy != 0) {
         q->qi = ((RMAT_ELMT(*r, 2, 0) - RMAT_ELMT(*r, 0, 2)) <<
@@ -484,7 +484,7 @@ void int32_quat_of_rmat(struct Int32Quat *q, struct Int32RMat *r)
     } else {
       const int32_t two_qz_two = RMAT_ELMT(*r, 2, 2) - RMAT_ELMT(*r, 0, 0)
                                  - RMAT_ELMT(*r, 1, 1) + TRIG_BFP_OF_REAL(1.);
-      uint32_t two_qz = int32_sqrt(two_qz_two << INT32_TRIG_FRAC);
+      int32_t two_qz = (int32_t)int32_sqrt(two_qz_two << INT32_TRIG_FRAC);
       two_qz = two_qz << (INT32_QUAT_FRAC - INT32_TRIG_FRAC);
       if (two_qz != 0) {
         q->qi = ((RMAT_ELMT(*r, 0, 1) - RMAT_ELMT(*r, 1, 0)) <<

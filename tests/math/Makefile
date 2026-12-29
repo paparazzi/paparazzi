@@ -35,9 +35,9 @@ MATHSRC_PATH=$(PAPARAZZI_SRC)/sw/airborne/math
 MATHLIB_PATH=$(PAPARAZZI_SRC)/var/build/math
 
 #####################################################
-# If you add more test files you add their names here
-TESTS = test_pprz_math.run test_pprz_geodetic.run test_state_interface.run
-TESTS += test_butterworth.run
+# All test_*.c files are built and run; add extra sources or flags per test below
+# test_airspeed_sensors.c is built once per MS45xx configuration (see below)
+TESTS = $(patsubst %.c,%.run,$(filter-out test_airspeed_sensors.c,$(wildcard test_*.c)))
 TESTS += test_airspeed_sensors_a.run test_airspeed_sensors_b.run test_airspeed_sensors_gauge.run
 
 ###################################################
@@ -56,7 +56,7 @@ math_shlib:
 build_tests: math_shlib $(TESTS)
 
 test: build_tests
-	LD_LIBRARY_PATH=$(MATHLIB_PATH):$LD_LIBRARY_PATH prove $(VERBOSE) --exec '' ./*.run
+	LD_LIBRARY_PATH=$(MATHLIB_PATH):$$LD_LIBRARY_PATH prove $(VERBOSE) --exec '' $(addprefix ./,$(TESTS))
 
 # test_state_interface also depends on state.c
 test_state_interface.run: $(PAPARAZZI_SRC)/sw/airborne/state.c
