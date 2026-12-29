@@ -48,9 +48,9 @@
       <define name="MAX_R" value="0" description="max yaw rate setpoint of the attitude controller, 0 for no limit (default)" unit="deg/s"/>
       <define name="FILT_CUTOFF" value="8.0" description="second order cutoff frequency for angular accelerations in Hz"/>
       <define name="FILTER_RATES_SECOND_ORDER" value="FALSE|TRUE" description="use second order rate filters instead of first order"/>
-      <define name="STABILIZATION_INDI_FILT_CUTOFF_P" value="20.0" description="First order cutoff freq for angular rate in Hz"/>
-      <define name="STABILIZATION_INDI_FILT_CUTOFF_Q" value="20.0" description="First order cutoff freq for angular rate in Hz"/>
-      <define name="STABILIZATION_INDI_FILT_CUTOFF_R" value="20.0" description="First order cutoff freq for angular rate in Hz"/>
+      <define name="STABILIZATION_INDI_FILT_CUTOFF_P" value="20.0" description="Cutoff freq for angular rate feedback in Hz (the filter of an axis is only active when its define is set)"/>
+      <define name="STABILIZATION_INDI_FILT_CUTOFF_Q" value="20.0" description="Cutoff freq for angular rate feedback in Hz (the filter of an axis is only active when its define is set)"/>
+      <define name="STABILIZATION_INDI_FILT_CUTOFF_R" value="20.0" description="Cutoff freq for angular rate feedback in Hz (the filter of an axis is only active when its define is set)"/>
       <define name="ESTIMATION_FILT_CUTOFF" value="8.0" description="second order cutoff parameter"/>
       <define name="ACT_FREQ" value="{53.9, 53.9, 53.9, 53.9}" description="actuator dynamics [rad/s]"/>
       <define name="ACT_IS_SERVO" value="{0,0,0,0}" description="1 for every actuator that is a servo"/>
@@ -81,7 +81,9 @@
         <dl_setting var="indi_use_adaptive" min="0" step="1" max="1" shortname="use_adaptive" values="FALSE|TRUE" param="STABILIZATION_INDI_USE_ADAPTIVE" type="uint8"/>
         <dl_setting var="stabilization_indi_max_r" min="0" step="0.01" max="7.0" shortname="max_yaw_rate" param="STABILIZATION_INDI_MAX_R" unit="rad/s" alt_unit="deg/s"/>
         <dl_setting var="stablization_indi_yaw_dist_limit" min="0" step=".01" max="10.0" shortname="lim_yaw_spec_moment" param="STABILIZATION_INDI_YAW_DISTURBANCE_LIMIT"/>
-        <dl_setting MAX="50." MIN="1." STEP="0.1" VAR="stabilization_indi_filter_freq" shortname="filt_freq" module="stabilization/stabilization_indi" handler="update_filt_freq"/>
+        <dl_setting MAX="50." MIN="1." STEP="0.1" VAR="stabilization_indi_filt_cutoff.p" shortname="filt_cutoff_p" param="STABILIZATION_INDI_FILT_CUTOFF_P" unit="Hz" module="stabilization/stabilization_indi" handler="update_filt_cutoff_p"/>
+        <dl_setting MAX="50." MIN="1." STEP="0.1" VAR="stabilization_indi_filt_cutoff.q" shortname="filt_cutoff_q" param="STABILIZATION_INDI_FILT_CUTOFF_Q" unit="Hz" module="stabilization/stabilization_indi" handler="update_filt_cutoff_q"/>
+        <dl_setting MAX="50." MIN="1." STEP="0.1" VAR="stabilization_indi_filt_cutoff.r" shortname="filt_cutoff_r" param="STABILIZATION_INDI_FILT_CUTOFF_R" unit="Hz" module="stabilization/stabilization_indi" handler="update_filt_cutoff_r"/>
       </dl_settings>
     </dl_settings>
   </settings>

@@ -282,7 +282,12 @@ struct FloatVect3 stab_thrust_filt = { 0.f, 0.f, 0.f };
 float q_filt = 0.0;
 float r_filt = 0.0;
 
-float stabilization_indi_filter_freq = 20.0; //Hz, for setting handler
+// Cutoff frequencies of the rate feedback filters (Hz), for the setting handlers
+struct FloatRates stabilization_indi_filt_cutoff = {
+  STABILIZATION_INDI_FILT_CUTOFF_P,
+  STABILIZATION_INDI_FILT_CUTOFF_Q,
+  STABILIZATION_INDI_FILT_CUTOFF_R
+};
 
 // variables needed for estimation
 float g1g2_trans_mult[INDI_OUTPUTS][INDI_OUTPUTS];
@@ -294,10 +299,27 @@ float estimation_rate_dd[INDI_NUM_ACT];
 float du_estimation[INDI_NUM_ACT];
 float ddu_estimation[INDI_NUM_ACT];
 
+// Row of the Z thrust in the effectiveness matrix
+// (4 outputs: p q r Tz, 5 outputs: p q r Tz Tx, 6 outputs: p q r Tx Ty Tz)
+#if INDI_OUTPUTS == 6
+#define INDI_THRUST_Z_ROW 5
+#else
+#define INDI_THRUST_Z_ROW 3
+#endif
+
 // The learning rate per axis (roll, pitch, yaw, thrust), for the effectiveness
 // per normalized command. Same adaptation speed as before the change of unit:
 // former rates {1e-5, 1e-5, 3e-6, 2e-6} times (MAX_PPRZ / 1000)^2 = 92.16
-float mu1[INDI_OUTPUTS] = {0.0009216, 0.0009216, 0.00027648, 0.00018432};
+// Only the Z thrust row is adapted (from the z jerk), the X and Y thrust rows are not.
+float mu1[INDI_OUTPUTS] = {0.0009216, 0.0009216, 0.00027648,
+#if INDI_OUTPUTS == 4
+                           0.00018432
+#elif INDI_OUTPUTS == 5
+                           0.00018432, 0.
+#elif INDI_OUTPUTS == 6
+                           0., 0., 0.00018432
+#endif
+                          };
 // The learning rate for the propeller inertia (200 times mu1 of roll)
 float mu2 = 0.18432;
 
@@ -538,20 +560,40 @@ void stabilization_indi_enter(void)
   float_vect_zero(ddu_estimation, INDI_NUM_ACT);
 }
 
-void stabilization_indi_update_filt_freq(float freq)
+/**
+ * (Re)initialize the rate feedback filter of one axis
+ * @param axis 0 = p, 1 = q, 2 = r
+ * @param cutoff cutoff frequency (Hz)
+ * @param rate current body rate of this axis, to start the filter without a jump
+ */
+static void init_rate_filter(uint8_t axis, float cutoff, float rate)
 {
-  stabilization_indi_filter_freq = freq;
-  float tau = 1.0 / (2.0 * M_PI * freq);
+  float tau = 1.0 / (2.0 * M_PI * cutoff);
   float sample_time = 1.0 / PERIODIC_FREQUENCY;
 #if STABILIZATION_INDI_FILTER_RATES_SECOND_ORDER
-  init_butterworth_2_low_pass(&rates_filt_so[0], tau, sample_time, stateGetBodyRates_f()->p);
-  init_butterworth_2_low_pass(&rates_filt_so[1], tau, sample_time, stateGetBodyRates_f()->q);
-  init_butterworth_2_low_pass(&rates_filt_so[2], tau, sample_time, stateGetBodyRates_f()->r);
+  init_butterworth_2_low_pass(&rates_filt_so[axis], tau, sample_time, rate);
 #else
-  init_first_order_low_pass(&rates_filt_fo[0], tau, sample_time, stateGetBodyRates_f()->p);
-  init_first_order_low_pass(&rates_filt_fo[1], tau, sample_time, stateGetBodyRates_f()->q);
-  init_first_order_low_pass(&rates_filt_fo[2], tau, sample_time, stateGetBodyRates_f()->r);
+  init_first_order_low_pass(&rates_filt_fo[axis], tau, sample_time, rate);
 #endif
+}
+
+// Setting handlers, change the cutoff of one axis only
+void stabilization_indi_update_filt_cutoff_p(float cutoff)
+{
+  stabilization_indi_filt_cutoff.p = cutoff;
+  init_rate_filter(0, cutoff, stateGetBodyRates_f()->p);
+}
+
+void stabilization_indi_update_filt_cutoff_q(float cutoff)
+{
+  stabilization_indi_filt_cutoff.q = cutoff;
+  init_rate_filter(1, cutoff, stateGetBodyRates_f()->q);
+}
+
+void stabilization_indi_update_filt_cutoff_r(float cutoff)
+{
+  stabilization_indi_filt_cutoff.r = cutoff;
+  init_rate_filter(2, cutoff, stateGetBodyRates_f()->r);
 }
 
 /**
@@ -579,21 +621,10 @@ static void init_filters(void)
   // Filtering of the accel body z
   init_butterworth_2_low_pass(&acceleration_lowpass_filter, tau_est, sample_time, 0.0);
 
-#if STABILIZATION_INDI_FILTER_RATES_SECOND_ORDER
-  tau = 1.0 / (2.0 * M_PI * STABILIZATION_INDI_FILT_CUTOFF_P);
-  init_butterworth_2_low_pass(&rates_filt_so[0], tau, sample_time, 0.0);
-  tau = 1.0 / (2.0 * M_PI * STABILIZATION_INDI_FILT_CUTOFF_Q);
-  init_butterworth_2_low_pass(&rates_filt_so[1], tau, sample_time, 0.0);
-  tau = 1.0 / (2.0 * M_PI * STABILIZATION_INDI_FILT_CUTOFF_R);
-  init_butterworth_2_low_pass(&rates_filt_so[2], tau, sample_time, 0.0);
-#else
-  // Init rate filter for feedback
-  float time_constants[3] = {1.0 / (2 * M_PI * STABILIZATION_INDI_FILT_CUTOFF_P), 1.0 / (2 * M_PI * STABILIZATION_INDI_FILT_CUTOFF_Q), 1.0 / (2 * M_PI * STABILIZATION_INDI_FILT_CUTOFF_R)};
-
-  init_first_order_low_pass(&rates_filt_fo[0], time_constants[0], sample_time, stateGetBodyRates_f()->p);
-  init_first_order_low_pass(&rates_filt_fo[1], time_constants[1], sample_time, stateGetBodyRates_f()->q);
-  init_first_order_low_pass(&rates_filt_fo[2], time_constants[2], sample_time, stateGetBodyRates_f()->r);
-#endif
+  // Rate filters for feedback
+  init_rate_filter(0, stabilization_indi_filt_cutoff.p, stateGetBodyRates_f()->p);
+  init_rate_filter(1, stabilization_indi_filt_cutoff.q, stateGetBodyRates_f()->q);
+  init_rate_filter(2, stabilization_indi_filt_cutoff.r, stateGetBodyRates_f()->r);
 }
 
 static struct FloatRates filter_rates(struct FloatRates *rates)
@@ -1065,7 +1096,9 @@ void lms_estimation(void)
   float_vect_smul(du_estimation, actuator_state_filt_vectd, 1.f / MAX_PPRZ, INDI_NUM_ACT);
   float_vect_smul(ddu_estimation, actuator_state_filt_vectdd, 1.f / ((float)MAX_PPRZ * PERIODIC_FREQUENCY), INDI_NUM_ACT);
 
-  float ddx_estimation[INDI_OUTPUTS] = {estimation_rate_dd[0], estimation_rate_dd[1], estimation_rate_dd[2], indi_accel_d};
+  // Only the rows with a measured output are adapted (see mu1)
+  float ddx_estimation[INDI_OUTPUTS] = {estimation_rate_dd[0], estimation_rate_dd[1], estimation_rate_dd[2]};
+  ddx_estimation[INDI_THRUST_Z_ROW] = indi_accel_d;
 
   //Estimation of G
   // TODO: only estimate when du_norm2 is large enough (enough input)
@@ -1088,7 +1121,7 @@ void lms_estimation(void)
       for (j = 0; j < INDI_NUM_ACT; j++) {
         calc_g2_element(ddx_error, j, mu2);
       }
-    } else if (i == 3) {
+    } else if (i == INDI_THRUST_Z_ROW) {
       // If the acceleration change is very large (rough landing), don't adapt
       if (fabs(indi_accel_d) > 60.0) {
         ddx_error = 0.0;
