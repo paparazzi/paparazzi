@@ -110,7 +110,7 @@ static void faulhaber_parser(struct faulhaber_parser_t *p, uint8_t c)
       }
       break;
     case GOT_SOF:
-      if (c - 4 < 0) {
+      if (c < 4 || c > 4 + sizeof(p->data)) {
         p->state = UINIT;
       } else {
         p->data_length = c - 4;
@@ -127,7 +127,7 @@ static void faulhaber_parser(struct faulhaber_parser_t *p, uint8_t c)
       p->cmd_code = c;
       p->data_idx = 0;
       p->calc_crc8 = faulhaber_crc8(c, p->calc_crc8);
-      p->state = GET_DATA;
+      p->state = (p->data_length > 0) ? GET_DATA : GET_CRC;
       break;
     case GET_DATA:
       p->data[p->data_idx++] = c;
