@@ -116,6 +116,13 @@
 #define STABILIZATION_INDI_YAW_DISTURBANCE_LIMIT 99999.f
 #endif
 
+/**
+ * Maximum yaw rate setpoint of the attitude controller (units rad/s), 0 for no limit
+ */
+#ifndef STABILIZATION_INDI_MAX_R
+#define STABILIZATION_INDI_MAX_R 0.f
+#endif
+
 #if INDI_OUTPUTS == 5
 #ifndef STABILIZATION_INDI_G1_THRUST_X
 #error "You must define STABILIZATION_INDI_G1_THRUST_X for your number of INDI_OUTPUTS"
@@ -261,6 +268,7 @@ float act_dyn_discrete[INDI_NUM_ACT]; // will be computed from freq at init
 #endif
 
 float stablization_indi_yaw_dist_limit = STABILIZATION_INDI_YAW_DISTURBANCE_LIMIT;
+float stabilization_indi_max_r = STABILIZATION_INDI_MAX_R;
 
 // variables needed for control
 float actuator_state_filt_vect[INDI_NUM_ACT];
@@ -861,6 +869,9 @@ void stabilization_indi_attitude_run(bool in_flight, struct StabilizationSetpoin
 
   // calculate the virtual control (reference acceleration) based on a controller
   angular_rate_ref = stabilization_indi_attitude_controller(quat_att, quat_sp, rates_ff);
+  if (stabilization_indi_max_r > 0.f) {
+    BoundAbs(angular_rate_ref.r, stabilization_indi_max_r);
+  }
 
   /* compute the INDI command */
   struct StabilizationSetpoint sp = stab_sp_from_rates_f(&angular_rate_ref);
