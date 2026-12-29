@@ -176,7 +176,7 @@ static bool nav_takeoff_run(void) {
       NavVerticalAutoThrottleMode(RadOfDeg(NAV_TAKEOFF_PITCH));
       NavVerticalThrottleMode(TRIM_UPPRZ(MAX_PPRZ*NAV_TAKEOFF_THROTTLE));
       if (nav_approaching_xy(takeoff.climb_pos.x, takeoff.climb_pos.y, takeoff.start_pos.x, takeoff.start_pos.y, CARROT)
-          || (stateGetPositionEnu_f()->z - takeoff.start_pos.z > takeoff.climb_pos.z)) {
+          || (stateGetPositionEnu_f()->z > takeoff.climb_pos.z)) {
         // end when climb point or target alt is reached
         takeoff.status = NAV_TAKEOFF_DONE;
       }

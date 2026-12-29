@@ -158,7 +158,7 @@ static bool nav_takeoff_run(void) {
       autopilot_set_in_flight(true);
       NavGotoWaypoint(takeoff.climb_id);
       NavVerticalClimbMode(NAV_TAKEOFF_CLIMB_SPEED);
-      if (stateGetPositionEnu_f()->z - takeoff.start_pos.z > takeoff.climb_pos.z) {
+      if (stateGetPositionEnu_f()->z > takeoff.climb_pos.z) {
         // end when takeoff height is reached
         takeoff.status = NAV_TAKEOFF_DONE;
       }
