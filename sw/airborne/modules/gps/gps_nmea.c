@@ -392,6 +392,20 @@ static bool nmea_parse_RMC(void)
   NMEA_PRINT("p_RMC() - course: %f deg\n\r", course);
   SetBit(gps_nmea.state.valid_fields, GPS_VALID_COURSE_BIT);
 
+  // NED velocity from ground speed and course (RMC has no vertical velocity)
+  gps_nmea.state.ned_vel.x = gps_nmea.state.gspeed * cos(RadOfDeg(course));
+  gps_nmea.state.ned_vel.y = gps_nmea.state.gspeed * sin(RadOfDeg(course));
+  gps_nmea.state.ned_vel.z = 0;
+  SetBit(gps_nmea.state.valid_fields, GPS_VALID_VEL_NED_BIT);
+
+  // Convert velocity to ecef (needs a valid position)
+  if (bit_is_set(gps_nmea.state.valid_fields, GPS_VALID_POS_ECEF_BIT)) {
+    struct LtpDef_i ltp;
+    ltp_def_from_ecef_i(&ltp, &gps_nmea.state.ecef_pos);
+    ecef_of_ned_vect_i(&gps_nmea.state.ecef_vel, &ltp, &gps_nmea.state.ned_vel);
+    SetBit(gps_nmea.state.valid_fields, GPS_VALID_VEL_ECEF_BIT);
+  }
+
   /* indicate that msg was valid and gps_nmea.state updated */
   return true;
 }
