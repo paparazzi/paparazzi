@@ -51,7 +51,6 @@ extern void lps25h_i2c_start_configure(struct Lps25h_I2c *lps);
 extern void lps25h_i2c_read(struct Lps25h_I2c *lps);
 extern void lps25h_i2c_event(struct Lps25h_I2c *lps);
 extern float lps25h_readPressureMillibars(int32_t press);
-extern float pressureToAltMeters(float pressure_mbar, float altimeter_setting_mbar);
 
 // convenience function: read or start configuration if not already initialized
 static inline void lps25h_i2c_periodic(struct Lps25h_I2c *lps)
