@@ -282,7 +282,12 @@ struct FloatVect3 stab_thrust_filt = { 0.f, 0.f, 0.f };
 float q_filt = 0.0;
 float r_filt = 0.0;
 
-float stabilization_indi_filter_freq = 20.0; //Hz, for setting handler
+// Cutoff frequencies of the rate feedback filters (Hz), for the setting handlers
+struct FloatRates stabilization_indi_filt_cutoff = {
+  STABILIZATION_INDI_FILT_CUTOFF_P,
+  STABILIZATION_INDI_FILT_CUTOFF_Q,
+  STABILIZATION_INDI_FILT_CUTOFF_R
+};
 
 // variables needed for estimation
 float g1g2_trans_mult[INDI_OUTPUTS][INDI_OUTPUTS];
@@ -538,20 +543,40 @@ void stabilization_indi_enter(void)
   float_vect_zero(ddu_estimation, INDI_NUM_ACT);
 }
 
-void stabilization_indi_update_filt_freq(float freq)
+/**
+ * (Re)initialize the rate feedback filter of one axis
+ * @param axis 0 = p, 1 = q, 2 = r
+ * @param cutoff cutoff frequency (Hz)
+ * @param rate current body rate of this axis, to start the filter without a jump
+ */
+static void init_rate_filter(uint8_t axis, float cutoff, float rate)
 {
-  stabilization_indi_filter_freq = freq;
-  float tau = 1.0 / (2.0 * M_PI * freq);
+  float tau = 1.0 / (2.0 * M_PI * cutoff);
   float sample_time = 1.0 / PERIODIC_FREQUENCY;
 #if STABILIZATION_INDI_FILTER_RATES_SECOND_ORDER
-  init_butterworth_2_low_pass(&rates_filt_so[0], tau, sample_time, stateGetBodyRates_f()->p);
-  init_butterworth_2_low_pass(&rates_filt_so[1], tau, sample_time, stateGetBodyRates_f()->q);
-  init_butterworth_2_low_pass(&rates_filt_so[2], tau, sample_time, stateGetBodyRates_f()->r);
+  init_butterworth_2_low_pass(&rates_filt_so[axis], tau, sample_time, rate);
 #else
-  init_first_order_low_pass(&rates_filt_fo[0], tau, sample_time, stateGetBodyRates_f()->p);
-  init_first_order_low_pass(&rates_filt_fo[1], tau, sample_time, stateGetBodyRates_f()->q);
-  init_first_order_low_pass(&rates_filt_fo[2], tau, sample_time, stateGetBodyRates_f()->r);
+  init_first_order_low_pass(&rates_filt_fo[axis], tau, sample_time, rate);
 #endif
+}
+
+// Setting handlers, change the cutoff of one axis only
+void stabilization_indi_update_filt_cutoff_p(float cutoff)
+{
+  stabilization_indi_filt_cutoff.p = cutoff;
+  init_rate_filter(0, cutoff, stateGetBodyRates_f()->p);
+}
+
+void stabilization_indi_update_filt_cutoff_q(float cutoff)
+{
+  stabilization_indi_filt_cutoff.q = cutoff;
+  init_rate_filter(1, cutoff, stateGetBodyRates_f()->q);
+}
+
+void stabilization_indi_update_filt_cutoff_r(float cutoff)
+{
+  stabilization_indi_filt_cutoff.r = cutoff;
+  init_rate_filter(2, cutoff, stateGetBodyRates_f()->r);
 }
 
 /**
@@ -579,21 +604,10 @@ static void init_filters(void)
   // Filtering of the accel body z
   init_butterworth_2_low_pass(&acceleration_lowpass_filter, tau_est, sample_time, 0.0);
 
-#if STABILIZATION_INDI_FILTER_RATES_SECOND_ORDER
-  tau = 1.0 / (2.0 * M_PI * STABILIZATION_INDI_FILT_CUTOFF_P);
-  init_butterworth_2_low_pass(&rates_filt_so[0], tau, sample_time, 0.0);
-  tau = 1.0 / (2.0 * M_PI * STABILIZATION_INDI_FILT_CUTOFF_Q);
-  init_butterworth_2_low_pass(&rates_filt_so[1], tau, sample_time, 0.0);
-  tau = 1.0 / (2.0 * M_PI * STABILIZATION_INDI_FILT_CUTOFF_R);
-  init_butterworth_2_low_pass(&rates_filt_so[2], tau, sample_time, 0.0);
-#else
-  // Init rate filter for feedback
-  float time_constants[3] = {1.0 / (2 * M_PI * STABILIZATION_INDI_FILT_CUTOFF_P), 1.0 / (2 * M_PI * STABILIZATION_INDI_FILT_CUTOFF_Q), 1.0 / (2 * M_PI * STABILIZATION_INDI_FILT_CUTOFF_R)};
-
-  init_first_order_low_pass(&rates_filt_fo[0], time_constants[0], sample_time, stateGetBodyRates_f()->p);
-  init_first_order_low_pass(&rates_filt_fo[1], time_constants[1], sample_time, stateGetBodyRates_f()->q);
-  init_first_order_low_pass(&rates_filt_fo[2], time_constants[2], sample_time, stateGetBodyRates_f()->r);
-#endif
+  // Rate filters for feedback
+  init_rate_filter(0, stabilization_indi_filt_cutoff.p, stateGetBodyRates_f()->p);
+  init_rate_filter(1, stabilization_indi_filt_cutoff.q, stateGetBodyRates_f()->q);
+  init_rate_filter(2, stabilization_indi_filt_cutoff.r, stateGetBodyRates_f()->r);
 }
 
 static struct FloatRates filter_rates(struct FloatRates *rates)
