@@ -43,6 +43,9 @@ static bool invensense2_register_read(struct invensense2_t *inv, uint16_t bank_r
 static bool invensense2_select_bank(struct invensense2_t *inv, uint8_t bank);
 static bool invensense2_config(struct invensense2_t *inv);
 
+/* Configuration index of the FIFO reset (also used to recover from a full FIFO) */
+#define INVENSENSE2_CONFIG_FIFO_RESET 8
+
 /* Default gyro scalings */
 static const struct FloatRates invensense2_gyro_scale_f[5] = {
   {0.545415, 0.545415, 0.545415}, // 250DPS: RATE_BFP_OF_REAL(radians(250)/(2**15))
@@ -202,6 +205,15 @@ void invensense2_event(struct invensense2_t *inv) {
         // We read an incorrect length (try again)
         if(fifo_bytes > 4096) {
           invensense2_register_read(inv, INV2REG_FIFO_COUNTH, 2);
+          return;
+        }
+
+        // FIFO full (snapshot mode): samples are lost and, as 512 bytes is not a multiple of the
+        // 14 bytes record, a partial record would shift all following ones. Reset the FIFO.
+        if(fifo_bytes > INVENSENSE2_FIFO_SIZE - INVENSENSE2_SAMPLE_SIZE) {
+          inv->timer = 0;
+          inv->config_idx = INVENSENSE2_CONFIG_FIFO_RESET;
+          inv->status = INVENSENSE2_CONFIG;
           return;
         }
 
@@ -530,7 +542,7 @@ static bool invensense2_config(struct invensense2_t *inv) {
       if(invensense2_register_write(inv, INV2REG_GYRO_SMPLRT_DIV, 0))
         inv->config_idx++;
       break;
-    case 8:
+    case INVENSENSE2_CONFIG_FIFO_RESET:
       /* FIFO reset 1 */
       if(invensense2_register_write(inv, INV2REG_FIFO_RST, 0x0F))
         inv->config_idx++;

@@ -36,6 +36,7 @@
 // Hold 22 measurements and 3 for the register address and length
 #define INVENSENSE2_SAMPLE_CNT    22
 #define INVENSENSE2_SAMPLE_SIZE   14
+#define INVENSENSE2_FIFO_SIZE     512  ///< FIFO size of the ICM20649/ICM20948 in bytes
 #define INVENSENSE2_BUFFER_SIZE   ((INVENSENSE2_SAMPLE_SIZE*INVENSENSE2_SAMPLE_CNT) + 3)
 
 /* Invensense v2 SPI peripheral */
