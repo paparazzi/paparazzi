@@ -28,6 +28,7 @@
 #include "modules/energy/electrical.h"
 #include "modules/core/abi.h"
 #include "modules/actuators/actuators.h"
+#include "generated/modules.h"
 #include <math.h>
 
 
@@ -38,9 +39,14 @@
 #include "uavcan.equipment.actuator.ArrayCommand.h"
 #include "uavcan.equipment.device.Temperature.h"
 
-/* By default enable the usage of the current sensing in the ESC telemetry */
+/* By default use the current sensing of the ESC telemetry as total current,
+ * unless power_uavcan already sets it from the battery or circuit status */
 #ifndef UAVCAN_ACTUATORS_USE_CURRENT
+#ifdef MODULE_POWER_UAVCAN_ID
+#define UAVCAN_ACTUATORS_USE_CURRENT FALSE
+#else
 #define UAVCAN_ACTUATORS_USE_CURRENT TRUE
+#endif
 #endif
 
 #define UNITLESS    UAVCAN_EQUIPMENT_ACTUATOR_COMMAND_COMMAND_TYPE_UNITLESS
