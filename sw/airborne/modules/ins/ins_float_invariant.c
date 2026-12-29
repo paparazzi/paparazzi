@@ -137,7 +137,7 @@ bool log_started = false;
 struct InsFloatInv ins_float_inv;
 
 /* earth gravity model */
-static const struct FloatVect3 A = { 0.f, 0.f, 9.81f };
+static const struct FloatVect3 A = { 0.f, 0.f, (float)PPRZ_ISA_GRAVITY };
 
 /* earth magnetic model */
 //static const struct FloatVect3 B = { (float)(INS_H_X), (float)(INS_H_Y), (float)(INS_H_Z) };

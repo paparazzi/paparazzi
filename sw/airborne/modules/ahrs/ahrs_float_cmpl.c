@@ -28,6 +28,7 @@
  */
 
 #include "modules/ahrs/ahrs_float_cmpl.h"
+#include "math/pprz_isa.h"
 #include "modules/ahrs/ahrs_float_utils.h"
 #include "math/pprz_algebra_float.h"
 #include "math/pprz_algebra_int.h"
@@ -236,7 +237,7 @@ void ahrs_fc_update_accel(struct FloatVect3 *accel, float dt)
      * <0.66G = 0, 1G = 1.0, >1.33G = 0
      */
 
-    const float g_meas_norm = float_vect3_norm(&filtered_gravity_measurement) / 9.81;
+    const float g_meas_norm = float_vect3_norm(&filtered_gravity_measurement) / PPRZ_ISA_GRAVITY;
     ahrs_fc.weight = 1.0 - ahrs_fc.gravity_heuristic_factor * fabs(1.0 - g_meas_norm) / 10.0;
     Bound(ahrs_fc.weight, 0.15, 1.0);
   } else {
@@ -248,7 +249,7 @@ void ahrs_fc_update_accel(struct FloatVect3 *accel, float dt)
    * with ahrs_fc.accel_cnt beeing the number of propagations since last update
    */
   const float gravity_rate_update_gain = -2 * ahrs_fc.accel_zeta * ahrs_fc.accel_omega *
-                                         ahrs_fc.weight * ahrs_fc.accel_cnt / 9.81;
+                                         ahrs_fc.weight * ahrs_fc.accel_cnt / PPRZ_ISA_GRAVITY;
   RATES_ADD_SCALED_VECT(ahrs_fc.rate_correction, residual, gravity_rate_update_gain);
 
   // reset accel propagation counter
@@ -259,7 +260,7 @@ void ahrs_fc_update_accel(struct FloatVect3 *accel, float dt)
    * Ki = (omega*weight)^2 * dt
    */
   const float gravity_bias_update_gain = ahrs_fc.accel_omega * ahrs_fc.accel_omega *
-                                         ahrs_fc.weight * ahrs_fc.weight * dt / 9.81;
+                                         ahrs_fc.weight * ahrs_fc.weight * dt / PPRZ_ISA_GRAVITY;
   RATES_ADD_SCALED_VECT(ahrs_fc.gyro_bias, residual, gravity_bias_update_gain);
 
   /* FIXME: saturate bias */

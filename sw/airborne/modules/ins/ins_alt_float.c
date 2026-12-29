@@ -377,7 +377,7 @@ static void accel_cb(uint8_t sender_id __attribute__((unused)),
   stateSetAccelBody_i(MODULE_INS_ALT_FLOAT_ID, accel);
   struct Int32RMat *ned_to_body_rmat = stateGetNedToBodyRMat_i();
   int32_rmat_transp_vmult(&accel_ned, ned_to_body_rmat, accel);
-  accel_ned.z += ACCEL_BFP_OF_REAL(9.81);
+  accel_ned.z += ACCEL_BFP_OF_REAL(PPRZ_ISA_GRAVITY);
   struct NedCoor_i accel_coord;
   VECT3_COPY(accel_coord, accel_ned);
   stateSetAccelNed_i(MODULE_INS_ALT_FLOAT_ID, &accel_coord);

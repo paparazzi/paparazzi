@@ -24,6 +24,7 @@
  */
 
 #include "firmwares/rotorcraft/guidance/guidance_indi.h"
+#include "math/pprz_isa.h"
 #include "filters/low_pass_filter.h"
 #include "state.h"
 #include "autopilot.h"
@@ -43,7 +44,7 @@ static void guidance_indi_calcG_yxz(float Gmat[3][3], struct FloatEulers euler_y
   float stheta = sinf(euler_yxz.theta);
   float ctheta = cosf(euler_yxz.theta);
   // minus gravity is a guesstimate of the thrust force, thrust measurement would be better
-  float T = -9.81f;
+  float T = -(float)PPRZ_ISA_GRAVITY;
 
   Gmat[0][0] = ctheta * cphi * T;
   Gmat[1][0] = 0;

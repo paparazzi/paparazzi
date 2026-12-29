@@ -78,6 +78,7 @@
 //====================================================================================================================================
 /* Include necessary header files */
 #include "firmwares/rotorcraft/oneloop/oneloop_andi.h"
+#include "math/pprz_isa.h"
 #include "math/pprz_algebra_float.h"
 #include "state.h"
 #include "generated/airframe.h"
@@ -131,7 +132,7 @@ static void oneloop_andi_constant_eff(void);
 
 struct OneloopGeneral oneloop_andi;                                         // Define general struct of the Oneloop ANDI controller   
 static float          dt_1l = 1./PERIODIC_FREQUENCY;                        // Time step of the oneloop controller [s]   
-static float          g = 9.81;                                             // [m/s^2] Gravitational Acceleration
+static float          g = PPRZ_ISA_GRAVITY;                                             // [m/s^2] Gravitational Acceleration
 //====================================================================================================================================
 // FILTERING VARIABLES 
 //====================================================================================================================================
@@ -794,10 +795,10 @@ static void Pos_PID(float x_des[3], float x[3],float x_dot[3], float k_P, float 
         temp_I_error[i] = k_I * integral[i];
         a[i] = k_P * err+ k_I * integral[i]+ k_D * derivative;
     }
-    vect_bound_nd(a,0.5*9.81,3);
+    vect_bound_nd(a,0.5*PPRZ_ISA_GRAVITY,3);
 }
 static void shape_vector(float a[3]){
-  a[2] += -9.81;
+  a[2] += -PPRZ_ISA_GRAVITY;
   vect_bound_nd(a,1.0,3);
 }
 static void eul_of_acc(float a[3], float psi){
@@ -2385,7 +2386,7 @@ static void oneloop_andi_constant_eff(void)
   float sphi = sinf(eul->phi), cphi = cosf(eul->phi);
   float stheta = sinf(eul->theta), ctheta = cosf(eul->theta);
   float spsi = sinf(eul->psi), cpsi = cosf(eul->psi);
-  float T = 9.81f; // hover thrust specific force
+  float T = (float)PPRZ_ISA_GRAVITY; // hover thrust specific force
   int i;
   for (i = 0; i < ANDI_NUM_ACT; i++) {
     float gz = g1_thrust[i] / ANDI_G_SCALING;

@@ -32,6 +32,7 @@
  */
 
 #include "modules/ins/vf_extended_float.h"
+#include "math/pprz_isa.h"
 #include "generated/airframe.h"
 #include "std.h"
 
@@ -181,7 +182,7 @@ void vff_init(float init_z, float init_zdot, float init_accel_bias, float init_o
 void vff_propagate(float accel, float dt)
 {
   /* update state */
-  vff.zdotdot = accel + 9.81f - vff.bias;
+  vff.zdotdot = accel + (float)PPRZ_ISA_GRAVITY - vff.bias;
   vff.z += (vff.zdot + vff.zdotdot * dt / 2.f) * dt;
   vff.zdot += vff.zdotdot * dt;
 

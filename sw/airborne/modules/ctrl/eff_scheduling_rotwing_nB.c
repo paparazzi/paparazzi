@@ -24,6 +24,7 @@
  */
 
 #include "modules/ctrl/eff_scheduling_rotwing_nB.h"
+#include "math/pprz_isa.h"
 #include "generated/airframe.h"
 #include "state.h"
 #include "modules/actuators/actuators.h"
@@ -525,7 +526,7 @@ void calc_all_thrust_curve(void){
   //float T_mR = calc_thrust_curve(ROTWING_EFF_SCHED_MR_k1, ROTWING_EFF_SCHED_MR_k2, ROTWING_EFF_SCHED_MR_k3, actuator_state_1l[COMMAND_MOTOR_RIGHT]);
   //float T_mB = calc_thrust_curve(ROTWING_EFF_SCHED_MB_k1, ROTWING_EFF_SCHED_MB_k2, ROTWING_EFF_SCHED_MB_k3, actuator_state_1l[COMMAND_MOTOR_BACK]);
   //float T_mL = calc_thrust_curve(ROTWING_EFF_SCHED_ML_k1, ROTWING_EFF_SCHED_ML_k2, ROTWING_EFF_SCHED_ML_k3, actuator_state_1l[COMMAND_MOTOR_LEFT]);
-  RW.T = RW.m*9.81/(RW.att.cphi * RW.att.ctheta);//T_mF + T_mR + T_mB + T_mL;
+  RW.T = RW.m*PPRZ_ISA_GRAVITY/(RW.att.cphi * RW.att.ctheta);//T_mF + T_mR + T_mB + T_mL;
   Bound(RW.T, 30.0, 180.0);
 }
 
