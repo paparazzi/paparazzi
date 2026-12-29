@@ -305,10 +305,10 @@ void spektrum_event(void)
 
     // Find the first satellite that has a valid packet
     for (uint8_t i = 0; i < SPEKTRUM_SATELLITES_NB; i++) {
-      if (i < sat_id) {
-        sat_id = i;
-      }
       if (spektrum.satellites[i].valid) {
+        if (sat_id == SPEKTRUM_SATELLITES_NB) {
+          sat_id = i;
+        }
         spektrum.satellites[i].valid = false;
       }
     }
