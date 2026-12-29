@@ -602,11 +602,11 @@ struct UtmCoor_f utm_float_from_gps(struct GpsState *gps_s, uint8_t zone)
     utm_of_lla_i(&utm_i, &gps_s->lla_pos);
     UTM_FLOAT_OF_BFP(utm, utm_i);
 
-    /* set utm.alt in hsml */
+    /* set utm.alt in hmsl (ellipsoid height minus geoid separation without HMSL) */
     if (bit_is_set(gps_s->valid_fields, GPS_VALID_HMSL_BIT)) {
       utm.alt = gps_s->hmsl / 1000.;
     } else {
-      utm.alt = wgs84_ellipsoid_to_geoid_i(gps_s->lla_pos.lat, gps_s->lla_pos.lon) / 1000.;
+      utm.alt = (gps_s->lla_pos.alt - wgs84_ellipsoid_to_geoid_i(gps_s->lla_pos.lat, gps_s->lla_pos.lon)) / 1000.;
     }
   }
 
@@ -624,11 +624,11 @@ struct UtmCoor_i utm_int_from_gps(struct GpsState *gps_s, uint8_t zone)
     /* Recompute UTM coordinates in zone */
     utm_of_lla_i(&utm, &gps_s->lla_pos);
 
-    /* set utm.alt in hsml */
+    /* set utm.alt in hmsl (ellipsoid height minus geoid separation without HMSL) */
     if (bit_is_set(gps_s->valid_fields, GPS_VALID_HMSL_BIT)) {
       utm.alt = gps_s->hmsl;
     } else {
-      utm.alt = wgs84_ellipsoid_to_geoid_i(gps_s->lla_pos.lat, gps_s->lla_pos.lon);
+      utm.alt = gps_s->lla_pos.alt - wgs84_ellipsoid_to_geoid_i(gps_s->lla_pos.lat, gps_s->lla_pos.lon);
     }
   }
 

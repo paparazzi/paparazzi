@@ -35,9 +35,14 @@
 #include "pprzlink/pprzlink_device.h"
 #include "mcu_periph/uart.h"
 
-//Invert bytes
-#define Invert2Bytes(x) ((x>>8) | (x<<8))
-#define Invert4Bytes(x) ((x>>24) | ((x<<8) & 0x00FF0000) | ((x>>8) & 0x0000FF00) | (x<<24))
+// SiRF binary fields are big-endian
+static inline uint16_t sirf_u16(uint16_t x) { return (uint16_t)((x >> 8) | (x << 8)); }
+static inline int16_t sirf_i16(int16_t x) { return (int16_t)sirf_u16((uint16_t)x); }
+static inline uint32_t sirf_u32(uint32_t x)
+{
+  return (x >> 24) | ((x >> 8) & 0x0000FF00) | ((x << 8) & 0x00FF0000) | (x << 24);
+}
+static inline int32_t sirf_i32(int32_t x) { return (int32_t)sirf_u32((uint32_t)x); }
 
 /** Message ID 2 from GPS. Total payload length should be 41 bytes. */
 struct sirf_msg_2 {
@@ -198,29 +203,31 @@ void sirf_parse_41(void)
 {
   struct sirf_msg_41 *p = (struct sirf_msg_41 *)&gps_sirf.msg_buf[4];
 
-  gps_sirf.state.tow = Invert4Bytes(p->tow);
-  gps_sirf.state.hmsl = Invert4Bytes(p->alt_msl) * 10;
+  gps_sirf.state.tow = sirf_u32(p->tow);
+  gps_sirf.state.hmsl = sirf_i32(p->alt_msl) * 10;
   SetBit(gps_sirf.state.valid_fields, GPS_VALID_HMSL_BIT);
   gps_sirf.state.num_sv = p->num_sat;
   gps_sirf.state.nb_channels = p ->num_sat;
 
   /* read latitude, longitude and altitude from packet */
-  gps_sirf.state.lla_pos.lat = Invert4Bytes(p->latitude);
-  gps_sirf.state.lla_pos.lon = Invert4Bytes(p->longitude);
-  gps_sirf.state.lla_pos.alt = Invert4Bytes(p->alt_ellipsoid) * 10;
+  gps_sirf.state.lla_pos.lat = sirf_i32(p->latitude);
+  gps_sirf.state.lla_pos.lon = sirf_i32(p->longitude);
+  gps_sirf.state.lla_pos.alt = sirf_i32(p->alt_ellipsoid) * 10;
   SetBit(gps_sirf.state.valid_fields, GPS_VALID_POS_LLA_BIT);
 
-  gps_sirf.state.sacc = (Invert2Bytes(p->ehve) >> 16);
-  gps_sirf.state.course = RadOfDeg(Invert2Bytes(p->cog)) * pow(10, 5);
+  gps_sirf.state.sacc = sirf_u16(p->ehve);
+  gps_sirf.state.course = RadOfDeg(sirf_u16(p->cog)) * 1e5;
   SetBit(gps_sirf.state.valid_fields, GPS_VALID_COURSE_BIT);
-  gps_sirf.state.gspeed = RadOfDeg(Invert2Bytes(p->sog)) * pow(10, 5);
-  gps_sirf.state.cacc = RadOfDeg(Invert2Bytes(p->heading_err)) * pow(10, 5);
-  gps_sirf.state.pacc = Invert4Bytes(p->ehpe);
+  gps_sirf.state.gspeed = sirf_u16(p->sog); // cm/s
+  gps_sirf.state.cacc = RadOfDeg(sirf_u16(p->heading_err)) * 1e5;
+  gps_sirf.state.pacc = sirf_u32(p->ehpe);
   gps_sirf.state.pdop = p->hdop * 20;
 
-  if ((p->nav_type >> 8 & 0x7) >= 0x4) {
+  // nav_type bits 0-2: 0 no fix, 1-3 KF solution with 1-3 SVs, 4 KF with 4+ SVs, 5 2D LSQ, 6 3D LSQ, 7 dead reckoning
+  uint8_t nav_type = sirf_u16(p->nav_type) & 0x7;
+  if (nav_type == 4 || nav_type == 6) {
     gps_sirf.state.fix = GPS_FIX_3D;
-  } else if ((p->nav_type >> 8 & 0x7) >= 0x1) {
+  } else if (nav_type == 3 || nav_type == 5) {
     gps_sirf.state.fix = GPS_FIX_2D;
   } else {
     gps_sirf.state.fix = GPS_FIX_NONE;
@@ -233,16 +240,16 @@ void sirf_parse_2(void)
 {
   struct sirf_msg_2 *p = (struct sirf_msg_2 *)&gps_sirf.msg_buf[4];
 
-  gps_sirf.state.week = Invert2Bytes(p->week);
+  gps_sirf.state.week = sirf_u16(p->week);
 
-  gps_sirf.state.ecef_pos.x = Invert4Bytes(p->x_pos) * 100;
-  gps_sirf.state.ecef_pos.y = Invert4Bytes(p->y_pos) * 100;
-  gps_sirf.state.ecef_pos.z = Invert4Bytes(p->z_pos) * 100;
+  gps_sirf.state.ecef_pos.x = sirf_i32(p->x_pos) * 100;
+  gps_sirf.state.ecef_pos.y = sirf_i32(p->y_pos) * 100;
+  gps_sirf.state.ecef_pos.z = sirf_i32(p->z_pos) * 100;
   SetBit(gps_sirf.state.valid_fields, GPS_VALID_POS_ECEF_BIT);
 
-  gps_sirf.state.ecef_vel.x = (Invert2Bytes(p->vx) >> 16) * 100 / 8;
-  gps_sirf.state.ecef_vel.y = (Invert2Bytes(p->vy) >> 16) * 100 / 8;
-  gps_sirf.state.ecef_vel.z = (Invert2Bytes(p->vz) >> 16) * 100 / 8;
+  gps_sirf.state.ecef_vel.x = sirf_i16(p->vx) * 100 / 8;
+  gps_sirf.state.ecef_vel.y = sirf_i16(p->vy) * 100 / 8;
+  gps_sirf.state.ecef_vel.z = sirf_i16(p->vz) * 100 / 8;
   SetBit(gps_sirf.state.valid_fields, GPS_VALID_VEL_ECEF_BIT);
 
   if (gps_sirf.state.fix == GPS_FIX_3D) {

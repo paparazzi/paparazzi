@@ -206,14 +206,18 @@ static void gps_ubx_parse_nav_pvt(struct GpsUbx *gubx)
   uint8_t gnssFixOK         = bit_is_set(flags, 0);
   uint8_t diffSoln          = bit_is_set(flags, 1);
   uint8_t carrSoln          = (flags & 0xC0) >> 6;
-  if (diffSoln && carrSoln == 2) {
-    gubx->state.fix = GPS_FIX_RTK;
-  } else if(diffSoln && carrSoln == 1) {
-    gubx->state.fix = GPS_FIX_DGPS;
-  } else if(gnssFixOK) {
-    gubx->state.fix = GPS_FIX_3D;
-  } else {
+  // fixType: 0 no fix, 1 dead reckoning only, 2 2D, 3 3D, 4 GNSS + dead reckoning, 5 time only
+  uint8_t fixType           = UBX_NAV_PVT_fixType(gubx->msg_buf);
+  if (!gnssFixOK || (fixType != 2 && fixType != 3 && fixType != 4)) {
     gubx->state.fix = GPS_FIX_NONE;
+  } else if (fixType == 2) {
+    gubx->state.fix = GPS_FIX_2D;
+  } else if (diffSoln && carrSoln == 2) {
+    gubx->state.fix = GPS_FIX_RTK;
+  } else if (diffSoln && carrSoln == 1) {
+    gubx->state.fix = GPS_FIX_DGPS;
+  } else {
+    gubx->state.fix = GPS_FIX_3D;
   }
 
   // Copy time information
@@ -458,11 +462,52 @@ static bool gps_ubx_heading_baseline_ok(double distance)
   return fabs(distance - GPS_UBX_HEADING_BASELINE) <= GPS_UBX_HEADING_BASELINE_TOL;
 }
 
+#if USE_GPS_UBX_RTCM
+/* NAV-RELPOSNED version 0 (M8P) is 40 bytes: the high precision parts follow relPosD and it has no
+ * length or heading (u-blox M8 interface description, UBX-NAV-RELPOSNED) */
+#define UBX_NAV_RELPOSNED_V0_relPosHPN(_p) ((int8_t)(_p)[20])
+#define UBX_NAV_RELPOSNED_V0_relPosHPE(_p) ((int8_t)(_p)[21])
+#define UBX_NAV_RELPOSNED_V0_relPosHPD(_p) ((int8_t)(_p)[22])
+#define UBX_NAV_RELPOSNED_V0_U4(_p, _o) ((uint32_t)(_p)[_o] | (uint32_t)(_p)[(_o) + 1] << 8 | \
+                                        (uint32_t)(_p)[(_o) + 2] << 16 | (uint32_t)(_p)[(_o) + 3] << 24)
+#define UBX_NAV_RELPOSNED_V0_accN(_p) UBX_NAV_RELPOSNED_V0_U4(_p, 24)
+#define UBX_NAV_RELPOSNED_V0_accE(_p) UBX_NAV_RELPOSNED_V0_U4(_p, 28)
+#define UBX_NAV_RELPOSNED_V0_accD(_p) UBX_NAV_RELPOSNED_V0_U4(_p, 32)
+#define UBX_NAV_RELPOSNED_V0_flags(_p) UBX_NAV_RELPOSNED_V0_U4(_p, 36)
+
+static void gps_ubx_parse_nav_relposned_v0(struct GpsUbx *gubx)
+{
+  uint8_t *buf = gubx->msg_buf;
+  uint32_t flags = UBX_NAV_RELPOSNED_V0_flags(buf);
+  if (!((flags >> 2) & 0x1)) { // relPosValid
+    return;
+  }
+
+  struct RelPosNED relpos = {0};
+  relpos.reference_id = UBX_NAV_RELPOSNED_refStationId(buf);
+  relpos.tow = UBX_NAV_RELPOSNED_iTOW(buf);
+  relpos.pos.x = UBX_NAV_RELPOSNED_relPosN(buf) * 1e-2 + UBX_NAV_RELPOSNED_V0_relPosHPN(buf) * 1e-4;
+  relpos.pos.y = UBX_NAV_RELPOSNED_relPosE(buf) * 1e-2 + UBX_NAV_RELPOSNED_V0_relPosHPE(buf) * 1e-4;
+  relpos.pos.z = UBX_NAV_RELPOSNED_relPosD(buf) * 1e-2 + UBX_NAV_RELPOSNED_V0_relPosHPD(buf) * 1e-4;
+  relpos.distance = sqrt(relpos.pos.x * relpos.pos.x + relpos.pos.y * relpos.pos.y + relpos.pos.z * relpos.pos.z);
+  relpos.pos_acc.x = UBX_NAV_RELPOSNED_V0_accN(buf) * 1e-4;
+  relpos.pos_acc.y = UBX_NAV_RELPOSNED_V0_accE(buf) * 1e-4;
+  relpos.pos_acc.z = UBX_NAV_RELPOSNED_V0_accD(buf) * 1e-4;
+  relpos.distance_acc = NAN;
+  relpos.heading = NAN;
+  relpos.heading_acc = NAN;
+
+  AbiSendMsgRELPOS(gubx->state.comp_id, get_sys_time_usec(), &relpos);
+}
+#endif
+
 static void gps_ubx_parse_nav_relposned(struct GpsUbx *gubx)
 {
 #if USE_GPS_UBX_RTCM
   uint8_t version = UBX_NAV_RELPOSNED_version(gubx->msg_buf);
-  if (version <= NAV_RELPOSNED_VERSION) {
+  if (version == 0) {
+    gps_ubx_parse_nav_relposned_v0(gubx);
+  } else if (version == NAV_RELPOSNED_VERSION) {
     uint32_t flags             = UBX_NAV_RELPOSNED_flags(gubx->msg_buf);
     uint8_t gnssFixOK          = (flags >> 0) & 0x1;
     uint8_t diffSoln           = (flags >> 1) & 0x1;

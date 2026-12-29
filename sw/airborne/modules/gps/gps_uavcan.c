@@ -25,6 +25,7 @@
  */
 
 #include "modules/gps/gps_uavcan.h"
+#include "modules/gps/gps_uavcan_time.h"
 #include "uavcan/uavcan.h"
 #include "core/abi.h"
 #include "uavcan.equipment.gnss.Fix2.h"
@@ -33,10 +34,6 @@
 #include "math/pprz_geodetic_float.h"
 #include "math/pprz_geodetic_double.h"
 #include "std.h"
-
-
-
-#define SECS_IN_WEEK (7*24*3600000)
 
 static uavcan_event gps_uavcan_ev;
 
@@ -167,29 +164,8 @@ static void gps_uavcan_cb(struct uavcan_iface_t *iface __attribute__((unused)), 
   // number of sat in fix
   state.num_sv = msg.sats_used;
 
-  // GPS week
-  // GPS time of week in ms
-  const uint32_t unixToGpsEpoch = 315964800;  // Unix timestamp of the GPS epoch 1980-01-06 00:00:00 UTC
-  uint64_t gnss_ts_msec = msg.gnss_timestamp.usec / 1000 - unixToGpsEpoch*1000;
-  switch (msg.gnss_time_standard)
-  {
-  case UAVCAN_EQUIPMENT_GNSS_FIX2_GNSS_TIME_STANDARD_NONE:
-    break;
-  case UAVCAN_EQUIPMENT_GNSS_FIX2_GNSS_TIME_STANDARD_TAI:
-    gnss_ts_msec -= 19000;
-    break;
-  case UAVCAN_EQUIPMENT_GNSS_FIX2_GNSS_TIME_STANDARD_UTC:
-    gnss_ts_msec += (msg.num_leap_seconds*1000 - 9000);
-    break;
-  case UAVCAN_EQUIPMENT_GNSS_FIX2_GNSS_TIME_STANDARD_GPS:
-    // good
-    break;
-  default:
-    break;
-  }
-  
-  state.week = gnss_ts_msec / SECS_IN_WEEK;
-  state.tow = (gnss_ts_msec % SECS_IN_WEEK);
+  // GPS week and time of week in ms (0 when the time is unknown)
+  gps_uavcan_week_tow(msg.gnss_timestamp.usec, msg.gnss_time_standard, msg.num_leap_seconds, &state.week, &state.tow);
   
   
   // Number of scanned satellites
