@@ -30,11 +30,12 @@
 #include "tap.h"
 #include "math/pprz_algebra_int.h"
 #include "math/pprz_algebra_float.h"
+#include "math/pprz_isa.h"
 
 int main()
 {
   note("running algebra math tests");
-   plan(6); // number of tests in this file to run
+  plan(10); // number of tests in this file to run
 
   /* test int32_vect2_normalize */
   struct Int32Vect2 v = {2300, -4200};
@@ -75,6 +76,16 @@ int main()
 
   uint32_t sqrt_12345 = int32_sqrt(12345);
   ok(sqrt_12345 >= 111 && sqrt_12345 <= 112, "int32_sqrt(12345) == %d (expected approx 111)", sqrt_12345);
+
+  note("running ISA temperature conversion tests");
+  ok(fabsf(CelsiusOfKelvin(273.15f)) < 1e-4f, "273.15 K is 0 deg C");
+  ok(fabsf(KelvinOfCelsius(0.0f) - 273.15f) < 1e-4f, "0 deg C is 273.15 K");
+
+  const bool use_isa = true;
+  ok(fabsf(CelsiusOfKelvin(use_isa ? 288.15f : 273.15f) - 15.0f) < 1e-4f,
+     "CelsiusOfKelvin converts the result of a conditional expression");
+  ok(fabsf(KelvinOfCelsius(use_isa ? 15.0f : 0.0f) - 288.15f) < 1e-4f,
+     "KelvinOfCelsius converts the result of a conditional expression");
 
   done_testing();
 }
