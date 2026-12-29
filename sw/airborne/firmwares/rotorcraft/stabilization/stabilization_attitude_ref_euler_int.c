@@ -25,6 +25,7 @@
  */
 
 #include "firmwares/rotorcraft/stabilization/stabilization_attitude_ref_euler_int.h"
+#include "firmwares/rotorcraft/stabilization/attitude_ref_saturate_naive.h"
 #include "generated/airframe.h"
 
 
@@ -135,4 +136,7 @@ void attitude_ref_euler_int_update(struct AttRefEulerInt *ref, struct Int32Euler
   RATES_BOUND_BOX(ref->accel, MIN_ACCEL, MAX_ACCEL);
 
   /* saturate speed and trim accel accordingly */
+  SATURATE_SPEED_TRIM_ACCEL(ref->rate.p, ref->accel.p, REF_RATE_MAX_P);
+  SATURATE_SPEED_TRIM_ACCEL(ref->rate.q, ref->accel.q, REF_RATE_MAX_Q);
+  SATURATE_SPEED_TRIM_ACCEL(ref->rate.r, ref->accel.r, REF_RATE_MAX_R);
 }

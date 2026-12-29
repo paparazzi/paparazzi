@@ -23,6 +23,7 @@
  *
  * Attitude reference models of the rotorcraft stabilization:
  * - euler float: the q and r damping must use omega.q / omega.r
+ * - euler int: the reference rate must stay within STABILIZATION_ATTITUDE_REF_MAX_P
  */
 
 #include <stdio.h>
@@ -30,6 +31,7 @@
 #include "tap.h"
 #include "generated/airframe.h"
 #include "firmwares/rotorcraft/stabilization/stabilization_attitude_ref_euler_float.h"
+#include "firmwares/rotorcraft/stabilization/stabilization_attitude_ref_euler_int.h"
 
 /** 90 % rise time of the ideal second order model for a step of size step */
 static float ideal_rise_time(float omega, float zeta, float step, float dt)
@@ -65,9 +67,26 @@ static void test_euler_float(void)
   ok(fabsf(t90 - t90i) < 0.05f, "euler float ref: pitch damping uses omega.q");
 }
 
+static void test_euler_int(void)
+{
+  /* roll step 1 rad with REF_MAX_P = 3 rad/s */
+  struct AttRefEulerInt ref;
+  attitude_ref_euler_int_init(&ref);
+  struct Int32Eulers sp = { ANGLE_BFP_OF_REAL(1.0f), 0, 0 };
+  float pmax = 0;
+  for (int k = 0; k < 512 * 3; k++) {
+    attitude_ref_euler_int_update(&ref, &sp);
+    float p = ref.rate.p / (float)(1 << REF_RATE_FRAC);
+    if (p > pmax) { pmax = p; }
+  }
+  note("euler_int: roll step 1 rad, REF_MAX_P = 3 rad/s: peak ref rate %.2f rad/s", pmax);
+  ok(pmax < 3.05f, "euler int ref: reference rate saturated at REF_MAX_P");
+}
+
 int main(void)
 {
-  plan(1);
+  plan(2);
   test_euler_float();
+  test_euler_int();
   done_testing();
 }
