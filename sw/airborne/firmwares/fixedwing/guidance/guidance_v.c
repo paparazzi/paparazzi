@@ -376,7 +376,7 @@ void v_ctl_landing_loop(void)
         + land_alt_i_err * v_ctl_landing_throttle_igain;
     Bound(v_ctl_throttle_setpoint, 0, v_ctl_landing_throttle_max * MAX_PPRZ);  // cut off throttle cmd at specified MAX
 
-    land_alt_i_err += land_alt_err / CONTROL_FREQUENCY;  // integrator land_alt_err, divide by control frequency
+    land_alt_i_err += land_alt_err / V_CTL_CLIMB_LOOP_FREQUENCY;  // integrator land_alt_err, divide by loop frequency
     BoundAbs(land_alt_i_err, 50);  // integrator sat limits
 
     // set pitch based on ground speed error
@@ -384,7 +384,7 @@ void v_ctl_landing_loop(void)
         + land_speed_i_err * v_ctl_landing_pitch_igain / 1000;  // 1000 is a multiplier to get more reasonable gains for ctl_basic
     Bound(nav_pitch, -v_ctl_landing_pitch_limits, v_ctl_landing_pitch_limits);  //max pitch authority for landing
 
-    land_speed_i_err += land_speed_err / CONTROL_FREQUENCY;  // integrator land_speed_err, divide by control frequency
+    land_speed_i_err += land_speed_err / V_CTL_CLIMB_LOOP_FREQUENCY;  // integrator land_speed_err, divide by loop frequency
     BoundAbs(land_speed_i_err, .2);  // integrator sat limits
 
     // update kill_alt until final kill throttle is initiated - allows for mode switch to first part of if statement above
@@ -541,14 +541,14 @@ inline static void v_ctl_climb_auto_pitch_loop(void)
 #endif
 
 #ifdef V_CTL_THROTTLE_SLEW_LIMITER
-#define V_CTL_THROTTLE_SLEW (1./CONTROL_FREQUENCY/(V_CTL_THROTTLE_SLEW_LIMITER))
+#define V_CTL_THROTTLE_SLEW (1./V_CTL_CLIMB_LOOP_FREQUENCY/(V_CTL_THROTTLE_SLEW_LIMITER))
 #endif
 
 #ifndef V_CTL_THROTTLE_SLEW
 #define V_CTL_THROTTLE_SLEW 1.
 #endif
 /** \brief Computes slewed throttle from throttle setpoint
-    called at 20Hz
+    called at V_CTL_CLIMB_LOOP_FREQUENCY
  */
 void v_ctl_throttle_slew(void)
 {

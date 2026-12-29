@@ -275,7 +275,7 @@ void v_ctl_init(void)
   AbiBindMsgIMU_ACCEL(V_CTL_ENERGY_IMU_ID, &accel_ev, accel_cb);
 }
 
-static const float dt_attidude = 1.0 / ((float)CONTROL_FREQUENCY);
+static const float dt_attidude = 1.0 / ((float)V_CTL_CLIMB_LOOP_FREQUENCY);
 static const float dt_navigation = 1.0 / ((float)NAVIGATION_FREQUENCY);
 
 /**
@@ -425,14 +425,14 @@ void v_ctl_climb_loop(void)
 
 
 #ifdef V_CTL_THROTTLE_SLEW_LIMITER
-#define V_CTL_THROTTLE_SLEW (1./CONTROL_FREQUENCY/(V_CTL_THROTTLE_SLEW_LIMITER))
+#define V_CTL_THROTTLE_SLEW (1./V_CTL_CLIMB_LOOP_FREQUENCY/(V_CTL_THROTTLE_SLEW_LIMITER))
 #endif
 
 #ifndef V_CTL_THROTTLE_SLEW
 #define V_CTL_THROTTLE_SLEW 1.
 #endif
 /** \brief Computes slewed throttle from throttle setpoint
-    called at 20Hz
+    called at V_CTL_CLIMB_LOOP_FREQUENCY
  */
 void v_ctl_throttle_slew(void)
 {

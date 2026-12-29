@@ -84,6 +84,17 @@ int64_t gv_z_ref;
 #define GV_REF_INV_THAU_FRAC 16
 #define GV_REF_INV_THAU  BFP_OF_REAL((1./0.25), GV_REF_INV_THAU_FRAC)
 
+/* integration step scale: GV_FREQ / GUIDANCE_V_REF_FREQ (exactly 1 at 512 Hz) */
+#define GV_DT_SCALE_FRAC 16
+#define GV_DT_SCALE ((int64_t)BFP_OF_REAL((double)GV_FREQ / (double)(GUIDANCE_V_REF_FREQ), GV_DT_SCALE_FRAC))
+
+/** integrate the reference over one update period */
+static inline void gv_integrate_ref(void)
+{
+  gv_z_ref  += ((int64_t)gv_zd_ref * GV_DT_SCALE) >> GV_DT_SCALE_FRAC;
+  gv_zd_ref += (int32_t)(((int64_t)gv_zdd_ref * GV_DT_SCALE) >> GV_DT_SCALE_FRAC);
+}
+
 void gv_set_ref(int32_t alt, int32_t speed, int32_t accel)
 {
   int64_t new_z = ((int64_t)alt) << (GV_Z_REF_FRAC - INT32_POS_FRAC);
@@ -95,8 +106,7 @@ void gv_set_ref(int32_t alt, int32_t speed, int32_t accel)
 void gv_update_ref_from_z_sp(int32_t z_sp)
 {
 
-  gv_z_ref  += gv_zd_ref;
-  gv_zd_ref += gv_zdd_ref;
+  gv_integrate_ref();
 
   // compute the "speed part" of zdd = -2*zeta*omega*zd -omega^2(z_sp - z)
   int32_t zd_zdd_res = gv_zd_ref >> (GV_ZD_REF_FRAC - GV_ZDD_REF_FRAC);
@@ -129,8 +139,7 @@ void gv_update_ref_from_z_sp(int32_t z_sp)
 void gv_update_ref_from_zd_sp(int32_t zd_sp, int32_t z_pos)
 {
 
-  gv_z_ref  += gv_zd_ref;
-  gv_zd_ref += gv_zdd_ref;
+  gv_integrate_ref();
 
   /* limit z_ref to GUIDANCE_V_REF_MAX_Z_DIFF from current z pos */
   int64_t cur_z = ((int64_t)z_pos) << (GV_Z_REF_FRAC - INT32_POS_FRAC);

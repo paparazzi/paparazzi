@@ -412,7 +412,7 @@ void guidance_v_set_th(float th)
 
 void guidance_v_set_all(float z, float vz, float az)
 {
-  guidance_v_guided_mode = GUIDANCE_V_GUIDED_MODE_ZHOLD;
+  guidance_v_guided_mode = GUIDANCE_V_GUIDED_MODE_ALL;
   guidance_v.z_sp = POS_BFP_OF_REAL(z);
   guidance_v.zd_sp = SPEED_BFP_OF_REAL(vz);
   guidance_v.zdd_sp = ACCEL_BFP_OF_REAL(az);
