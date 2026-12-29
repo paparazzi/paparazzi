@@ -25,8 +25,8 @@
       <define name="PTU_PRESSURE_SCALE" value="1." description="Scale factor of the pressure sensor"/>
       <define name="PTU_TEMPERATURE_OFFSET" value="0" description="Offset in ADC of the  temperature sensor"/>
       <define name="PTU_TEMPERATURE_SCALE" value="1." description="Scale factor of the temperature sensor"/>
-      <define name="PTU_HUMIDITY_OFFSET" value="0" description="Offset in micro seconds of the humidity sensor"/>
-      <define name="PTU_HUMIDITY_SCALE" value="1." description="Scale factor of the pressure sensor"/>
+      <define name="PTU_HUMIDTY_OFFSET" value="0" description="Offset in micro seconds of the humidity sensor"/>
+      <define name="PTU_HUMIDTY_SCALE" value="1." description="Scale factor of the pressure sensor"/>
       <define name="LOG_PTU" value="TRUE|FALSE" description="Log data on SD card (ascii format, raw PTU data + GPS data)"/>
       <define name="SEND_PTU" value="TRU|FALSE" description="Send data over telemetry (MF_PTU module message, scaled PTU data)"/>
     </section>

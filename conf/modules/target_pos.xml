@@ -10,8 +10,8 @@
       <define name="OFFSET_HEADING" value="180." description="target offset heading in degrees"/>
       <define name="OFFSET_DISTANCE" value="10." description="target offset distance in meters"/>
       <define name="OFFSET_HEIGHT" value="10." description="target offset height in meters"/>
-      <define name="TARGET_INTEGRATE_XY" value="true" description="enable target position xy (North/East) integration"/>
-      <define name="TARGET_INTEGRATE_Z" value="true" description="enable target position z (North/East) integration"/>
+      <define name="INTEGRATE_XY" value="true" description="enable target position xy (North/East) integration"/>
+      <define name="INTEGRATE_Z" value="true" description="enable target position z (North/East) integration"/>
     </section>
   </doc>
   <settings>

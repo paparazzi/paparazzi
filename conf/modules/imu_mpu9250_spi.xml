@@ -12,7 +12,7 @@
     <define name="IMU_MPU9250_GYRO_RANGE" value="MPU9250_GYRO_RANGE_1000" description="gyroscope range setting of the MPU"/>
     <define name="IMU_MPU9250_ACCEL_RANGE" value="MPU9250_ACCEL_RANGE_8G" description="accelerometer range setting of the MPU"/>
     <define name="IMU_MPU9250_READ_MAG" value="TRUE" description="set to FALSE to disable mag"/>
-    <define name="IMU_MPU9250_STARTUP_DELAY" value="1.0" description="startup delay in seconds until mag slave is configured"/>
+    <define name="IMU_MPU9250_MAG_STARTUP_DELAY" value="1.0" description="startup delay in seconds until mag slave is configured"/>
 
     <define name="IMU_MPU9250_CHAN_X" value="0" description="channel index"/>
     <define name="IMU_MPU9250_CHAN_Y" value="1" description="channel index"/>
