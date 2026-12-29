@@ -416,10 +416,11 @@ static bool nmea_parse_GGA(void)
   }
 
   // get UTC time [hhmmss.sss]
-  // ignored GpsInfo.PosLLA.TimeOfFix.f = strtod(&packet[i], NULL);
-  // FIXME: parse UTC time correctly
+  // GGA has no date, so tow holds the UTC time of day in ms instead of the GPS time of week
   double utc_time = strtod(&gps_nmea.msg_buf[i], NULL);
-  gps_nmea.state.tow = (uint32_t)((utc_time + 1) * 1000);
+  uint32_t hhmmss = (uint32_t)utc_time;
+  uint32_t utc_sec = (hhmmss / 10000) * 3600 + ((hhmmss / 100) % 100) * 60 + hhmmss % 100;
+  gps_nmea.state.tow = utc_sec * 1000 + (uint32_t)((utc_time - hhmmss) * 1000 + 0.5);
 
   // get latitude [ddmm.mmmmm]
   nmea_read_until(&i);
@@ -570,7 +571,7 @@ static bool nmea_parse_GSV(void)
 
     int ch_idx = (cur_sen - 1) * 4 + sat_cnt;
     // don't populate svinfos with GLONASS sats for now
-    if (!is_glonass && ch_idx > 0 && ch_idx < 12) {
+    if (!is_glonass && ch_idx >= 0 && ch_idx < 12) {
       gps_nmea.state.svinfos[ch_idx].svid = prn;
       gps_nmea.state.svinfos[ch_idx].cno = snr;
       gps_nmea.state.svinfos[ch_idx].elev = elev;
