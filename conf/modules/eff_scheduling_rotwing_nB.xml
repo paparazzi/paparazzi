@@ -17,6 +17,7 @@
       <define name="PITCH_ARM" value="0" description=""/>
       <define name="HOVER_DF_DPPRZ" value="0" description=""/>
       <define name="HOVER_ROLL_PITCH_COEF" value="{0,0}" description=""/>
+      <define name="SPIN_RADIUS" value="0.5" description="radius [m] used for the wing airspeed: yaw rate * radius (the forward airspeed is not used)"/>
     </section>
   </doc>
     <settings>
