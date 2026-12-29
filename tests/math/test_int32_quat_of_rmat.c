@@ -45,13 +45,14 @@ int main()
   srand(42);
   int fail = 0;
   float worst = 0.f;
-  /* one case per branch of the conversion (trace > 0, then largest qx, qy, qz) */
-  struct FloatEulers branch_eulers[3] = {{M_PI, 0.2, 0.3}, {0.2, M_PI_2 - 0.1, M_PI}, {0.3, 0.2, M_PI}};
+  /* one case per branch of the conversion: trace > 0, then largest qx, qy, qz */
+#define N_BRANCH 4
+  struct FloatEulers branch_eulers[N_BRANCH] = {{0.1, 0.2, 0.3}, {M_PI, 0.2, 0.3}, {M_PI, 0.2, M_PI - 0.3}, {0.3, 0.2, M_PI}};
   int branch_fail = 0;
 
-  for (int i = 0; i < N_TESTS + 3; i++) {
+  for (int i = 0; i < N_TESTS + N_BRANCH; i++) {
     struct FloatEulers e;
-    if (i < 3) {
+    if (i < N_BRANCH) {
       e = branch_eulers[i];
     } else {
       e.phi = rand_angle(M_PI);
@@ -77,11 +78,11 @@ int main()
     if (norm_err > err) { err = norm_err; }
     if (err > worst) { worst = err; }
     if (err > MAX_ERR) {
-      if (i < 3) { branch_fail++; } else { fail++; }
+      if (i < N_BRANCH) { branch_fail++; } else { fail++; }
     }
   }
 
-  ok(branch_fail == 0, "int32_quat_of_rmat matches float on the non-trace branches (%d failed)", branch_fail);
+  ok(branch_fail == 0, "int32_quat_of_rmat matches float on one attitude per branch (%d failed)", branch_fail);
   ok(fail == 0, "int32_quat_of_rmat matches float_quat_of_rmat over %d random attitudes (%d failed)", N_TESTS, fail);
   ok(worst < MAX_ERR, "worst quaternion error %g < %g", worst, MAX_ERR);
 
