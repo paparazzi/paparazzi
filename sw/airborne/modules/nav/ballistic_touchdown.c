@@ -21,8 +21,9 @@
  */
 
 #include "state.h"
+#include "math/pprz_isa.h"
 
-float g = -9.81f;
+float g = -(float)PPRZ_ISA_GRAVITY;
 
 struct FloatVect2 ballistic_pos;
 

@@ -66,6 +66,7 @@
  */
 
 #include "std.h"
+#include "math/pprz_isa.h"
 #include "led.h"
 #include "firmwares/fixedwing/stabilization/stabilization_attitude.h"
 #include "firmwares/fixedwing/stabilization/stabilization_adaptive.h"
@@ -639,9 +640,9 @@ inline static void h_ctl_yaw_loop(void)
   struct Int32RMat *ned_to_body_rmat = stateGetNedToBodyRMat_i();
   struct NedCoor_i *accel_tmp = stateGetAccelNed_i();
   VECT3_COPY(accel_ned, (*accel_tmp));
-  accel_ned.z -= ACCEL_BFP_OF_REAL(9.81f);
+  accel_ned.z -= ACCEL_BFP_OF_REAL((float)PPRZ_ISA_GRAVITY);
   int32_rmat_vmult(&accel_meas_body, ned_to_body_rmat, &accel_ned);
-  float ny = -ACCEL_FLOAT_OF_BFP(accel_meas_body.y) / 9.81f; // Lateral load factor (in g)
+  float ny = -ACCEL_FLOAT_OF_BFP(accel_meas_body.y) / (float)PPRZ_ISA_GRAVITY; // Lateral load factor (in g)
 #else
   float ny = 0.f;
 #endif
@@ -670,7 +671,7 @@ inline static void h_ctl_yaw_loop(void)
 #endif
 
   h_ctl_ref.yaw_rate = h_ctl_yaw_rate_setpoint // set by RC
-                       + 9.81f / Vo * sinf(h_ctl_roll_setpoint); // for turns
+                       + (float)PPRZ_ISA_GRAVITY / Vo * sinf(h_ctl_roll_setpoint); // for turns
   float d_err = h_ctl_ref.yaw_rate - stateGetBodyRates_f()->r;
 
   float cmd = + h_ctl_yaw_dgain * d_err
@@ -694,9 +695,9 @@ inline static void h_ctl_cl_loop(void)
   struct Int32RMat *ned_to_body_rmat = stateGetNedToBodyRMat_i();
   struct NedCoor_i *accel_tmp = stateGetAccelNed_i();
   VECT3_COPY(accel_ned, (*accel_tmp));
-  accel_ned.z -= ACCEL_BFP_OF_REAL(9.81f);
+  accel_ned.z -= ACCEL_BFP_OF_REAL((float)PPRZ_ISA_GRAVITY);
   int32_rmat_vmult(&accel_meas_body, ned_to_body_rmat, &accel_ned);
-  float nz = -ACCEL_FLOAT_OF_BFP(accel_meas_body.z) / 9.81f;
+  float nz = -ACCEL_FLOAT_OF_BFP(accel_meas_body.z) / (float)PPRZ_ISA_GRAVITY;
   // max load factor to be taken into acount
   // to prevent negative flap movement du to negative acceleration
   Bound(nz, 1.f, 2.f);

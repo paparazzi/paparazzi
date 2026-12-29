@@ -31,6 +31,7 @@
  */
 
 #include "firmwares/rotorcraft/guidance/guidance_indi.h"
+#include "math/pprz_isa.h"
 #include "firmwares/rotorcraft/stabilization/stabilization_indi.h"
 #include "state.h"
 #include "generated/modules.h"
@@ -136,7 +137,7 @@ void guidance_indi_set_wls_settings(struct WLS_t *wls, const struct FloatQuat *a
   wls->u_max[2] = M_PI - euler_yxz.psi;                            // psi
   wls->u_max[3] = guidance_indi_max_h_thrust - stab_thrust_filt.x; // Tx
   wls->u_max[4] = guidance_indi_max_h_thrust - stab_thrust_filt.y; // Ty
-  wls->u_max[5] = 9.81f * GUIDANCE_INDI_MASS - stab_thrust_filt.z; // Tz
+  wls->u_max[5] = (float)PPRZ_ISA_GRAVITY * GUIDANCE_INDI_MASS - stab_thrust_filt.z; // Tz
 
   // Set prefered states
   wls->u_pref[0] = euler_yxz_ref.phi - euler_yxz.phi;     // prefered delta phi

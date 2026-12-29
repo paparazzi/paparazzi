@@ -26,6 +26,7 @@
  */
 
 #include <math.h>
+#include "math/pprz_isa.h"
 #include "std.h"
 
 static unit_t unit __attribute__((unused));
@@ -370,7 +371,7 @@ void fly_to_xy(float x, float y)
     BoundAbs(diff, M_PI / 2.);
     float s = sinf(diff);
     float speed = stateGetHorizontalSpeedNorm_f();
-    h_ctl_roll_setpoint = atanf(2 * speed * speed * s * h_ctl_course_pgain / (CARROT * NOMINAL_AIRSPEED * 9.81));
+    h_ctl_roll_setpoint = atanf(2 * speed * speed * s * h_ctl_course_pgain / (CARROT * NOMINAL_AIRSPEED * PPRZ_ISA_GRAVITY));
     BoundAbs(h_ctl_roll_setpoint, h_ctl_roll_max_setpoint);
     lateral_mode = LATERAL_MODE_ROLL;
   }

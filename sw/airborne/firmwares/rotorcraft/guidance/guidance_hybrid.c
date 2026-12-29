@@ -33,6 +33,7 @@
  */
 
 #include "firmwares/rotorcraft/guidance/guidance_hybrid.h"
+#include "math/pprz_isa.h"
 #include "firmwares/rotorcraft/guidance/guidance_h.h"
 #include "modules/radio_control/radio_control.h"
 #include "firmwares/rotorcraft/stabilization/stabilization_attitude.h"
@@ -301,7 +302,7 @@ void guidance_hybrid_airspeed_to_attitude(struct Int32Eulers *ypr_sp)
       if (ypr_sp->phi < ANGLE_BFP_OF_REAL(-max_turn_bank / 180.0 * M_PI)) { ypr_sp->phi = ANGLE_BFP_OF_REAL(-max_turn_bank / 180.0 * M_PI); }
 
       //feedforward estimate angular rotation omega = g*tan(phi)/v
-      omega = ANGLE_BFP_OF_REAL(9.81 / guidance_hybrid_norm_ref_airspeed_f * tanf(ANGLE_FLOAT_OF_BFP(ypr_sp->phi)));
+      omega = ANGLE_BFP_OF_REAL(PPRZ_ISA_GRAVITY / guidance_hybrid_norm_ref_airspeed_f * tanf(ANGLE_FLOAT_OF_BFP(ypr_sp->phi)));
 
       if (omega > ANGLE_BFP_OF_REAL(0.7)) { omega = ANGLE_BFP_OF_REAL(0.7); }
       if (omega < ANGLE_BFP_OF_REAL(-0.7)) { omega = ANGLE_BFP_OF_REAL(-0.7); }

@@ -27,6 +27,7 @@
  */
 
 #include <iostream>
+#include "math/pprz_isa.h"
 #include <stdlib.h>
 #include <stdio.h>
 
@@ -731,7 +732,7 @@ static void init_ltp(void)
 
   fdm.ltp_g.x = 0.;
   fdm.ltp_g.y = 0.;
-  fdm.ltp_g.z = 9.81;
+  fdm.ltp_g.z = PPRZ_ISA_GRAVITY;
 
 
 #if !NPS_CALC_GEO_MAG && defined(AHRS_H_X)

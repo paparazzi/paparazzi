@@ -335,7 +335,7 @@ void ins_int_propagate(struct Int32Vect3 *accel, float dt)
     // feed accel from the sensors
     // subtract -9.81m/s2 (acceleration measured due to gravity,
     // but vehicle not accelerating in ltp)
-    ins_int.ltp_accel.z = accel_meas_ltp.z + ACCEL_BFP_OF_REAL(9.81);
+    ins_int.ltp_accel.z = accel_meas_ltp.z + ACCEL_BFP_OF_REAL(PPRZ_ISA_GRAVITY);
   }
 
 #if USE_HFF

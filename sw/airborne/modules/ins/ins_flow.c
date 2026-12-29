@@ -34,6 +34,7 @@
  */
 
 #include "ins_flow.h"
+#include "math/pprz_isa.h"
 #include "modules/core/abi.h"
 #include "generated/airframe.h"
 #include "mcu_periph/sys_time.h"
@@ -476,7 +477,7 @@ static void send_ins_flow(struct transport_tx *trans, struct link_device *dev)
   thrust *= thrust_factor; // ins_flow.thrust_factor;
   thrust -= thrust_bias;
   float mass = parameters[PAR_MASS];
-  float g = 9.81;
+  float g = PPRZ_ISA_GRAVITY;
   float actual_lp_thrust = mass * g;
   thrust_bias = thrust - actual_lp_thrust;
 
@@ -729,7 +730,7 @@ void ins_flow_update(void)
   float moment = 0.0f; // for now assumed to be 0
   float Ix = parameters[PAR_IX]; // 0.0018244;
   //float b = parameters[PAR_BASE];
-  float g = 9.81; // TODO: get a more accurate definition from pprz
+  float g = PPRZ_ISA_GRAVITY; // TODO: get a more accurate definition from pprz
   float kd = parameters[PAR_KD]; // 0.5
   float drag = 0.0f;
 

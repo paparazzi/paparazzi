@@ -218,7 +218,7 @@ public:
     gz_state.angular_vel = *ang_vel;
 
     auto gravity = ecm.Component<gz::sim::components::Gravity>(world_);
-    gz_state.gravity = gravity ? gravity->Data() : gz::math::Vector3d(0, 0, -9.81);
+    gz_state.gravity = gravity ? gravity->Data() : gz::math::Vector3d(0, 0, -PPRZ_ISA_GRAVITY);
     auto mag = ecm.Component<gz::sim::components::MagneticField>(world_);
     gz_state.magnetic_field = mag ? mag->Data() : gz::math::Vector3d::Zero;
     auto sphere = ecm.Component<gz::sim::components::SphericalCoordinates>(world_);

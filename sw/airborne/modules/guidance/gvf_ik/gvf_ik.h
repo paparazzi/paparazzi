@@ -28,7 +28,7 @@
 #ifndef GVF_IK_H
 #define GVF_IK_H
 
-#define GVF_GRAVITY 9.806
+#define GVF_GRAVITY PPRZ_ISA_GRAVITY
 
 /*! GVF-IK settings */
 #ifndef GVF_IK_GAMMA_AMPLITUDE
@@ -47,6 +47,7 @@
 #include "std.h"
 #include "modules/guidance/gvf_common.h"
 #include "modules/guidance/trajectories/gvf_traj.h"
+#include "math/pprz_isa.h"
 
 /** STRUCTS ---------------------------------------------------------------- **/
 
