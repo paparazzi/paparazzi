@@ -77,6 +77,7 @@ struct uavcan_iface_t {
   uint8_t transfer_ids_values[UAVCAN_TID_STORE_CAPACITY];
   uint8_t transfer_ids_used[UAVCAN_TID_STORE_CAPACITY];
   kv_store_t transfer_ids_store;
+  uint8_t transfer_id_overflow;               ///< Transfer ID used when the store is full
 
   struct framed_ring_buffer rx_queue;          ///< Received frames, from the CAN receive thread to the main thread
   uint8_t rx_queue_buf[UAVCAN_RX_BUFFER_SIZE];
