@@ -191,7 +191,7 @@ double vehicle_radius_max;
 /// Timestep used for higher fidelity near the ground
 double min_dt;
 
-static const double earth_radius = 6378137.0;
+static const double earth_radius = PPRZ_GEODETIC_WGS84_A;
 
 void nps_fdm_init(double dt)
 {

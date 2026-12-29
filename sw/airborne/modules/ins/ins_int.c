@@ -27,6 +27,7 @@
  */
 
 #include "modules/ins/ins_int.h"
+#include "math/pprz_geodetic.h"
 
 #include "modules/core/abi.h"
 
@@ -387,7 +388,7 @@ static void baro_cb(uint8_t __attribute__((unused)) sender_id, __attribute__((un
       double dist2_to_origin = enu->x * enu->x + enu->y * enu->y;
 
       // correction for the earth's curvature
-      const double earth_radius = 6378137.0;
+      const double earth_radius = PPRZ_GEODETIC_WGS84_A;
       height_correction = (float)(sqrt(earth_radius * earth_radius + dist2_to_origin) - earth_radius);
     }
 
