@@ -33,8 +33,8 @@
       <define name="MS_PRESSURE_SCALE" value="1." description="Scale factor of the absolute pressure sensor (only used if EEPROM is not used)"/>
       <define name="MS_TEMPERATURE_OFFSET" value="0." description="Offset of the  temperature sensor (only used if EEPROM is not used)"/>
       <define name="MS_TEMPERATURE_SCALE" value="1." description="Scale factor of the temperature sensor (only used if EEPROM is not used)"/>
-      <define name="MS_HUMIDITY_OFFSET" value="0." description="Offset of the humidity sensor (only used if EEPROM is not used)"/>
-      <define name="MS_HUMIDITY_SCALE" value="1." description="Scale factor of the pressure sensor (only used if EEPROM is not used)"/>
+      <define name="MS_HUMIDTY_OFFSET" value="0." description="Offset of the humidity sensor (only used if EEPROM is not used)"/>
+      <define name="MS_HUMIDTY_SCALE" value="1." description="Scale factor of the pressure sensor (only used if EEPROM is not used)"/>
       <define name="MS_DIFF_PRESSURE_OFFSET" value="0." description="Offset of the differential pressure sensor (only used if EEPROM is not used)"/>
       <define name="MS_DIFF_PRESSURE_SCALE" value="1." description="Scale factor of the differential pressure sensor (only used if EEPROM is not used)"/>
     </section>

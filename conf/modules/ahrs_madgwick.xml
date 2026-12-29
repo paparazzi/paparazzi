@@ -7,7 +7,7 @@
     </description>
     <configure name="AHRS_MADGWICK_TYPE" value="AHRS_PRIMARY|AHRS_SECONDARY" description="set if the AHRS is the primary source (default) or one of the secondary sources"/>
     <configure name="AHRS_ALIGNER_LED" value="1" description="LED number to indicate AHRS alignment, none to disable (default is board dependent)"/>
-    <define name="AHRS_MADWICK_IMU_ID" value="ABI_BROADCAST" description="ABI sender id of IMU to use"/>
+    <define name="AHRS_MADGWICK_IMU_ID" value="ABI_BROADCAST" description="ABI sender id of IMU to use"/>
   </doc>
 
   <settings>
