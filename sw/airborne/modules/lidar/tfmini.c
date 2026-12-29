@@ -169,8 +169,9 @@ void tfmini_parse(uint8_t byte)
         tfmini.strength = tfmini.raw_strength;
         tfmini.mode = tfmini.raw_mode;
 
-        // When the distance is valid
-        if (tfmini.distance != 0xFFFF) {
+        // When the distance is valid: TFmini Plus outputs 0 and TFmini-S outputs
+        // 0xFFFF (-1), 0xFFFE (-2) or 0xFFFC (-4) for an invalid reading
+        if (tfmini.raw_dist != 0 && tfmini.raw_dist < 0xFFFC) {
           // compensate AGL measurement for body rotation
           if (tfmini.compensate_rotation) {
             // If it is a rover, we need to compensate the distance
