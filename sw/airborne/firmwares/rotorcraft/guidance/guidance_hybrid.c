@@ -33,6 +33,7 @@
  */
 
 #include "firmwares/rotorcraft/guidance/guidance_hybrid.h"
+#include "generated/airframe.h"
 #include "math/pprz_isa.h"
 #include "firmwares/rotorcraft/guidance/guidance_h.h"
 #include "modules/radio_control/radio_control.h"
@@ -313,7 +314,7 @@ void guidance_hybrid_airspeed_to_attitude(struct Int32Eulers *ypr_sp)
   omega_disp = omega;
 
   //go to higher resolution because else the increment is too small to be added
-  high_res_psi += (omega << (INT32_ANGLE_HIGH_RES_FRAC - INT32_ANGLE_FRAC)) / 512;
+  high_res_psi += (omega << (INT32_ANGLE_HIGH_RES_FRAC - INT32_ANGLE_FRAC)) / PERIODIC_FREQUENCY;
 
   INT32_ANGLE_HIGH_RES_NORMALIZE(high_res_psi);
 

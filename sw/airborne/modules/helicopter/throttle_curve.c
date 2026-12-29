@@ -163,7 +163,9 @@ void throttle_curve_run(pprz_t cmds[], uint8_t ap_mode)
       uint16_t new_rpm = curve.rpm[curve_p]
                          + ((curve.rpm[curve_p + 1] - curve.rpm[curve_p]) * x / curve_range);
       int32_t rpm_diff = new_rpm - throttle_curve.rpm;
-      Bound(rpm_diff, -(THROTTLE_CURVE_RPM_INC_LIMIT/512), THROTTLE_CURVE_RPM_INC_LIMIT/512);
+      // RPM increment limit per call (rpm/s at PERIODIC_FREQUENCY), at least 1 rpm per call
+      const int32_t rpm_inc_max = Max(THROTTLE_CURVE_RPM_INC_LIMIT / PERIODIC_FREQUENCY, 1);
+      Bound(rpm_diff, -rpm_inc_max, rpm_inc_max);
       throttle_curve.rpm += rpm_diff;
     } else {
       throttle_curve.rpm = 0xFFFF;
@@ -185,7 +187,7 @@ void throttle_curve_run(pprz_t cmds[], uint8_t ap_mode)
     int32_t rpm_err = (throttle_curve.rpm - throttle_curve.rpm_meas);
 
     // Calculate integrated error
-    throttle_curve.rpm_err_sum += rpm_err * throttle_curve.rpm_fb_i / 512.0f;
+    throttle_curve.rpm_err_sum += rpm_err * throttle_curve.rpm_fb_i / (float)PERIODIC_FREQUENCY;
     Bound(throttle_curve.rpm_err_sum, -throttle_curve.throttle, (MAX_PPRZ - throttle_curve.throttle));
 
     // Calculate feedback command
