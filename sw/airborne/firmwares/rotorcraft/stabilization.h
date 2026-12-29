@@ -127,6 +127,14 @@ extern void stabilization_mode_changed(uint8_t new_mode, uint8_t submode);
  */
 extern void stabilization_run(bool in_flight, struct StabilizationSetpoint *sp, struct ThrustSetpoint *thrust, int32_t *cmd);
 
+/** Vertical thrust setpoint of the last stabilization run, for in-flight detection
+ * Default: the thrust command. A controller that allocates the thrust itself
+ * (e.g. INDI, where the command is the mean of the actuators) returns the setpoint
+ * it received from the guidance.
+ * @return thrust setpoint in [0:MAX_PPRZ]
+ */
+extern int32_t stabilization_get_thrust_sp(void);
+
 /** Get stabilization setpoint for failsafe
  */
 extern struct StabilizationSetpoint stabilization_get_failsafe_sp(void);
