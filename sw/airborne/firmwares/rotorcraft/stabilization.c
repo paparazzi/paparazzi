@@ -272,6 +272,11 @@ void stabilization_run(bool in_flight, struct StabilizationSetpoint *sp, struct 
   stabilization.sp = *sp;
 }
 
+int32_t WEAK stabilization_get_thrust_sp(void)
+{
+  return stabilization.cmd[COMMAND_THRUST];
+}
+
 struct StabilizationSetpoint stabilization_get_failsafe_sp(void)
 {
   struct FloatEulers failsafe_sp = {
