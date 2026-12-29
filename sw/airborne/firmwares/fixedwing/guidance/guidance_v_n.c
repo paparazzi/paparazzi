@@ -319,7 +319,7 @@ static inline void v_ctl_set_airspeed(void)
 
   // Compute errors
   float err_vz = v_ctl_climb_setpoint - stateGetSpeedEnu_f()->z;
-  float d_err_vz = (err_vz - last_err_vz) * AIRSPEED_LOOP_PERIOD;
+  float d_err_vz = err_vz - last_err_vz;
   last_err_vz = err_vz;
   if (v_ctl_auto_throttle_igain > 0.) {
     v_ctl_auto_throttle_sum_err += err_vz * AIRSPEED_LOOP_PERIOD;
@@ -331,7 +331,7 @@ static inline void v_ctl_set_airspeed(void)
   }
 
   float err_airspeed = v_ctl_auto_airspeed_setpoint - stateGetAirspeed_f();
-  float d_err_airspeed = (err_airspeed - last_err_as) * AIRSPEED_LOOP_PERIOD;
+  float d_err_airspeed = err_airspeed - last_err_as;
   last_err_as = err_airspeed;
   if (v_ctl_auto_airspeed_throttle_igain > 0.) {
     v_ctl_auto_airspeed_throttle_sum_err += err_airspeed * AIRSPEED_LOOP_PERIOD;
