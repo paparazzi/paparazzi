@@ -1947,7 +1947,8 @@ static void gps_cb(uint8_t sender_id __attribute__((unused)),
     return;
   }
   // The velocity is converted from ECEF when the receiver gives no NED velocity. Receivers
-  // without any velocity (e.g. Furuno, NMEA, MTK) are used for the position only, as before.
+  // without any velocity (e.g. MTK) or with horizontal velocity only (GPS_VALID_VEL_NED_H_BIT,
+  // e.g. Furuno, NMEA: no vz, no sacc) are used for the position only: EKF2 fuses 3D velocity.
   bool has_vel = bit_is_set(gps_s->valid_fields, GPS_VALID_VEL_NED_BIT) ||
                  bit_is_set(gps_s->valid_fields, GPS_VALID_VEL_ECEF_BIT);
   int32_t gps_ctrl = has_vel ? (int32_t)(INS_EKF2_GPS_CTRL) : ((INS_EKF2_GPS_CTRL) & ~EKF2_GPS_CTRL_VEL);
