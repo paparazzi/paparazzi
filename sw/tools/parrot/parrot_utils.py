@@ -289,7 +289,9 @@ class ParrotUtils:
         if self.check_version_before_run and min_ver is not None and max_ver is not None:
             v = self.check_version()
             print("Checking " + self.uav_name + " firmware version... " + str(v))
-            if ((not v == ParrotVersion('0.0.0.0')) and ((v < ParrotVersion(min_ver)) or (v > ParrotVersion(max_ver)))):
+            # an unknown version ("Unknown version" string or 0.0.0.0) is not checked
+            if (isinstance(v, ParrotVersion) and (not v == ParrotVersion('0.0.0.0')) and
+                    ((v < ParrotVersion(min_ver)) or (v > ParrotVersion(max_ver)))):
                 print("Error: please upgrade your " + self.uav_name + " firmware to version between " + min_ver + " and " + max_ver + "!")
                 return
 
