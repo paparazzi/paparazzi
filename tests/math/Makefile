@@ -56,6 +56,9 @@ build_tests: math_shlib $(TESTS)
 test: build_tests
 	LD_LIBRARY_PATH=$(MATHLIB_PATH):$$LD_LIBRARY_PATH prove $(VERBOSE) --exec '' $(addprefix ./,$(TESTS))
 
+# test_ms5611 also depends on the driver
+test_ms5611.run: $(PAPARAZZI_SRC)/sw/airborne/peripherals/ms5611.c
+
 # test_state_interface also depends on state.c
 test_state_interface.run: $(PAPARAZZI_SRC)/sw/airborne/state.c
 
