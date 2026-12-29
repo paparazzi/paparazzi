@@ -188,4 +188,31 @@
 #define INV3_WHOAMI_IIM42652      0x6f
 #define INV3_WHOAMI_ICM42670      0x67
 
+/* ICM-42670 register map (DS-000451), it has no BANK_SEL and uses MREG1-3 through BLK_SEL/MADDR/M */
+#define INV3REG_70_MCLK_RDY           0x00
+#define INV3REG_70_SIGNAL_PATH_RESET  0x02
+#       define BIT_70_SOFT_RESET_DEVICE_CONFIG              0x10
+#       define BIT_70_FIFO_FLUSH                            0x04
+#define INV3REG_70_TEMP_DATA1         0x09
+#define INV3REG_70_PWR_MGMT0          0x1F
+#define INV3REG_70_GYRO_CONFIG0       0x20
+#       define GYRO_70_ODR_1600HZ                           0x05
+#       define GYRO_70_ODR_12_5HZ                           0x0C
+#define INV3REG_70_ACCEL_CONFIG0      0x21
+#define INV3REG_70_GYRO_CONFIG1       0x23
+#define INV3REG_70_ACCEL_CONFIG1      0x24
+#define INV3REG_70_FIFO_CONFIG1       0x28
+#       define BIT_70_FIFO_MODE_STOP_ON_FULL                0x02
+#       define BIT_70_FIFO_BYPASS                           0x01
+#define INV3REG_70_INTF_CONFIG0       0x35
+#define INV3REG_70_FIFO_COUNTH        0x3D
+#define INV3REG_70_FIFO_DATA          0x3F
+#define INV3REG_70_BLK_SEL_W          0x79
+#define INV3REG_70_MADDR_W            0x7A
+#define INV3REG_70_M_W                0x7B
+#define INV3_70_MREG1                 0x00
+#define INV3REG_70_MREG1_FIFO_CONFIG5 0x01
+#       define BIT_70_FIFO_ACCEL_EN                         0x01
+#       define BIT_70_FIFO_GYRO_EN                          0x02
+
 #endif /* INVENSENSE3_REGS_H */

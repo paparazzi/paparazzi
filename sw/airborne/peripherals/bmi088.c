@@ -27,6 +27,12 @@
  */
 
 #include "peripherals/bmi088.h"
+#include "mcu_periph/sys_time.h"
+
+/** Wait after an accel power mode write before the next accel write [us].
+ * Writes in suspend mode need 450us idle time (DS Table 13), the Bosch API waits 5ms.
+ */
+#define BMI088_ACCEL_PWR_DELAY 5000
 
 const float BMI088_GYRO_SENS[5] = {
   BMI088_GYRO_SENS_2000,
@@ -70,7 +76,26 @@ void bmi088_set_default_config(struct Bmi088Config *c)
 void bmi088_send_config(Bmi088ConfigSet bmi_set, void *bmi, struct Bmi088Config *config)
 {
   switch (config->init_status) {
+    /* The accel starts in suspend mode: switch it on first, then configure it in normal mode */
+    case BMI088_CONF_ACCEL_PWR_CONF:
+      /* switch on accel (active mode) */
+      bmi_set(bmi, BMI088_ACCEL_PWR_CONF, BMI088_ACCEL_ACTIVE, BMI088_CONFIG_ACCEL);
+      config->timer = get_sys_time_usec();
+      config->init_status++;
+      break;
+    case BMI088_CONF_ACCEL_PWR_CTRL:
+      if (get_sys_time_usec() - config->timer < BMI088_ACCEL_PWR_DELAY) {
+        break;
+      }
+      /* switch on accel (enable) */
+      bmi_set(bmi, BMI088_ACCEL_PWR_CTRl, BMI088_ACCEL_POWER_ON, BMI088_CONFIG_ACCEL);
+      config->timer = get_sys_time_usec();
+      config->init_status++;
+      break;
     case BMI088_CONF_ACCEL_RANGE:
+      if (get_sys_time_usec() - config->timer < BMI088_ACCEL_PWR_DELAY) {
+        break;
+      }
       /* configure accelerometer range */
       bmi_set(bmi, BMI088_ACCEL_RANGE, config->accel_range, BMI088_CONFIG_ACCEL);
       config->init_status++;
@@ -78,16 +103,6 @@ void bmi088_send_config(Bmi088ConfigSet bmi_set, void *bmi, struct Bmi088Config 
     case BMI088_CONF_ACCEL_ODR:
       /* configure accelerometer odr and bw */
       bmi_set(bmi, BMI088_ACCEL_CONF, ((config->accel_bw << 4) | config->accel_odr), BMI088_CONFIG_ACCEL);
-      config->init_status++;
-      break;
-    case BMI088_CONF_ACCEL_PWR_CONF:
-      /* switch on accel */
-      bmi_set(bmi, BMI088_ACCEL_PWR_CONF, BMI088_ACCEL_ACTIVE, BMI088_CONFIG_ACCEL);
-      config->init_status++;
-      break;
-    case BMI088_CONF_ACCEL_PWR_CTRL:
-      /* switch on accel */
-      bmi_set(bmi, BMI088_ACCEL_PWR_CTRl, BMI088_ACCEL_POWER_ON, BMI088_CONFIG_ACCEL);
       config->init_status++;
       break;
     case BMI088_CONF_GYRO_RANGE:

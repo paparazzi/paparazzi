@@ -23,7 +23,7 @@
  * @file peripherals/invensense3.h
  *
  * Driver for the Invensense V3 IMUs
- * ICM40605, ICM40609, ICM42605, IIM42652 and ICM42688
+ * ICM40605, ICM40609, ICM42605, IIM42652, ICM42670 and ICM42688
  */
 
 #ifndef INVENSENSE3_H
@@ -88,7 +88,8 @@ enum invensense3_device_t {
   INVENSENSE3_ICM40609,
   INVENSENSE3_ICM42605,
   INVENSENSE3_IIM42652,
-  INVENSENSE3_ICM42688
+  INVENSENSE3_ICM42688,
+  INVENSENSE3_ICM42670
 };
 
 /* The gyro output data rate configuration */

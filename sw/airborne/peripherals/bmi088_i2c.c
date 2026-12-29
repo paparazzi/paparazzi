@@ -122,7 +122,7 @@ void bmi088_i2c_event(struct Bmi088_I2c *bmi)
       bmi->accel_trans.status = I2CTransDone;
     }
   } else if (bmi->config.init_status != BMI088_CONF_UNINIT) { // Configuring but not yet initialized
-    if (bmi->config.init_status <= BMI088_CONF_ACCEL_PWR_CTRL) {
+    if (bmi->config.init_status <= BMI088_CONF_ACCEL_ODR) {
       // Accel config not finished
       switch (bmi->accel_trans.status) {
         case I2CTransFailed:

@@ -72,12 +72,12 @@ void imu_pixhawk6x_init(void)
   imu1.spi.p = &PIXHAWK6X_IMU1_SPI_DEV;
   imu1.spi.slave_idx = PIXHAWK6X_IMU1_SPI_SLAVE_IDX;
 
-  imu1.gyro_odr = INVENSENSE3_GYRO_ODR_4KHZ;
+  imu1.gyro_odr = INVENSENSE3_GYRO_ODR_4KHZ;   // ICM42670 max is 1.6kHz
   imu1.gyro_range = INVENSENSE3_GYRO_RANGE_2000DPS;
-  imu1.accel_odr = INVENSENSE3_ACCEL_ODR_4KHZ;
-  imu1.accel_range = INVENSENSE3_ACCEL_RANGE_32G;
-  imu1.gyro_aaf = 977; // ~ODR/4
-  imu1.accel_aaf = 213; // Fixed
+  imu1.accel_odr = INVENSENSE3_ACCEL_ODR_4KHZ; // ICM42670 max is 1.6kHz
+  imu1.accel_range = INVENSENSE3_ACCEL_RANGE_16G;
+  imu1.gyro_aaf = 977; // Not used by the ICM42670
+  imu1.accel_aaf = 213; // Not used by the ICM42670
   invensense3_init(&imu1);
 
   // Rotation 90 yaw
@@ -106,7 +106,7 @@ void imu_pixhawk6x_init(void)
   imu_set_defaults_gyro(IMU_PIXHAWK2_ID, &rmat, NULL, NULL);
   imu_set_defaults_accel(IMU_PIXHAWK2_ID, &rmat, NULL, NULL);
 #else
-  // ICM42670
+  // ICM42688
   imu2.abi_id = IMU_PIXHAWK2_ID;
   imu2.parser = INVENSENSE3_PARSER_FIFO;
   imu2.bus = INVENSENSE3_SPI;

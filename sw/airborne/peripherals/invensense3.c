@@ -23,7 +23,7 @@
  * @file peripherals/invensense3.c
  *
  * Driver for the Invensense v3 IMUs
- * ICM40605, ICM40609, ICM42605, IIM42652 and ICM42688
+ * ICM40605, ICM40609, ICM42605, IIM42652, ICM42670 and ICM42688
  */
 
 #include "peripherals/invensense3.h"
@@ -45,6 +45,9 @@ static bool invensense3_register_write(struct invensense3_t *inv, uint16_t bank_
 static bool invensense3_register_read(struct invensense3_t *inv, uint16_t bank_reg, uint16_t size);
 static bool invensense3_select_bank(struct invensense3_t *inv, uint8_t bank);
 static bool invensense3_config(struct invensense3_t *inv);
+static bool invensense3_config_42670(struct invensense3_t *inv);
+static float invensense3_42670_rate(float rate);
+static uint8_t invensense3_42670_odr(float rate);
 static bool invensense3_reset_fifo(struct invensense3_t *inv);
 static int samples_from_odr(int odr);
 
@@ -213,7 +216,7 @@ void invensense3_init(struct invensense3_t *inv) {
   /* General setup */
   inv->status = INVENSENSE3_IDLE;
   inv->device = INVENSENSE3_UNKOWN;
-  inv->register_bank = 0xFF;
+  inv->register_bank = 0; // Bank 0 after power-up, the first WHO_AM_I read doesn't select it (ICM42670 has no BANK_SEL)
   inv->config_idx = 0;
   
   /* SPI setup */
@@ -285,7 +288,7 @@ void invensense3_periodic(struct invensense3_t *inv) {
         /* Request a sensor reading */
         switch (inv->parser) {
           case INVENSENSE3_PARSER_REGISTERS:
-            invensense3_register_read(inv, INV3REG_TEMP_DATA1, 14);
+            invensense3_register_read(inv, (inv->device == INVENSENSE3_ICM42670) ? INV3REG_70_TEMP_DATA1 : INV3REG_TEMP_DATA1, 14);
             break;
           case INVENSENSE3_PARSER_FIFO:
           {
@@ -295,7 +298,7 @@ void invensense3_periodic(struct invensense3_t *inv) {
             read_bytes = Min(max_bytes, read_bytes);
             // round to the packet boundaries
             read_bytes -= read_bytes % invensense3_fifo_sample_size[inv->sample_size];
-            invensense3_register_read(inv, INV3REG_FIFO_COUNTH, read_bytes + 2);
+            invensense3_register_read(inv, (inv->device == INVENSENSE3_ICM42670) ? INV3REG_70_FIFO_COUNTH : INV3REG_FIFO_COUNTH, read_bytes + 2);
             inv->timer = 0; // reset leftover bytes
             break;
           }
@@ -334,6 +337,10 @@ void invensense3_event(struct invensense3_t *inv) {
     /* Look at the results */
     switch(inv->status) {
       case INVENSENSE3_IDLE:
+        /* Only the bank was selected, read WHO_AM_I next time */
+        if(inv->tx_buffer[0] == INV3REG_BANK_SEL)
+          break;
+
         /* Check the response of the WHO_AM_I */
         inv->status = INVENSENSE3_CONFIG;
         if(inv->rx_buffer[1] == INV3_WHOAMI_ICM40605) {
@@ -346,8 +353,12 @@ void invensense3_event(struct invensense3_t *inv) {
           inv->device = INVENSENSE3_IIM42652;
         } else if(inv->rx_buffer[1] == INV3_WHOAMI_ICM42688) {
           inv->device = INVENSENSE3_ICM42688;
+        } else if(inv->rx_buffer[1] == INV3_WHOAMI_ICM42670) {
+          inv->device = INVENSENSE3_ICM42670;
         } else {
           inv->status = INVENSENSE3_IDLE;
+          /* Select bank 0 before the next try (a warm reboot can leave the ICM4xxxx in another bank) */
+          inv->register_bank = 0xFF;
         }
 
         /* Fix the configuration and set the scaling */
@@ -383,7 +394,7 @@ void invensense3_event(struct invensense3_t *inv) {
 
             // We read an incorrect length (try again)
             if(fifo_bytes > 4096) {
-              invensense3_register_read(inv, INV3REG_FIFO_COUNTH, 2);
+              invensense3_register_read(inv, (inv->device == INVENSENSE3_ICM42670) ? INV3REG_70_FIFO_COUNTH : INV3REG_FIFO_COUNTH, 2);
               return;
             }
 
@@ -495,7 +506,8 @@ static void invensense3_parse_fifo_data(struct invensense3_t *inv, uint8_t *data
   }
 
   // ADC temp * temp sensitivity + temp zero
-  float temp_f = (valid > 0) ? ((float)temp / valid) / 2.07f + 25.f : NAN;
+  const float temp_sens = (inv->device == INVENSENSE3_ICM42670) ? 2.f : 2.07f;
+  float temp_f = (valid > 0) ? ((float)temp / valid) / temp_sens + 25.f : NAN;
 
   // Send the scaled values over ABI
   uint32_t now_ts = get_sys_time_usec();
@@ -516,7 +528,8 @@ static void invensense3_parse_reg_data(struct invensense3_t *inv, uint8_t *data)
   
   int32_t temp = (int16_t)((uint16_t)data[0]  | data[1] << 8);
   // ADC temp * temp sensitivity + temp zero
-  float temp_f = (float)temp / 132.48 + 25.f;
+  const float temp_sens = (inv->device == INVENSENSE3_ICM42670) ? 128.f : 132.48f;
+  float temp_f = (float)temp / temp_sens + 25.f;
 
   accel[0].x =  (int16_t)((uint16_t)data[2] | data[3] << 8 );
   accel[0].y =  (int16_t)((uint16_t)data[4] | data[5] << 8 );
@@ -554,6 +567,9 @@ static void invensense3_fix_config(struct invensense3_t *inv) {
     else if(inv->accel_odr < INVENSENSE3_ACCEL_ODR_8KHZ)
       inv->accel_odr = INVENSENSE3_ACCEL_ODR_8KHZ;
   }
+
+  if(inv->device == INVENSENSE3_ICM42670 && inv->gyro_range > INVENSENSE3_GYRO_RANGE_250DPS)
+    inv->gyro_range = INVENSENSE3_GYRO_RANGE_250DPS;
 
   if(inv->device != INVENSENSE3_ICM40609 && inv->accel_range < INVENSENSE3_ACCEL_RANGE_16G)
     inv->accel_range = INVENSENSE3_ACCEL_RANGE_16G;
@@ -692,7 +708,14 @@ static void invensense3_fix_config(struct invensense3_t *inv) {
       inv->accel_samplerate  = 500;
       break;
   }
-  
+
+  /* The ICM42670 runs at 1.6kHz/2^n (max 1.6kHz): take the closest rate at or above the requested one */
+  if(inv->device == INVENSENSE3_ICM42670) {
+    inv->gyro_samplerate = invensense3_42670_rate(inv->gyro_samplerate);
+    inv->accel_samplerate = invensense3_42670_rate(inv->accel_samplerate);
+    inv->sample_numbers = ceilf(Max(inv->gyro_samplerate, inv->accel_samplerate) / PERIODIC_FREQUENCY);
+  }
+
   /* Set the default values */
   imu_set_defaults_gyro(inv->abi_id, NULL, NULL, &invensense3_gyro_scale_f[inv->gyro_range]);
   imu_set_defaults_accel(inv->abi_id, NULL, NULL, &invensense3_accel_scale_f[inv->accel_range]);
@@ -818,6 +841,9 @@ static bool invensense3_reset_fifo(struct invensense3_t *inv) {
  * @return false Still busy configuring
  */
 static bool invensense3_config(struct invensense3_t *inv) {
+  if(inv->device == INVENSENSE3_ICM42670)
+    return invensense3_config_42670(inv);
+
   switch(inv->config_idx) {
     case 0:
       /* Reset the device */
@@ -975,4 +1001,142 @@ static int samples_from_odr(int odr) {
     // error
    }
   return ceilf(freq/PERIODIC_FREQUENCY);
+}
+
+/**
+ * @brief Closest ICM42670 rate (1.6kHz/2^n, 12.5Hz to 1.6kHz) at or above the requested rate
+ */
+static float invensense3_42670_rate(float rate) {
+  float r = 1600.f;
+  while(r / 2.f >= rate && r > 12.5f)
+    r /= 2.f;
+  return r;
+}
+
+/**
+ * @brief ICM42670 GYRO/ACCEL_CONFIG0 ODR code of a rate from invensense3_42670_rate
+ */
+static uint8_t invensense3_42670_odr(float rate) {
+  uint8_t odr = GYRO_70_ODR_1600HZ;
+  float r = 1600.f;
+  while(r > rate && odr < GYRO_70_ODR_12_5HZ) {
+    r /= 2.f;
+    odr++;
+  }
+  return odr;
+}
+
+/**
+ * @brief Configure the ICM42670 register by register (DS-000451)
+ * This chip has another register map without BANK_SEL and no configurable AAF
+ *
+ * @param inv The invensense v3 instance
+ * @return true When the configuration is completed
+ * @return false Still busy configuring
+ */
+static bool invensense3_config_42670(struct invensense3_t *inv) {
+  switch(inv->config_idx) {
+    case 0:
+      /* Reset the device */
+      if(invensense3_register_write(inv, INV3REG_70_SIGNAL_PATH_RESET, BIT_70_SOFT_RESET_DEVICE_CONFIG))
+        inv->config_idx++;
+      inv->timer = get_sys_time_usec();
+      break;
+
+    case 1:
+      /* Because reset takes time wait ~1ms */
+      if((get_sys_time_usec() - inv->timer) < 1e3)
+        break;
+
+      /* Start the accel en gyro in low noise mode, this also starts the internal clock (needed for MREG access) */
+      if(invensense3_register_write(inv, INV3REG_70_PWR_MGMT0, (ACCEL_MODE_LN << ACCEL_MODE_SHIFT) | (GYRO_MODE_LN << GYRO_MODE_SHIFT)))
+        inv->config_idx++;
+      inv->timer = get_sys_time_usec();
+      break;
+
+    case 2:
+      /* Because starting takes time wait ~1ms */
+      if((get_sys_time_usec() - inv->timer) < 1e3)
+        break;
+
+      /* Check that the internal clock runs */
+      if(invensense3_register_read(inv, INV3REG_70_MCLK_RDY, 1))
+        inv->config_idx++;
+      break;
+
+    case 3:
+      /* Restart from the reset when the clock is not running */
+      if(inv->rx_buffer[1] == 0) {
+        inv->config_idx = 0;
+        break;
+      }
+
+      /* Select MREG1 for writing */
+      if(invensense3_register_write(inv, INV3REG_70_BLK_SEL_W, INV3_70_MREG1))
+        inv->config_idx++;
+      break;
+
+    case 4:
+      if(invensense3_register_write(inv, INV3REG_70_MADDR_W, INV3REG_70_MREG1_FIFO_CONFIG5))
+        inv->config_idx++;
+      break;
+
+    case 5:
+      /* FIFO content: accel and gyro (16 bytes packet 3, with temperature and timestamp) */
+      if(invensense3_register_write(inv, INV3REG_70_M_W, BIT_70_FIFO_ACCEL_EN | BIT_70_FIFO_GYRO_EN))
+        inv->config_idx++;
+      inv->timer = get_sys_time_usec();
+      break;
+
+    case 6:
+      /* Wait 10us after an MREG write */
+      if((get_sys_time_usec() - inv->timer) < 10)
+        break;
+
+      /* Configure the gyro ODR/FS (same FS codes as the ICM42688, 2000 to 250dps) */
+      if(invensense3_register_write(inv, INV3REG_70_GYRO_CONFIG0, (inv->gyro_range << GYRO_FS_SEL_SHIFT) | (invensense3_42670_odr(inv->gyro_samplerate) << GYRO_ODR_SHIFT)))
+        inv->config_idx++;
+      break;
+
+    case 7:
+      /* Configure the accel ODR/FS (16G is code 0) */
+      if(invensense3_register_write(inv, INV3REG_70_ACCEL_CONFIG0, ((inv->accel_range - 1) << ACCEL_FS_SEL_SHIFT) | (invensense3_42670_odr(inv->accel_samplerate) << ACCEL_ODR_SHIFT)))
+        inv->config_idx++;
+      break;
+
+    case 8:
+      /* Gyro low pass filter bypassed (low noise mode has a fixed AAF) */
+      if(invensense3_register_write(inv, INV3REG_70_GYRO_CONFIG1, 0x30))
+        inv->config_idx++;
+      break;
+
+    case 9:
+      /* Accel low pass filter at 180Hz (no AAF for the accel) */
+      if(invensense3_register_write(inv, INV3REG_70_ACCEL_CONFIG1, 0x01))
+        inv->config_idx++;
+      break;
+
+    case 10:
+      /* FIFO count in records (little-endian data) */
+      if(invensense3_register_write(inv, INV3REG_70_INTF_CONFIG0, FIFO_COUNT_REC))
+        inv->config_idx++;
+      break;
+
+    case 11:
+      /* FIFO Stop-on-Full mode, not bypassed (enable the FIFO) */
+      if(invensense3_register_write(inv, INV3REG_70_FIFO_CONFIG1, BIT_70_FIFO_MODE_STOP_ON_FULL))
+        inv->config_idx++;
+      break;
+
+    case 12:
+      /* FIFO flush */
+      if(invensense3_register_write(inv, INV3REG_70_SIGNAL_PATH_RESET, BIT_70_FIFO_FLUSH))
+        inv->config_idx++;
+      break;
+
+    default:
+      inv->timer = 0;
+      return true;
+  }
+  return false;
 }
