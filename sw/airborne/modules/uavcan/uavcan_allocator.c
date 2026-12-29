@@ -110,38 +110,32 @@ static bool unique_id_identical(int index) {
 static void handleAllocationRequest(struct uavcan_iface_t *iface, uint8_t preferred_node_id) {
   uint8_t allocated_id = 0;
 
+  // A node that was allocated before (e.g. after a reboot) gets its previous ID back
   for(int i=0; i<UAVCAN_MAX_NODES; i++) {
-
-    if(uavcan_node_ids[i].allocated_id != 0) {
-      // allocation slot taken, check if unique id matches
-      if(unique_id_identical(i)) {
-        allocated_id = uavcan_node_ids[i].allocated_id;
-      }
-    }
-    else {
-      // free allocation slot
-
-      // copy unique id
-      for(int k=0; k<current_unique_id.len; k++) {
-        uavcan_node_ids[i].unique_id.data[k] = current_unique_id.data[k];
-      }
-      uavcan_node_ids[i].unique_id.len = current_unique_id.len;
-
-      int free_id = findFreeNodeID(preferred_node_id);
-
-      if(free_id != -1) {
-        uavcan_node_ids[i].allocated_id = free_id;
-        allocated_id = free_id;
-        break;
-      } else {
-        // error: not more free IDs
-        return;
-      }
-      
+    if(uavcan_node_ids[i].allocated_id != 0 && unique_id_identical(i)) {
+      allocated_id = uavcan_node_ids[i].allocated_id;
+      break;
     }
   }
 
-  struct uavcan_protocol_dynamic_node_id_Allocation response_msg;
+  if(allocated_id == 0) {
+    struct uavcan_node_mapping_t* mapping = get_free_id_mapping();
+    int free_id = findFreeNodeID(preferred_node_id);
+    if(!mapping || free_id == -1) {
+      // error: no free slot or node ID
+      return;
+    }
+
+    // copy unique id
+    for(int k=0; k<current_unique_id.len; k++) {
+      mapping->unique_id.data[k] = current_unique_id.data[k];
+    }
+    mapping->unique_id.len = current_unique_id.len;
+    mapping->allocated_id = free_id;
+    allocated_id = free_id;
+  }
+
+  struct uavcan_protocol_dynamic_node_id_Allocation response_msg = {0};
   // copy unique id
   for(int k=0; k<current_unique_id.len; k++) {
     response_msg.unique_id.data[k] = current_unique_id.data[k];
@@ -198,7 +192,7 @@ static void id_alloc_uavcan_cb(struct uavcan_iface_t *iface, CanardRxTransfer *t
     handleAllocationRequest(iface, msg.node_id);
     current_unique_id.len = 0;
   } else {
-    struct uavcan_protocol_dynamic_node_id_Allocation response_msg;
+    struct uavcan_protocol_dynamic_node_id_Allocation response_msg = {0};
     // copy unique id
     for(int k=0; k<current_unique_id.len; k++) {
       response_msg.unique_id.data[k] = current_unique_id.data[k];
@@ -231,8 +225,10 @@ static void node_info_resp_cb(struct uavcan_iface_t *iface, CanardRxTransfer *tr
   if(!mapping) {
     mapping = get_free_id_mapping();
   }
+  if(!mapping) {
+    return;   // allocation table full
+  }
 
-  
   mapping->allocated_id = transfer->source_node_id;
   for(int i=0; i<16; i++) {
     mapping->unique_id.data[i] = msg.hardware_version.unique_id[i];
