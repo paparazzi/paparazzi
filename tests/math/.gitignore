@@ -2,3 +2,6 @@ test_pprz_math.run
 test_pprz_geodetic.run
 test_state_interface.run
 test_butterworth.run
+test_airspeed_sensors_a.run
+test_airspeed_sensors_b.run
+test_airspeed_sensors_gauge.run
