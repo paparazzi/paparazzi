@@ -37,6 +37,7 @@ MATHLIB_PATH=$(PAPARAZZI_SRC)/var/build/math
 #####################################################
 # If you add more test files you add their names here
 TESTS = test_pprz_math.run test_pprz_geodetic.run test_state_interface.run
+TESTS += test_butterworth.run
 
 ###################################################
 # You should not need to touch the rest of the file
