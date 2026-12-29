@@ -65,7 +65,8 @@ test_wls_alloc.run: USER_CFLAGS += -O2 -DTEST_ALLOC -DWLS_N_U_MAX=8 -DWLS_N_V_MA
 
 # test_attitude_ref: rotorcraft attitude reference models with a stub airframe
 STAB_PATH=$(PAPARAZZI_SRC)/sw/airborne/firmwares/rotorcraft/stabilization
-test_attitude_ref.run: $(STAB_PATH)/stabilization_attitude_ref_euler_float.c $(STAB_PATH)/stabilization_attitude_ref_euler_int.c
+test_attitude_ref.run: $(STAB_PATH)/stabilization_attitude_ref_euler_float.c $(STAB_PATH)/stabilization_attitude_ref_euler_int.c \
+  $(STAB_PATH)/stabilization_attitude_ref_quat_int.c
 test_attitude_ref.run: USER_CFLAGS += -Istubs_attitude_ref
 
 %.run: %.c | math_shlib

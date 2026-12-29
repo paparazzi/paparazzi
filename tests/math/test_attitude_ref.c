@@ -24,14 +24,17 @@
  * Attitude reference models of the rotorcraft stabilization:
  * - euler float: the q and r damping must use omega.q / omega.r
  * - euler int: the reference rate must stay within STABILIZATION_ATTITUDE_REF_MAX_P
+ * - quat int: the step response must not depend on the update rate, and must settle on the setpoint
  */
 
 #include <stdio.h>
 #include <math.h>
+#include <stdbool.h>
 #include "tap.h"
 #include "generated/airframe.h"
 #include "firmwares/rotorcraft/stabilization/stabilization_attitude_ref_euler_float.h"
 #include "firmwares/rotorcraft/stabilization/stabilization_attitude_ref_euler_int.h"
+#include "firmwares/rotorcraft/stabilization/stabilization_attitude_ref_quat_int.h"
 
 /** 90 % rise time of the ideal second order model for a step of size step */
 static float ideal_rise_time(float omega, float zeta, float step, float dt)
@@ -83,10 +86,50 @@ static void test_euler_int(void)
   ok(pmax < 3.05f, "euler int ref: reference rate saturated at REF_MAX_P");
 }
 
+/** quat int ref, 0.5 rad roll step at freq Hz: 90 % rise time and roll after 8 s */
+static void quat_int_step(int freq, float *t90, float *phi_end)
+{
+  struct AttRefQuatInt ref;
+  attitude_ref_quat_int_init(&ref);
+  struct FloatRates omega = {6, 6, 3};
+  attitude_ref_quat_int_set_omega(&ref, &omega);
+  struct FloatEulers e = {0.5f, 0, 0};
+  struct FloatQuat qf;
+  float_quat_of_eulers(&qf, &e);
+  struct Int32Quat sp;
+  QUAT_BFP_OF_REAL(sp, qf);
+  const float dt = 1.f / freq;
+  *t90 = -1;
+  for (int k = 1; k <= freq * 8; k++) {
+    attitude_ref_quat_int_update(&ref, &sp, dt);
+    if (*t90 < 0 && ANGLE_FLOAT_OF_BFP(ref.euler.phi) > 0.45f) { *t90 = k * dt; }
+  }
+  *phi_end = ANGLE_FLOAT_OF_BFP(ref.euler.phi);
+}
+
+static void test_quat_int(void)
+{
+  const int freqs[] = {160, 512, 1000};
+  float t90[3], phi[3];
+  const float ti = ideal_rise_time(6, 0.85f, 0.5f, 1.f / 1000);
+  bool rise_ok = true, settle_ok = true;
+  for (int i = 0; i < 3; i++) {
+    quat_int_step(freqs[i], &t90[i], &phi[i]);
+    note("quat_int: roll step 0.5 rad, omega 6, zeta 0.85, %4d Hz: 90%% rise %.3f s (ideal %.3f), "
+         "roll after 8 s %.2f deg (sp %.2f)", freqs[i], t90[i], ti, phi[i] * 180 / M_PI, 0.5 * 180 / M_PI);
+    /* fixed-point quaternion integration: allow a few % on the rise time */
+    rise_ok &= fabsf(t90[i] - ti) < 0.06f * ti;
+    settle_ok &= fabsf(phi[i] - 0.5f) < 0.001f;
+  }
+  ok(rise_ok, "quat int ref: step response independent of the update rate");
+  ok(settle_ok, "quat int ref: settles on the setpoint (no dead zone at low ref rate)");
+}
+
 int main(void)
 {
-  plan(2);
+  plan(4);
   test_euler_float();
   test_euler_int();
+  test_quat_int();
   done_testing();
 }
