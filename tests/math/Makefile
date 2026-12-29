@@ -36,7 +36,9 @@ MATHLIB_PATH=$(PAPARAZZI_SRC)/var/build/math
 
 #####################################################
 # All test_*.c files are built and run; add extra sources or flags per test below
-TESTS = $(patsubst %.c,%.run,$(wildcard test_*.c))
+# test_airspeed_sensors.c is built once per MS45xx configuration (see below)
+TESTS = $(patsubst %.c,%.run,$(filter-out test_airspeed_sensors.c,$(wildcard test_*.c)))
+TESTS += test_airspeed_sensors_a.run test_airspeed_sensors_b.run test_airspeed_sensors_gauge.run
 
 ###################################################
 # You should not need to touch the rest of the file
@@ -58,6 +60,14 @@ test: build_tests
 
 # test_state_interface also depends on state.c
 test_state_interface.run: $(PAPARAZZI_SRC)/sw/airborne/state.c
+
+# airspeed drivers, one build per MS45xx configuration
+test_airspeed_sensors_a.run: USER_CFLAGS += -DMS45XX_CFG=0
+test_airspeed_sensors_b.run: USER_CFLAGS += -DMS45XX_CFG=1
+test_airspeed_sensors_gauge.run: USER_CFLAGS += -DMS45XX_CFG=2
+test_airspeed_sensors_%.run: test_airspeed_sensors.c | math_shlib
+	@echo BUILD $@
+	$(Q)$(CC) -I$(PAPARAZZI_SRC)/sw/airborne -I$(PAPARAZZI_SRC)/sw/include -I$(PAPARAZZI_SRC)/tests/common $(USER_CFLAGS) $(PAPARAZZI_SRC)/tests/common/tap.c $^ -lm -o $@
 
 %.run: %.c | math_shlib
 	@echo BUILD $@

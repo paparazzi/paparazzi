@@ -42,6 +42,11 @@
 #define AIRSPEED_CONSISTENCY_INTERVAL 10
 #endif
 
+/** Cutoff frequency (Hz) of the airspeed filter, below half the periodic frequency */
+#ifndef AIRSPEED_CONSISTENCY_FILTER_CUTOFF
+#define AIRSPEED_CONSISTENCY_FILTER_CUTOFF 0.2f
+#endif
+
 #if AIRSPEED_CONSISTENCY_BUFFER_SIZE < AIRSPEED_CONSISTENCY_MIN_SAMPLES
 #error "AIRSPEED_CONSISTENCY_BUFFER_SIZE must be larger than or equal to AIRSPEED_CONSISTENCY_MIN_SAMPLES"
 #endif
@@ -61,8 +66,9 @@ static Butterworth2LowPass tas_filt;
 
 void airspeed_consistency_init(void) {
   reset_speeds();
-  float tau   = 1.0 / (2.0 * M_PI);
-  init_butterworth_2_low_pass(&tas_filt, tau, 1.0 / NAVIGATION_FREQUENCY, 0.0);
+  // The filter runs in the periodic, at AIRSPEED_CONSISTENCY_PERIODIC_FREQ
+  float tau = 1.f / (2.f * M_PI * AIRSPEED_CONSISTENCY_FILTER_CUTOFF);
+  init_butterworth_2_low_pass(&tas_filt, tau, 1.f / AIRSPEED_CONSISTENCY_PERIODIC_FREQ, 0.f);
 }
 
 void airspeed_consistency_periodic(void) {
