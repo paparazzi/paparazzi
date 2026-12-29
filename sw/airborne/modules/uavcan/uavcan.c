@@ -288,7 +288,12 @@ static uint8_t* get_transfer_id(struct uavcan_iface_t *iface, uint8_t destinatio
   if (transfer_id == NULL) {
     // key does not exists yet
     uint8_t zero = 0;
-    kv_set(&iface->transfer_ids_store, key, &zero);
+    if (kv_set(&iface->transfer_ids_store, key, &zero) == 0) {
+      transfer_id = (uint8_t*)kv_get(&iface->transfer_ids_store, key);
+    } else {
+      // store full: share one transfer ID so the transfer is still sent
+      transfer_id = &iface->transfer_id_overflow;
+    }
   }
 
   return transfer_id;
