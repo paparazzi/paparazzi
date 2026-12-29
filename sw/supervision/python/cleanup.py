@@ -48,6 +48,13 @@ def collect(server, margin=vu.DEFAULT_MARGIN, cancel=None):
     flights = fm.status(server, fm.scan_flights(None, cancel=cancel), margin)
     items = []
     remember = []   # media on the server through their flights: kept per file, still known once the log is deleted
+    # media with a flight in the logs: still known once that log is deleted, so they never become "no flight"
+    had_flight = state.get("media_flight", {})
+    seen = {"videos": set(), "audio": set()}
+    flown = {"videos": set(), "audio": set()}
+
+    def no_flight_why(kind, name):
+        return "its flight log was deleted, not uploaded" if name in had_flight.get(kind, {}) else "no flight in the logs"
     for name, data, log, ds, ls in lu.find_pairs(lu.LOGS_DIR):
         entry = logs.get(name) or {}
         ok = entry.get("result") in ON_SERVER and entry.get("sig") == lu.signature(ds, ls)
@@ -63,9 +70,12 @@ def collect(server, margin=vu.DEFAULT_MARGIN, cancel=None):
         return mine
 
     for v in vu.scan_videos():
+        seen["videos"].add(v["name"])
         if v["recording"]:
             continue
         mine = per_flight(v, "videos")
+        if mine:
+            flown["videos"].add(v["name"])
         entry = videos_done.get(v["name"]) or {}
         if v["end"] - v["start"] < 1:
             ok, why = True, "empty (no video)"
@@ -75,13 +85,17 @@ def collect(server, margin=vu.DEFAULT_MARGIN, cancel=None):
             ok, why = True, f"its flight{'s' if len(mine) > 1 else ''} on the server"
             remember.append(("videos", v["name"], {"sig": v["sig"], "result": "Uploaded"}))
         else:
-            ok, why = False, "no flight in the logs" if not mine else "not uploaded"
+            ok, why = False, no_flight_why("videos", v["name"]) if not mine else "not uploaded"
         items.append(item("Video", v["name"], [v["path"]], ok, why, len(mine)))
-        items[-1]["no_flight"] = not ok and not mine     # recorded without a flight (e.g. on the ground)
+        # recorded without a flight (e.g. on the ground)
+        items[-1]["no_flight"] = not ok and not mine and v["name"] not in had_flight.get("videos", {})
     for a in au.scan_audio():
+        seen["audio"].add(a["name"])
         if a["recording"]:
             continue
         mine = per_flight(a, "audio")
+        if mine:
+            flown["audio"].add(a["name"])
         entry = audio_done.get(a["name"]) or {}
         base = os.path.splitext(a["path"])[0]
         paths = [a["path"], base + au.TRANSCRIPT_EXT, base + ".txt"]
@@ -93,13 +107,18 @@ def collect(server, margin=vu.DEFAULT_MARGIN, cancel=None):
         elif mine and all(f["transcript_done"] for f in mine):
             ok, why = False, "only the transcript is on the server"
         else:
-            ok, why = False, "no flight in the logs" if not mine else "not uploaded"
+            ok, why = False, no_flight_why("audio", a["name"]) if not mine else "not uploaded"
         items.append(item("Audio", a["name"], paths, ok, why, len(mine)))
-        items[-1]["no_flight"] = not ok and not mine
-    if remember:
+        items[-1]["no_flight"] = not ok and not mine and a["name"] not in had_flight.get("audio", {})
+    # the media files still there, which have (or had) a flight
+    keep = {k: sorted((set(had_flight.get(k, {})) & seen[k]) | flown[k]) for k in seen}
+    changed = any(set(keep[k]) != set(had_flight.get(k, {})) for k in seen)
+    if remember or changed:
         def change(state):
             for kind, name, entry in remember:
                 state.setdefault(kind, {}).setdefault(sk, {})[name] = entry
+            if changed:
+                state["media_flight"] = {k: {n: True for n in keep[k]} for k in keep}
         lu.update_state(change)
     return items, flights
 
