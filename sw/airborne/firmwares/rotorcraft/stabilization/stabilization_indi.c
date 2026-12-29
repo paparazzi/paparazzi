@@ -299,10 +299,27 @@ float estimation_rate_dd[INDI_NUM_ACT];
 float du_estimation[INDI_NUM_ACT];
 float ddu_estimation[INDI_NUM_ACT];
 
+// Row of the Z thrust in the effectiveness matrix
+// (4 outputs: p q r Tz, 5 outputs: p q r Tz Tx, 6 outputs: p q r Tx Ty Tz)
+#if INDI_OUTPUTS == 6
+#define INDI_THRUST_Z_ROW 5
+#else
+#define INDI_THRUST_Z_ROW 3
+#endif
+
 // The learning rate per axis (roll, pitch, yaw, thrust), for the effectiveness
 // per normalized command. Same adaptation speed as before the change of unit:
 // former rates {1e-5, 1e-5, 3e-6, 2e-6} times (MAX_PPRZ / 1000)^2 = 92.16
-float mu1[INDI_OUTPUTS] = {0.0009216, 0.0009216, 0.00027648, 0.00018432};
+// Only the Z thrust row is adapted (from the z jerk), the X and Y thrust rows are not.
+float mu1[INDI_OUTPUTS] = {0.0009216, 0.0009216, 0.00027648,
+#if INDI_OUTPUTS == 4
+                           0.00018432
+#elif INDI_OUTPUTS == 5
+                           0.00018432, 0.
+#elif INDI_OUTPUTS == 6
+                           0., 0., 0.00018432
+#endif
+                          };
 // The learning rate for the propeller inertia (200 times mu1 of roll)
 float mu2 = 0.18432;
 
@@ -1079,7 +1096,9 @@ void lms_estimation(void)
   float_vect_smul(du_estimation, actuator_state_filt_vectd, 1.f / MAX_PPRZ, INDI_NUM_ACT);
   float_vect_smul(ddu_estimation, actuator_state_filt_vectdd, 1.f / ((float)MAX_PPRZ * PERIODIC_FREQUENCY), INDI_NUM_ACT);
 
-  float ddx_estimation[INDI_OUTPUTS] = {estimation_rate_dd[0], estimation_rate_dd[1], estimation_rate_dd[2], indi_accel_d};
+  // Only the rows with a measured output are adapted (see mu1)
+  float ddx_estimation[INDI_OUTPUTS] = {estimation_rate_dd[0], estimation_rate_dd[1], estimation_rate_dd[2]};
+  ddx_estimation[INDI_THRUST_Z_ROW] = indi_accel_d;
 
   //Estimation of G
   // TODO: only estimate when du_norm2 is large enough (enough input)
@@ -1102,7 +1121,7 @@ void lms_estimation(void)
       for (j = 0; j < INDI_NUM_ACT; j++) {
         calc_g2_element(ddx_error, j, mu2);
       }
-    } else if (i == 3) {
+    } else if (i == INDI_THRUST_Z_ROW) {
       // If the acceleration change is very large (rough landing), don't adapt
       if (fabs(indi_accel_d) > 60.0) {
         ddx_error = 0.0;
