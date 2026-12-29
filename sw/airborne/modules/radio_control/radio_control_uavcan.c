@@ -26,10 +26,8 @@ static pprz_mutex_t rc_mtx;
 
 static void rc_uavcan_cb(struct uavcan_iface_t *iface __attribute__((unused)), CanardRxTransfer *transfer) {
   if(pprz_mtx_trylock(&rc_mtx) == 0) {
-    if(dronecan_sensors_rc_RCInput_decode(transfer, &rc_dronecan_msg)) {
-      return; // decode error
-    }
-    rc_frame_available = true;
+    // decode returns true on error, drop the (partially decoded) frame
+    rc_frame_available = !dronecan_sensors_rc_RCInput_decode(transfer, &rc_dronecan_msg);
     pprz_mtx_unlock(&rc_mtx);
   }
 }

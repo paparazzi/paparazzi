@@ -79,31 +79,33 @@ static inline void sbus_dual_decode_event(void)
   sbus_common_decode_event(&sbus2, &SBUS2_UART_DEV);
 }
 
+/** Handle a frame of one receiver
+ * Frames sent by a receiver in failsafe mode are dropped, so the other receiver
+ * (or the RC timeout) takes over.
+ */
+static void sbus_dual_handle_frame(struct Sbus *sbus_p)
+{
+  if (!sbus_p->frame_available) {
+    return;
+  }
+  sbus_p->frame_available = false;
+  if (sbus_p->rc_lost || sbus_p->rc_failsafe) {
+    return;
+  }
+  radio_control.frame_cpt++;
+  radio_control.time_since_last_frame = 0;
+  if (radio_control.radio_ok_cpt > 0) {
+    radio_control.radio_ok_cpt--;
+  } else {
+    radio_control.status = RC_OK;
+    NormalizePpmIIR(sbus_p->pulses, radio_control);
+    AbiSendMsgRADIO_CONTROL(RADIO_CONTROL_SBUS_DUAL_ID, &radio_control);
+  }
+}
+
 void sbus_dual_event(void)
 {
   sbus_dual_decode_event();
-  if (sbus2.frame_available) {
-    radio_control.frame_cpt++;
-    radio_control.time_since_last_frame = 0;
-    if (radio_control.radio_ok_cpt > 0) {
-      radio_control.radio_ok_cpt--;
-    } else {
-      radio_control.status = RC_OK;
-      NormalizePpmIIR(sbus2.pulses, radio_control);
-      AbiSendMsgRADIO_CONTROL(RADIO_CONTROL_SBUS_DUAL_ID, &radio_control);
-    }
-    sbus2.frame_available = false;
-  }
-  if (sbus1.frame_available) {
-    radio_control.frame_cpt++;
-    radio_control.time_since_last_frame = 0;
-    if (radio_control.radio_ok_cpt > 0) {
-      radio_control.radio_ok_cpt--;
-    } else {
-      radio_control.status = RC_OK;
-      NormalizePpmIIR(sbus1.pulses, radio_control);
-      AbiSendMsgRADIO_CONTROL(RADIO_CONTROL_SBUS_DUAL_ID, &radio_control);
-    }
-    sbus1.frame_available = false;
-  }
+  sbus_dual_handle_frame(&sbus2);
+  sbus_dual_handle_frame(&sbus1);
 }

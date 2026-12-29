@@ -163,6 +163,11 @@ static void sts3032_event(struct sts3032 *sts)
           sts->nb_bytes_expected = uart_getch(sts->periph); //length
           sts->rx_checksum = sts->rx_id + sts->nb_bytes_expected;
           sts->rx_state = STS3032_RX_GOT_LENGTH;
+          if (sts->nb_bytes_expected < 2) {
+            // length covers at least the state and checksum bytes
+            sts->rx_state = STS3032_RX_IDLE;
+            sts->nb_bytes_expected = 1;
+          }
         }
         break;
       case STS3032_RX_GOT_LENGTH:
@@ -181,6 +186,10 @@ static void sts3032_event(struct sts3032 *sts)
             }
           } else {
             sts->nb_failed_checksum++;
+          }
+          if (!sts->echo) {
+            // reply received (valid or not), the bus is free for the next message
+            sts->wait_reply = false;
           }
           sts->echo = false;
           sts->rx_state = STS3032_RX_IDLE;
@@ -205,7 +214,7 @@ static void handle_reply(struct sts3032 *sts, uint8_t id, uint8_t state, uint8_t
 
     switch (sts->read_addr + offset) {
       case SMS_STS_PRESENT_POSITION_L:
-        if (offset + 2 < length) {
+        if (offset + 2 > length) {
           return;
         }
         sts->pos[index] =  buf_param[offset] | (buf_param[offset + 1] << 8);
