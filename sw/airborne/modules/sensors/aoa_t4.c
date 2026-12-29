@@ -28,6 +28,7 @@
 
 #include "modules/sensors/aoa_t4.h"
 #include "generated/airframe.h"
+#include "generated/modules.h"
 #include "modules/core/abi.h"
 #include "state.h"
 #include "std.h"
@@ -80,7 +81,7 @@
 #ifdef AOA_T4_USE_FILTER
 Butterworth2LowPass aoa_t4_lowpass_filter;
 #ifndef AOA_T4_FILTER_SAMPLING_TIME
-#define AOA_T4_FILTER_SAMPLING_TIME 0.0005 // 200Hz
+#define AOA_T4_FILTER_SAMPLING_TIME (1.f / AOA_T4_UPDATE_FREQ) // aoa_t4_update() periodic
 #endif
 #endif
 
@@ -360,7 +361,7 @@ void aoa_t4_update(void)
     ssa_t4.angle = a_rad;
 
 #if SSA_T4_USE_FILTER
-    ssa_t4.angle = update_butterworth_2_low_pass(&aoa_t4_lowpass_filter, ssa_t4.angle);
+    ssa_t4.angle = update_butterworth_2_low_pass(&ssa_t4_lowpass_filter, ssa_t4.angle);
 #endif
 
  // Do set values in the state for AOA
