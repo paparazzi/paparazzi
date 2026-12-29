@@ -123,14 +123,13 @@ bool nmea_parse_perdcrv(void)
   gps_nmea.state.ned_vel.x = north_vel * 100; // in cm/s
   // PERDCRV has no vertical velocity
   gps_nmea.state.ned_vel.z = 0;
-  SetBit(gps_nmea.state.valid_fields, GPS_VALID_VEL_NED_BIT);
+  SetBit(gps_nmea.state.valid_fields, GPS_VALID_VEL_NED_H_BIT);
 
-  //Convert velocity to ecef (needs a valid position)
+  // Convert velocity to ecef for telemetry (needs a valid position); not marked valid, vz is unknown
   if (bit_is_set(gps_nmea.state.valid_fields, GPS_VALID_POS_ECEF_BIT)) {
     struct LtpDef_i ltp;
     ltp_def_from_ecef_i(&ltp, &gps_nmea.state.ecef_pos);
     ecef_of_ned_vect_i(&gps_nmea.state.ecef_vel, &ltp, &gps_nmea.state.ned_vel);
-    SetBit(gps_nmea.state.valid_fields, GPS_VALID_VEL_ECEF_BIT);
   }
 
   /* indicate that msg was valid and gps_nmea.state updated */

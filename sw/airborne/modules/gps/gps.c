@@ -537,7 +537,8 @@ struct EcefCoor_i ecef_vel_int_from_gps(struct GpsState *gps_s) {
   struct EcefCoor_i ecef_vel_i = { 0, 0, 0 };
   if (bit_is_set(gps_s->valid_fields, GPS_VALID_VEL_ECEF_BIT)) {
     return gps_s->ecef_vel;
-  } else if (bit_is_set(gps_s->valid_fields, GPS_VALID_VEL_NED_BIT)) {
+  } else if (bit_is_set(gps_s->valid_fields, GPS_VALID_VEL_NED_BIT) ||
+             bit_is_set(gps_s->valid_fields, GPS_VALID_VEL_NED_H_BIT)) {
     struct LtpDef_i def;
     if (bit_is_set(gps_s->valid_fields, GPS_VALID_POS_LLA_BIT)) {
       ltp_def_from_lla_i(&def, &gps_s->lla_pos);
@@ -570,7 +571,8 @@ struct NedCoor_f ned_vel_float_from_gps(struct GpsState *gps_s) {
  */
 struct NedCoor_i ned_vel_int_from_gps(struct GpsState *gps_s) {
   struct NedCoor_i ned_vel_i = { 0, 0, 0 };
-  if (bit_is_set(gps_s->valid_fields, GPS_VALID_VEL_NED_BIT)) {
+  if (bit_is_set(gps_s->valid_fields, GPS_VALID_VEL_NED_BIT) ||
+      bit_is_set(gps_s->valid_fields, GPS_VALID_VEL_NED_H_BIT)) {
     return gps_s->ned_vel;
   } else if (bit_is_set(gps_s->valid_fields, GPS_VALID_VEL_ECEF_BIT)) {
     struct LtpDef_i def;
