@@ -232,11 +232,12 @@ void nps_fdm_run_step(bool launch __attribute__((unused)), double *commands, int
 static void init_ltp(void)
 {
   struct LlaCoor_d llh_nav0;
+  double hmsl0; /* Height above the geoid */
   if (!isnan(nps_main.initial_pos_lla[0]) && !isnan(nps_main.initial_pos_lla[1]) && !isnan(nps_main.initial_pos_lla[2])) {
-    // Use command-line lat lon alt
-    llh_nav0.lat = nps_main.initial_pos_lla[0];
-    llh_nav0.lon = nps_main.initial_pos_lla[1];
-    llh_nav0.alt = nps_main.initial_pos_lla[2];
+    // Use command-line lat lon (deg) and hmsl
+    llh_nav0.lat = RadOfDeg(nps_main.initial_pos_lla[0]);
+    llh_nav0.lon = RadOfDeg(nps_main.initial_pos_lla[1]);
+    hmsl0 = nps_main.initial_pos_lla[2];
   } else if (!isnan(nps_main.initial_pos_enu[0]) && !isnan(nps_main.initial_pos_enu[1]) && !isnan(nps_main.initial_pos_enu[2])) {
     // Use command-line ENU
     double x = nps_main.initial_pos_enu[0];
@@ -245,18 +246,20 @@ static void init_ltp(void)
     // use a local approximation from the flight plan reference point
     llh_nav0.lat = RadOfDeg((double)NAV_LAT0 / 1e7) + y / earth_radius;
     llh_nav0.lon = RadOfDeg((double)NAV_LON0 / 1e7) + x / (earth_radius * cos(RadOfDeg(NAV_LAT0 / 1e7)));
-    llh_nav0.alt = (double)(NAV_ALT0) / 1000.0 + z;
+    hmsl0 = (double)(NAV_ALT0) / 1000.0 + z;
   } else {
     llh_nav0.lat = RadOfDeg((double)NAV_LAT0 / 1e7);
     llh_nav0.lon = RadOfDeg((double)NAV_LON0 / 1e7);
-    llh_nav0.alt = (double)(NAV_ALT0) / 1000.0;
+    hmsl0 = (double)(NAV_ALT0) / 1000.0;
   }
+  /* Height above the ellipsoid, using the geoid separation of the flight plan reference */
+  llh_nav0.alt = hmsl0 + (double)(NAV_MSL0) / 1000.;
 
   struct EcefCoor_d ecef_nav0;
   ecef_of_lla_d(&ecef_nav0, &llh_nav0);
 
   ltp_def_from_ecef_d(&ltpdef, &ecef_nav0);
-  ltpdef.hmsl = (double)NAV_ALT0 / 1000.; /* Height above the geoid */
+  ltpdef.hmsl = hmsl0;
 
   fdm.ecef_pos = ecef_nav0;
   fdm.hmsl = ltpdef.hmsl;
