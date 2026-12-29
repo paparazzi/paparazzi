@@ -343,7 +343,7 @@ Together with the periodic function, the module XML can specify a ``START`` and 
 the module is started or stopped, respectively. The ``autorun`` attribute in the module XML's ``periodic`` element
 controls whether your module is started automatically or manually; you can manually start and stop modules from the GCS
 by going to ``Settings -> System -> Modules``, selecting ``START`` or ``STOP`` and clicking the green checkmark.
-You can find an example of start and stop functions functions in ``sw/airborne/modules/loggers/file_logger.c``,
+You can find an example of start and stop functions functions in ``sw/airborne/modules/loggers/logger_file.c``,
 where they are used to open and close the log file.
 
 If modules are loaded with periodical functions that are not locked, a new tab will automatically appear in the setting
