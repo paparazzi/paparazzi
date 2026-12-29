@@ -42,10 +42,17 @@
 #endif
 
 
-/** Update frequency
+/** Time resolution of the fixed point reference: one integration step of
+ *  the representation is 1/#GV_FREQ s. The real update rate is
+ *  #GUIDANCE_V_REF_FREQ, the steps are scaled by #GV_FREQ / #GUIDANCE_V_REF_FREQ.
  */
 #define GV_FREQ_FRAC 9
 #define GV_FREQ (1<<GV_FREQ_FRAC)
+
+/** Frequency at which the vertical reference is updated (guidance_v_run) */
+#ifndef GUIDANCE_V_REF_FREQ
+#define GUIDANCE_V_REF_FREQ PERIODIC_FREQUENCY
+#endif
 
 /** reference model vertical accel in meters/s^2 (output)
  *  fixed point representation with #GV_ZDD_REF_FRAC
