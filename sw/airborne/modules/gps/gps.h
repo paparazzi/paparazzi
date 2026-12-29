@@ -52,6 +52,7 @@ extern "C" {
 #define GPS_VALID_VEL_NED_BIT  4
 #define GPS_VALID_HMSL_BIT     5
 #define GPS_VALID_COURSE_BIT   6
+#define GPS_VALID_VEL_NED_H_BIT 7 ///< horizontal NED velocity only: no vertical velocity (ned_vel.z = 0) and no sacc
 
 #ifndef GPS_NB_CHANNELS
 #define GPS_NB_CHANNELS 40
