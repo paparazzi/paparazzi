@@ -39,6 +39,7 @@ struct i2c_transaction { volatile uint8_t buf[32]; volatile enum I2CTransactionS
 struct i2c_periph { int dummy; };
 static struct i2c_periph i2c1, i2c2;
 static int i2c_tx_count;
+static uint16_t i2c_tx_cmd;  // last 2-byte command sent
 static bool i2c_tx_ok = true;
 static bool i2c_receive(struct i2c_periph *p, struct i2c_transaction *t, uint8_t a, uint16_t l)
 {
@@ -47,10 +48,12 @@ static bool i2c_receive(struct i2c_periph *p, struct i2c_transaction *t, uint8_t
 static bool i2c_transmit(struct i2c_periph *p, struct i2c_transaction *t, uint8_t a, uint8_t l)
 {
   (void)p; (void)a; (void)l; i2c_tx_count++;
+  i2c_tx_cmd = (uint16_t)((t->buf[0] << 8) | t->buf[1]);
   t->status = i2c_tx_ok ? I2CTransPending : I2CTransFailed;
   return i2c_tx_ok;
 }
-static uint32_t get_sys_time_usec(void) { return 0; }
+static uint32_t sys_time_us;
+static uint32_t get_sys_time_usec(void) { return sys_time_us; }
 static float last_dp;
 #define AbiSendMsgBARO_DIFF_RAW(id, ts, p) do { last_dp = (p); } while (0)
 #define AbiSendMsgTEMPERATURE_RAW(id, ts, t, ty) do {} while (0)
@@ -104,34 +107,61 @@ static void test_ms45xx(void)
 }
 
 /* SDP3x: a failed start command is sent again, reads start once it is accepted */
+/* one sdp3x periodic step; returns the command sent or 0 */
+static uint16_t sdp_step(void)
+{
+  int n = i2c_tx_count;
+  sdp3x_periodic();
+  return (i2c_tx_count != n) ? i2c_tx_cmd : 0;
+}
+
+static void sdp_result(enum I2CTransactionStatus st)
+{
+  sdp3x_trans.status = st;
+  sdp3x_event();
+}
+
 static void test_sdp3x(void)
 {
   sdp3x_init();
   i2c_tx_count = 0;
-  sdp3x_periodic();
-  sdp3x_trans.status = I2CTransFailed;  // start command not acknowledged (sensor still booting)
-  sdp3x_event();
-  sdp3x_periodic();
-  ok(i2c_tx_count == 2 && !sdp3x.initialized, "SDP3x start command sent again after a NACK (%d sent)", i2c_tx_count);
+  sys_time_us = 1000;
+  uint16_t c1 = sdp_step();
+  sdp_result(I2CTransSuccess);           // stop accepted (sensor was still measuring)
+  sys_time_us += 400;
+  uint16_t c2 = sdp_step();               // before the 500 us wait
+  sys_time_us += 100;
+  uint16_t c3 = sdp_step();
+  ok(c1 == 0x3FF9 && c2 == 0 && c3 == 0x3615, "SDP3x stop, 500 us wait, start (0x%04X 0x%04X 0x%04X)", c1, c2, c3);
 
-  sdp3x_trans.status = I2CTransFailed;
-  sdp3x_event();
-  i2c_tx_ok = false;  // I2C queue full, the transaction fails at once
+  sdp_result(I2CTransFailed);            // start not acknowledged
+  uint16_t c4 = sdp_step();
+  sdp_result(I2CTransFailed);            // stop not acknowledged (sensor idle or booting)
+  sys_time_us += 500;
+  uint16_t c5 = sdp_step();
+  ok(c4 == 0x3FF9 && c5 == 0x3615 && !sdp3x.initialized,
+     "SDP3x stop and start again after a start NACK, start after a stop NACK (0x%04X 0x%04X)", c4, c5);
+
+  sdp_result(I2CTransFailed);
+  i2c_tx_ok = false;                      // I2C queue full, the transaction fails at once
   sdp3x_periodic();
   i2c_tx_ok = true;
   sdp3x_event();
-  ok(!sdp3x.initialized, "SDP3x not started when the start command is not queued");
+  ok(!sdp3x.initialized, "SDP3x not started when a command is not queued");
 
-  sdp3x_periodic();
-  sdp3x_trans.status = I2CTransSuccess;
-  sdp3x_event();
-  ok(sdp3x.initialized, "SDP3x reads once the start command is accepted");
+  for (int i = 0; i < 4 && !sdp3x.initialized; i++) {
+    sys_time_us += 500;
+    if (sdp_step() != 0) {
+      sdp_result(I2CTransSuccess);
+    }
+  }
+  ok(sdp3x.initialized && i2c_tx_cmd == 0x3615, "SDP3x reads once the start command is accepted");
 }
 
 int main(void)
 {
   note("running airspeed sensor tests");
-  plan(5);
+  plan(6);
   test_ms45xx();
   test_sdp3x();
   done_testing();

@@ -9,6 +9,7 @@
     <define name="SDP3X_I2C_DEV" value="i2cX" description="set i2c peripheral (default: i2c2)"/>
     <define name="SDP3X_I2C_ADDR" value="0x50" description="i2c slave address (default: 0x50)"/>
     <define name="SDP3X_PRESSURE_SCALE" value="1.0" description="pressure scaling factor to convert raw output to Pa (default: set according to pressure range and output type according to datasheet)"/>
+    <define name="SDP3X_STOP_WAIT_US" value="500" description="wait after the stop command before the start command, in us (default: 500, datasheet)"/>
   </doc>
 
   <settings>
