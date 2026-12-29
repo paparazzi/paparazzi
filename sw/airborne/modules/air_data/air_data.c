@@ -494,12 +494,19 @@ static float air_data_sensor_eas(struct air_data_sensor_t *s)
 
 /** Reject a pitot far below the GPS minus wind airspeed, at each value so a wrong one is never used.
  * A rejected pitot is used again above WIND_PITOT_RATIO_OK times that airspeed (hysteresis).
+ * Without a check (below AIR_DATA_WIND_PITOT_MIN_AIRSPEED) a rejected pitot stays rejected in flight,
+ * so it is not used again when slow, and released on the ground.
  * Only the sensors that send (not the empty slots or a silent sensor), not the estimates. */
 static void air_data_wind_pitot_check(struct air_data_sensor_t *s, float now)
 {
-  const float ratio = s->rejected ? WIND_PITOT_RATIO_OK : AIR_DATA_WIND_PITOT_RATIO;
-  s->rejected = air_data_healthy(s->abi_id, s->time, s->dt, now) && !AIR_DATA_IS_ESTIMATE(s->abi_id) &&
-                air_data_sensor_eas(s) < ratio * wind_pitot_eas;
+  if (!air_data_healthy(s->abi_id, s->time, s->dt, now) || AIR_DATA_IS_ESTIMATE(s->abi_id)) {
+    s->rejected = false;
+  } else if (isfinite(wind_pitot_eas)) {
+    const float ratio = s->rejected ? WIND_PITOT_RATIO_OK : AIR_DATA_WIND_PITOT_RATIO;
+    s->rejected = air_data_sensor_eas(s) < ratio * wind_pitot_eas;
+  } else if (!autopilot_in_flight()) {
+    s->rejected = false;
+  }
 }
 #endif
 

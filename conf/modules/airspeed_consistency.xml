@@ -5,6 +5,7 @@
     <description>
       Check consistency of airspeed measurements while flying circles.
     </description>
+    <define name="AIRSPEED_CONSISTENCY_FILTER_CUTOFF" value="0.2" description="cutoff frequency (Hz) of the airspeed filter, below half the periodic frequency of 1 Hz"/>
   </doc>
   <settings>
     <dl_settings>

@@ -89,33 +89,36 @@
 #define OutputPressureToPa PSI_TO_PA
 #endif
 
-#if MS45XX_OUTPUT_TYPE == 0
-/* Offset and scaling for OUTPUT TYPE A:
- * p_raw = (0.8*16383)/ (Pmax - Pmin) * (pressure - Pmin) + 0.1*16383
- * For differential sensors Pmax = MS45XX_PRESSURE_RANGE = -Pmin.
+/* Transfer function (TE "Interfacing to MEAS digital pressure modules"):
+ * p_raw = (OUT_SPAN*16383) / (Pmax - Pmin) * (pressure - Pmin) + OUT_MIN*16383
+ * Output type A: OUT_MIN = 0.1,  OUT_SPAN = 0.8 (10% to 90%)
+ * Output type B: OUT_MIN = 0.05, OUT_SPAN = 0.9 (5% to 95%)
+ * Differential: Pmin = -RANGE, Pmax = RANGE, zero pressure at half scale
+ * Gauge:        Pmin = 0,      Pmax = RANGE, zero pressure at OUT_MIN
  *
- * p_diff = (p_raw - 0.1*16383) * 2*RANGE/(0.8*16383) - RANGE
- * p_diff = p_raw * 2*RANGE/(0.8*16383) - (RANGE + (0.1 * 16383) * 2*RANGE/(0.8*16383)
- * p_diff = p_raw * 2*RANGE/(0.8*16383) - (1.25 * RANGE)
- * p_diff = (p_raw - offset) * scale
- * then convert to Pascal
+ * pressure = (p_raw - offset) * scale, then converted to Pascal
  */
+#if MS45XX_OUTPUT_TYPE == 0
+#define MS45XX_OUT_MIN 0.1
+#define MS45XX_OUT_SPAN 0.8
+#else
+#define MS45XX_OUT_MIN 0.05
+#define MS45XX_OUT_SPAN 0.9
+#endif
+
+#if MS45XX_PRESSURE_TYPE == 0
+#define MS45XX_PRESSURE_SPAN (2 * MS45XX_PRESSURE_RANGE)
+#define MS45XX_ZERO_COUNTS (16383 / 2)
+#else
+#define MS45XX_PRESSURE_SPAN (MS45XX_PRESSURE_RANGE)
+#define MS45XX_ZERO_COUNTS (MS45XX_OUT_MIN * 16383)
+#endif
+
 #ifndef MS45XX_PRESSURE_SCALE
-#define MS45XX_PRESSURE_SCALE (2 * MS45XX_PRESSURE_RANGE / (0.8 * 16383) * OutputPressureToPa)
+#define MS45XX_PRESSURE_SCALE (MS45XX_PRESSURE_SPAN / (MS45XX_OUT_SPAN * 16383) * OutputPressureToPa)
 #endif
 #ifndef MS45XX_PRESSURE_OFFSET
-#define MS45XX_PRESSURE_OFFSET (16383 / 2)
-#endif
-#else /* Can still be improved using another if statment with MS45XX_PRESSURE_TYPE etc. */
-/* Offset and scaling for OUTPUT TYPE B:
- * p_raw = (0.9*16383)/ (Pmax - Pmin) * (pressure - Pmin) + 0.05*16383
- */
-#ifndef MS45XX_PRESSURE_SCALE
-#define MS45XX_PRESSURE_SCALE (MS45XX_PRESSURE_RANGE/(0.9*16383)*OutputPressureToPa)
-#endif
-#ifndef MS45XX_PRESSURE_OFFSET
-#define MS45XX_PRESSURE_OFFSET (0.05*16383)
-#endif
+#define MS45XX_PRESSURE_OFFSET MS45XX_ZERO_COUNTS
 #endif
 
 PRINT_CONFIG_VAR(MS45XX_OUTPUT_TYPE)

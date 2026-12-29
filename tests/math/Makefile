@@ -36,7 +36,9 @@ MATHLIB_PATH=$(PAPARAZZI_SRC)/var/build/math
 
 #####################################################
 # All test_*.c files are built and run; add extra sources or flags per test below
-TESTS = $(patsubst %.c,%.run,$(wildcard test_*.c))
+# test_airspeed_sensors.c is built once per MS45xx configuration (see below)
+TESTS = $(patsubst %.c,%.run,$(filter-out test_airspeed_sensors.c,$(wildcard test_*.c)))
+TESTS += test_airspeed_sensors_a.run test_airspeed_sensors_b.run test_airspeed_sensors_gauge.run
 
 ###################################################
 # You should not need to touch the rest of the file
@@ -62,6 +64,14 @@ test_state_interface.run: $(PAPARAZZI_SRC)/sw/airborne/state.c
 # test_wls_alloc also depends on the WLS solver (not in the math library)
 test_wls_alloc.run: $(MATHSRC_PATH)/wls/wls_alloc.c $(MATHSRC_PATH)/qr_solve/r8lib_min.c $(MATHSRC_PATH)/qr_solve/qr_solve.c
 test_wls_alloc.run: USER_CFLAGS += -O2 -DTEST_ALLOC -DWLS_N_U_MAX=8 -DWLS_N_V_MAX=4
+
+# airspeed drivers, one build per MS45xx configuration
+test_airspeed_sensors_a.run: USER_CFLAGS += -DMS45XX_CFG=0
+test_airspeed_sensors_b.run: USER_CFLAGS += -DMS45XX_CFG=1
+test_airspeed_sensors_gauge.run: USER_CFLAGS += -DMS45XX_CFG=2
+test_airspeed_sensors_%.run: test_airspeed_sensors.c | math_shlib
+	@echo BUILD $@
+	$(Q)$(CC) -I$(PAPARAZZI_SRC)/sw/airborne -I$(PAPARAZZI_SRC)/sw/include -I$(PAPARAZZI_SRC)/tests/common $(USER_CFLAGS) $(PAPARAZZI_SRC)/tests/common/tap.c $^ -lm -o $@
 
 %.run: %.c | math_shlib
 	@echo BUILD $@
