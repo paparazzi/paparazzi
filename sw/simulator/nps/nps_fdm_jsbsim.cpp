@@ -68,9 +68,8 @@
 #include "generated/airframe.h"
 #include "generated/flight_plan.h"
 
-/// Macro to convert from feet to metres
-#define MetersOfFeet(_f) ((_f)/3.2808399)
-#define FeetOfMeters(_m) ((_m)*3.2808399)
+/// MetersOfFeet and FeetOfMeters come from math/pprz_units.h
+#include "math/pprz_units.h"
 
 #define PascalOfPsf(_p) ((_p) * 47.8802588889)
 #define CelsiusOfRankine(_r) (((_r) - 491.67) / 1.8)
