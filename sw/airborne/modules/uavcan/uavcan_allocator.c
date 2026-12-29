@@ -253,7 +253,7 @@ void uavcan_allocator_init(void) {
   uavcan_bind(UAVCAN_PROTOCOL_DYNAMIC_NODE_ID_ALLOCATION_ID, UAVCAN_PROTOCOL_DYNAMIC_NODE_ID_ALLOCATION_SIGNATURE,
     &id_alloc_ev, &id_alloc_uavcan_cb);
   
-  uavcan_bind(UAVCAN_PROTOCOL_GETNODEINFO_RESPONSE_ID, UAVCAN_PROTOCOL_GETNODEINFO_RESPONSE_SIGNATURE,
-    &node_info_ev, &node_info_resp_cb);
+  uavcan_bind_service(UAVCAN_PROTOCOL_GETNODEINFO_RESPONSE_ID, UAVCAN_PROTOCOL_GETNODEINFO_RESPONSE_SIGNATURE,
+    CanardTransferTypeResponse, &node_info_ev, &node_info_resp_cb);
 }
 
