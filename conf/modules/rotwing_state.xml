@@ -5,8 +5,8 @@
     <section name="ROTWING_STATE" prefix="ROTWING_STATE_">
     
     </section>
-    <define name="ROTWING_SKEW_SWEEP_MIN" value="0." unit="deg" description="Lowest skew angle of the skew sweep (forced skew with skew_sweep on, e.g. for demonstrations)"/>
-    <define name="ROTWING_SKEW_SWEEP_MAX" value="60." unit="deg" description="Highest skew angle of the skew sweep"/>
+    <define name="ROTWING_SKEW_SWEEP_MIN" value="0." description="Lowest skew angle of the skew sweep in deg, set without unit attribute (forced skew with skew_sweep on, e.g. for demonstrations; the code uses degrees)"/>
+    <define name="ROTWING_SKEW_SWEEP_MAX" value="60." description="Highest skew angle of the skew sweep in deg, set without unit attribute (the code uses degrees)"/>
     <define name="ROTWING_SKEW_SWEEP_FREQ" value="0.1" unit="Hz" description="Frequency of the skew sweep"/>
   </doc>
   <settings>
