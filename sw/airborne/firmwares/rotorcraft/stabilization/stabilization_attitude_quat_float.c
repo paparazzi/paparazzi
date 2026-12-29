@@ -194,7 +194,7 @@ void stabilization_attitude_quat_float_init(void)
 
 void stabilization_attitude_gain_schedule(uint8_t idx)
 {
-  if (gain_idx >= STABILIZATION_ATTITUDE_GAIN_NB) {
+  if (idx >= STABILIZATION_ATTITUDE_GAIN_NB) {
     // This could be bad -- Just say no.
     return;
   }
