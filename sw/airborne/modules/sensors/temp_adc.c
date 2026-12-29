@@ -24,6 +24,7 @@
  */
 
 #include "std.h"
+#include "math/pprz_isa.h"
 #include "modules/sensors/temp_adc.h"
 #include "mcu_periph/adc.h"
 #include "mcu_periph/uart.h"
@@ -109,7 +110,7 @@ static inline float calc_ntc(int16_t raw_adc, uint16_t pull_up_r, float a, float
   // Steinhart equation (https://en.wikipedia.org/wiki/Steinhart%E2%80%93Hart_equation)
   // 1 / T = a + b*len(R) + c*ln(R)³
   float temp_c = 1 / (a + (b * log_r) + (c * log_r * log_r * log_r));
-  temp_c = temp_c - 273.15; // Convert do celcius
+  temp_c = CelsiusOfKelvin(temp_c); // Convert do celcius
   return temp_c;
 }
 

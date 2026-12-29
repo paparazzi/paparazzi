@@ -633,7 +633,7 @@ static void send_ins_z(struct transport_tx *trans, struct link_device *dev)
 
 static void send_ins_ref(struct transport_tx *trans, struct link_device *dev)
 {
-  float qfe = 101325.0; //TODO: this is qnh not qfe?
+  float qfe = PPRZ_ISA_SEA_LEVEL_PRESSURE; //TODO: this is qnh not qfe?
   if (ekf2.ltp_stamp > 0)
     pprz_msg_send_INS_REF(trans, dev, AC_ID,
                           &ekf2.ltp_def.ecef.x, &ekf2.ltp_def.ecef.y, &ekf2.ltp_def.ecef.z,
