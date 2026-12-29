@@ -32,6 +32,7 @@
 #include "generated/modules.h"
 #include "autopilot.h"
 #if TELEMETRY_INTERMCU
+#include "modules/datalink/datalink.h"
 #include "modules/datalink/intermcu_dl.h"
 #endif
 #include "generated/periodic_telemetry.h"
@@ -48,7 +49,7 @@ struct intermcu_t intermcu = {
   .msg_available = false,
 };
 
-uint8_t imcu_msg_buf[128] __attribute__((aligned));  ///< The InterMCU message buffer
+uint8_t imcu_msg_buf[DATALINK_MSG_SIZE] __attribute__((aligned));  ///< The InterMCU message buffer
 
 static struct fbw_status_t fbw_status;
 
