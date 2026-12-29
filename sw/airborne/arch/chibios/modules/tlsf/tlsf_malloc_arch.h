@@ -33,13 +33,20 @@
 
 
 #define HEAP_CCM          ccmHeap
-// F7/H7 has more than twice RAM than others families
-#if defined(STM32F7XX) || defined(STM32H7XX)
+#if defined(STM32H7XX)
+// H7: in the D2 SRAM (STD_SECTION), nearly unused, instead of half of the DTCM. The SD logger queues its
+// messages here: 192 kB holds ~0.75 s at ~250 kB/s of log, against write stalls of the SD card
+#define HEAP_CCM_SIZE     196608
+#define HEAP_CCM_SECTION  STD_SECTION
+#else
+// F7 has more than twice RAM than others families
+#if defined(STM32F7XX)
 #define HEAP_CCM_SIZE     65536
 #else
 #define HEAP_CCM_SIZE     16384
 #endif
 #define HEAP_CCM_SECTION  FAST_SECTION
+#endif
 
 #define HEAP_DEFAULT      HEAP_CCM
 

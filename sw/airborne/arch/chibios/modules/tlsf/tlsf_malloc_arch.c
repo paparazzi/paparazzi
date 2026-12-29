@@ -33,6 +33,8 @@
 struct _tlsf_memory_heap_t {
   tlsf_t tlsf;
   mutex_t *mtx;
+  uint8_t *pools;     ///< memory of the pools, after the TLSF control structure
+  size_t pools_size;  ///< size of that memory [bytes]
 };
 
 
@@ -71,19 +73,41 @@ static void error_cb(const char *msg)
 #define error_cb NULL
 #endif
 
+/* A TLSF pool is at most tlsf_block_size_max() (2^MAX_FLI): a larger heap is split in several pools.
+ * Gives the size of the next pool at offset off of the pools, 0 when there is none left. */
+static size_t heap_pool_size(const tlsf_memory_heap_t *heap, size_t off)
+{
+  const size_t max = tlsf_block_size_max();
+  size_t n = heap->pools_size > off ? heap->pools_size - off : 0;
+  if (n > max) {
+    n = max;
+  }
+  // a rest too small for a block is not a pool
+  return n >= tlsf_pool_overhead() + tlsf_block_size_min() ? n : 0;
+}
+
+static void heap_init(tlsf_memory_heap_t *heap, mutex_t *mtx, uint8_t *buf, size_t size)
+{
+  heap->mtx = mtx;
+  heap->tlsf = tlsf_create(buf, error_cb);
+  heap->pools = buf + tlsf_size();
+  heap->pools_size = size - tlsf_size();
+  size_t n;
+  for (size_t off = 0; (n = heap_pool_size(heap, off)) > 0; off += n) {
+    tlsf_add_pool(heap->tlsf, heap->pools + off, n);
+  }
+}
+
 void tlsf_init_heaps(void)
 {
 #ifdef HEAP_CCM
-  HEAP_CCM.mtx = &HEAP_CCM_MTX;
-  HEAP_CCM.tlsf = tlsf_create_with_pool(HEAP_CCM_BUFFER, HEAP_CCM_SIZE, error_cb);
+  heap_init(&HEAP_CCM, &HEAP_CCM_MTX, HEAP_CCM_BUFFER, HEAP_CCM_SIZE);
 #endif
 #ifdef HEAP_SRAM
-  HEAP_SRAM.mtx = &HEAP_SRAM_MTX;
-  HEAP_SRAM.tlsf = tlsf_create_with_pool(HEAP_SRAM_BUFFER, HEAP_SRAM_SIZE, error_cb);
+  heap_init(&HEAP_SRAM, &HEAP_SRAM_MTX, HEAP_SRAM_BUFFER, HEAP_SRAM_SIZE);
 #endif
 #ifdef HEAP_EXTERN
-  HEAP_EXTERN.mtx = &HEAP_EXTERN_MTX;
-  HEAP_EXTERN.tlsf = tlsf_create_with_pool(HEAP_EXTERN_BUFFER, HEAP_EXTERN_SIZE, error_cb);
+  heap_init(&HEAP_EXTERN, &HEAP_EXTERN_MTX, HEAP_EXTERN_BUFFER, HEAP_EXTERN_SIZE);
 #endif
 }
 
@@ -128,7 +152,10 @@ void tlsf_stat_r(tlsf_memory_heap_t *heap, struct tlsf_stat_t *stat)
 {
   stat->mused = stat->mfree = 0;
   chMtxLock(heap->mtx);
-  tlsf_walk_pool(tlsf_get_pool(heap->tlsf),  &stat_tlsf_walker, stat);
+  size_t n;
+  for (size_t off = 0; (n = heap_pool_size(heap, off)) > 0; off += n) {
+    tlsf_walk_pool(heap->pools + off, &stat_tlsf_walker, stat);
+  }
   chMtxUnlock(heap->mtx);
 }
 
@@ -139,8 +166,9 @@ int tlsf_check_r(tlsf_memory_heap_t *heap)
   int ret = 0;
   chMtxLock(heap->mtx);
   ret = tlsf_check(heap->tlsf);
-  if (ret == 0) {
-    ret = tlsf_check_pool(tlsf_get_pool(heap->tlsf));
+  size_t n;
+  for (size_t off = 0; ret == 0 && (n = heap_pool_size(heap, off)) > 0; off += n) {
+    ret = tlsf_check_pool(heap->pools + off);
   }
 
   chMtxUnlock(heap->mtx);
