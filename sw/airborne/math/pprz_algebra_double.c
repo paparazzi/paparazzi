@@ -122,15 +122,9 @@ void double_quat_comp(struct DoubleQuat *a2c, struct DoubleQuat *a2b, struct Dou
 
 void double_rmat_inv(struct DoubleRMat *m_b2a, struct DoubleRMat *m_a2b)
 {
-  /*RMAT_ELMT(*m_b2a, 0, 0) = RMAT_ELMT(*m_a2b, 0, 0);*/
-  RMAT_ELMT(*m_b2a, 0, 1) = RMAT_ELMT(*m_a2b, 1, 0);
-  RMAT_ELMT(*m_b2a, 0, 2) = RMAT_ELMT(*m_a2b, 2, 0);
-  RMAT_ELMT(*m_b2a, 1, 0) = RMAT_ELMT(*m_a2b, 0, 1);
-  /*RMAT_ELMT(*m_b2a, 1, 1) = RMAT_ELMT(*m_a2b, 1, 1);*/
-  RMAT_ELMT(*m_b2a, 1, 2) = RMAT_ELMT(*m_a2b, 2, 1);
-  RMAT_ELMT(*m_b2a, 2, 0) = RMAT_ELMT(*m_a2b, 0, 2);
-  RMAT_ELMT(*m_b2a, 2, 1) = RMAT_ELMT(*m_a2b, 1, 2);
-  /*RMAT_ELMT(*m_b2a, 2, 2) = RMAT_ELMT(*m_a2b, 2, 2);*/
+  // Read the entire rotation before writing in case the arguments alias.
+  const struct DoubleRMat rotation = *m_a2b;
+  MAT33_TRANS(*m_b2a, rotation);
 }
 
 /** Composition (multiplication) of two rotation matrices.
