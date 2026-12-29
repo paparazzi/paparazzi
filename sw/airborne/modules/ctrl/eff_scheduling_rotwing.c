@@ -471,7 +471,7 @@ void stabilization_indi_set_wls_settings(void)
       case COMMAND_THRUST_X:
         // dt (min to max) MAX_PPRZ / (dt * f) dt_min == 0.002
         Bound(eff_sched_pusher_time, 0.002, 5.);
-        float max_increment = MAX_PPRZ / (eff_sched_pusher_time * 500);
+        float max_increment = MAX_PPRZ / (eff_sched_pusher_time * PERIODIC_FREQUENCY);
         wls_stab_p.u_min[i] = actuators_pprz[i] - max_increment;
         wls_stab_p.u_max[i] = actuators_pprz[i] + max_increment;
         break;
