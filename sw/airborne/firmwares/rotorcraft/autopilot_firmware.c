@@ -197,7 +197,7 @@ static void send_fp_min(struct transport_tx *trans, struct link_device *dev)
   uint16_t gspeed = gps.gspeed;
 #else
   // ground speed in cm/s
-  uint16_t gspeed = stateGetHorizontalSpeedNorm_f() / 100;
+  uint16_t gspeed = stateGetHorizontalSpeedNorm_f() * 100;
 #endif
   pprz_msg_send_ROTORCRAFT_FP_MIN(trans, dev, AC_ID,
                                   &(stateGetPositionEnu_i()->x),

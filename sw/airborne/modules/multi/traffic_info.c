@@ -256,9 +256,9 @@ bool parse_acinfo_dl(uint8_t *buf)
 #if TRAFFIC_INFO_USE_FLIGHTRECORDER
   struct LlaCoor_i* lla_i = acInfoGetPositionLla_i(sender_id);
   int32_t alt_i = (int32_t)(lla_i->alt/10);
-  int16_t course_i = (int16_t)(acInfoGetCourse(sender_id));
-  uint16_t speed_i = (uint16_t)(acInfoGetGspeed(sender_id)*10.f);
-  int16_t climb_i = (int16_t)(acInfoGetClimb(sender_id)*10.f);
+  int16_t course_i = (int16_t)(DeciDegOfRad(acInfoGetCourse(sender_id)));
+  uint16_t speed_i = (uint16_t)(acInfoGetGspeed(sender_id)*100.f);
+  int16_t climb_i = (int16_t)(acInfoGetClimb(sender_id)*100.f);
   uint32_t itow_i = acInfoGetItow(sender_id);
   if (flightrecorder_sdlog.file != NULL && *(flightrecorder_sdlog.file) != -1) {
     DOWNLINK_SEND_ACINFO_LLA(pprzlog_tp, flightrecorder_sdlog,

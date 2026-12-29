@@ -38,6 +38,7 @@
 
 #include "pprzlink/messages.h"
 #include "modules/datalink/downlink.h"
+#include "modules/datalink/datalink.h"
 
 /* Main device strcuture */
 struct laser_range_array_t {
@@ -51,7 +52,7 @@ static struct laser_range_array_t laser_range_array = {
   .msg_available = false
 };
 
-static uint8_t lra_msg_buf[128]  __attribute__((aligned));   ///< The message buffer
+static uint8_t lra_msg_buf[DATALINK_MSG_SIZE]  __attribute__((aligned));   ///< The message buffer
 
 PRINT_CONFIG_VAR(LASER_RANGE_ARRAY_NUM_SENSORS)
 static float laser_range_array_orientations[] = LASER_RANGE_ARRAY_ORIENTATIONS;
