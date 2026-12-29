@@ -728,10 +728,10 @@ static noreturn void dshotTlmRec(void *arg)
         (calculateCrc8(tlm.frame.rawData, sizeof(tlm.frame.rawData)) != tlm.frame.crc8)) {
       // empty buffer to resync
       while (sdGetTimeout(driver->config->tlm_sd, TIME_IMMEDIATE) >= 0) {};
-      memset(tlm.frame.rawData, 0U, sizeof(DshotTelemetry));
       // count errors
       if (success)
         driver->crc_errors++;
+      // keep the last good frame and its timestamp, so the data ages out
     } else {
       // big-endian to little-endian conversion
       tlm.frame.voltage = __builtin_bswap16(tlm.frame.voltage);
@@ -740,11 +740,11 @@ static noreturn void dshotTlmRec(void *arg)
       tlm.frame.rpm = __builtin_bswap16(tlm.frame.rpm);
       tlm.ts = chVTGetSystemTimeX();
       driver->tlm_frame_nb++;
+
+      chMtxLock(&driver->dshotMotors.tlmMtx[idx]);
+      driver->dshotMotors.dt[idx] = tlm;
+      chMtxUnlock(&driver->dshotMotors.tlmMtx[idx]);
     }
-    
-    chMtxLock(&driver->dshotMotors.tlmMtx[idx]);
-    driver->dshotMotors.dt[idx] = tlm;
-    chMtxUnlock(&driver->dshotMotors.tlmMtx[idx]);
     driver->dshotMotors.onGoingQry = false;
   }
 }

@@ -44,6 +44,12 @@
 #define DSHOT_MOTOR_POLES 14
 #endif
 
+// Telemetry older than this is not reported as valid feedback
+// (large enough for the low rate of bidir extended telemetry)
+#ifndef DSHOT_TELEMETRY_MAX_AGE_MS
+#define DSHOT_TELEMETRY_MAX_AGE_MS 1000
+#endif
+
 struct dshot_private {
   DSHOTDriver *driver;
   uint32_t channel;
@@ -331,22 +337,25 @@ void actuators_dshot_arch_commit(void)
     feedback[i].idx = get_servo_idx_DSHOT(i);
     if (actuators_dshot_values[i].activated) {
       DshotTelemetry dtelem = dshotGetTelemetry(actuators_dshot_private[i].driver, actuators_dshot_private[i].channel);
-      // RPM in telemetry is electrical RMP with a scale of 100,
-      // so physical value is 2 * 100 / motor_poles
-      const int32_t rpm = dtelem.frame.rpm * 200 / DSHOT_MOTOR_POLES;
-      feedback[i].rpm = rpm;
-      feedback[i].set.rpm = true;
-      actuators_dshot_values[i].rpm = (float)rpm;
-      actuators_dshot_values[i].current = (float)dtelem.frame.current * 0.01f;
-      actuators_dshot_values[i].voltage = (float)dtelem.frame.voltage * 0.01f;
-      actuators_dshot_values[i].energy = (float)dtelem.frame.consumption;
-      actuators_dshot_values[i].temp = (float)dtelem.frame.temp;
-      feedback[i].current = actuators_dshot_values[i].current;
-      feedback[i].set.current = true;
-      feedback[i].voltage = actuators_dshot_values[i].voltage;
-      feedback[i].set.voltage = true;
-      feedback[i].temperature = actuators_dshot_values[i].temp;
-      feedback[i].set.temperature = true;
+      // ts is only set when a telemetry frame (serial or EDT) was received
+      if (dtelem.ts != 0 && chVTTimeElapsedSinceX(dtelem.ts) < TIME_MS2I(DSHOT_TELEMETRY_MAX_AGE_MS)) {
+        // RPM in telemetry is electrical RMP with a scale of 100,
+        // so physical value is 2 * 100 / motor_poles
+        const int32_t rpm = dtelem.frame.rpm * 200 / DSHOT_MOTOR_POLES;
+        feedback[i].rpm = rpm;
+        feedback[i].set.rpm = true;
+        actuators_dshot_values[i].rpm = (float)rpm;
+        actuators_dshot_values[i].current = (float)dtelem.frame.current * 0.01f;
+        actuators_dshot_values[i].voltage = (float)dtelem.frame.voltage * 0.01f;
+        actuators_dshot_values[i].energy = (float)dtelem.frame.consumption;
+        actuators_dshot_values[i].temp = (float)dtelem.frame.temp;
+        feedback[i].current = actuators_dshot_values[i].current;
+        feedback[i].set.current = true;
+        feedback[i].voltage = actuators_dshot_values[i].voltage;
+        feedback[i].set.voltage = true;
+        feedback[i].temperature = actuators_dshot_values[i].temp;
+        feedback[i].set.temperature = true;
+      }
 #if DSHOT_BIDIR
       // overwrite RPM if DSHOT_BIDIR is used as it provides faster update
       const uint32_t erpm = dshotGetRpm(actuators_dshot_private[i].driver, actuators_dshot_private[i].channel);
