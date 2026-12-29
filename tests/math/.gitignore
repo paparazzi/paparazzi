@@ -1,4 +1,1 @@
-test_pprz_math.run
-test_pprz_geodetic.run
-test_state_interface.run
-test_butterworth.run
+*.run
