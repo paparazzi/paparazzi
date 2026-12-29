@@ -30,6 +30,7 @@
 
 
 #include "baro_bmp.h"
+#include "math/pprz_isa.h"
 #include "peripherals/bmp085_regs.h"
 
 #include "mcu_periph/sys_time.h"
@@ -82,7 +83,7 @@ void baro_bmp_event(void)
 
   if (baro_bmp.data_available) {
     uint32_t now_ts = get_sys_time_usec();
-    float tmp = baro_bmp.pressure / 101325.0; // pressure at sea level
+    float tmp = baro_bmp.pressure / PPRZ_ISA_SEA_LEVEL_PRESSURE; // pressure at sea level
     tmp = pow(tmp, 0.190295);
     baro_bmp_alt = 44330 * (1.0 - tmp);
 

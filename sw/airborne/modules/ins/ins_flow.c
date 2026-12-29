@@ -34,6 +34,7 @@
  */
 
 #include "ins_flow.h"
+#include "math/pprz_isa.h"
 #include "modules/core/abi.h"
 #include "generated/airframe.h"
 #include "mcu_periph/sys_time.h"
@@ -200,13 +201,13 @@ float GT_theta;
 // initial P (5), linear drag factor
 #if USE_NPS
 float parameters[20] = {0.0018244, 0.400, 0.085, 0.152163; 0.170734; 0.103436; 0.122109,
-                        0.1, 0.1, 0.1, 1.0f * M_PI / 180.0f, 100.0f * M_PI / 180.0f, 0.1f, 3.0f,
-                        1.0f, 10.0f * M_PI / 180.0f, 10.0f * M_PI / 180.0f, 1.0f, 1.0f, 0.5f
+                        0.1, 0.1, 0.1, RadOfDeg(1.0f), RadOfDeg(100.0f), 0.1f, 3.0f,
+                        1.0f, RadOfDeg(10.0f), RadOfDeg(10.0f), 1.0f, 1.0f, 0.5f
                        };
 #else
 float parameters[20] = {0.0018244, 0.400, 0.085, 0.108068 0.115448 0.201207 0.208834,
-                        0.1, 0.1, 0.1, 1.0f * M_PI / 180.0f, 100.0f * M_PI / 180.0f, 0.1f, 3.0f,
-                        1.0f, 10.0f * M_PI / 180.0f, 10.0f * M_PI / 180.0f, 1.0f, 1.0f, 0.5f
+                        0.1, 0.1, 0.1, RadOfDeg(1.0f), RadOfDeg(100.0f), 0.1f, 3.0f,
+                        1.0f, RadOfDeg(10.0f), RadOfDeg(10.0f), 1.0f, 1.0f, 0.5f
                        };
 #endif
 #else
@@ -395,19 +396,19 @@ static void send_ins_flow(struct transport_tx *trans, struct link_device *dev)
   struct NedCoor_f *velocities = stateGetSpeedNed_f();
   struct FloatRates *rates = stateGetBodyRates_f();
 
-  float phi = (180.0 / M_PI) * OF_X[OF_ANGLE_IND];
+  float phi = DegOfRad(OF_X[OF_ANGLE_IND]);
   float theta;
   if (OF_TWO_DIM) {
-    theta = (180.0 / M_PI) * OF_X[OF_THETA_IND];
+    theta = DegOfRad(OF_X[OF_THETA_IND]);
   } else {
     // if not filtering the second dimension, just take the ground truth
-    theta = (180.0 / M_PI) * eulers->theta;
+    theta = DegOfRad(eulers->theta);
   }
 
   float phi_dot = 0.0f;
   float z_dot = 0.0f;
   if (!CONSTANT_ALT_FILTER) {
-    phi_dot = (180.0 / M_PI) * OF_X[OF_ANGLE_DOT_IND];
+    phi_dot = DegOfRad(OF_X[OF_ANGLE_DOT_IND]);
     z_dot = OF_X[OF_Z_DOT_IND];
   }
 
@@ -422,16 +423,16 @@ static void send_ins_flow(struct transport_tx *trans, struct link_device *dev)
 
   float phi_GT;
   if (use_filter < USE_ANGLE) {
-    phi_GT = (180.0 / M_PI) * eulers->phi;
+    phi_GT = DegOfRad(eulers->phi);
   } else {
-    phi_GT = (180.0 / M_PI) * GT_phi;
+    phi_GT = DegOfRad(GT_phi);
   }
   float vx_GT = body_velocities.x;
   float theta_GT;
   if (use_filter < USE_ANGLE) {
-    theta_GT = (180.0 / M_PI) * eulers->theta;
+    theta_GT = DegOfRad(eulers->theta);
   } else if (OF_TWO_DIM) {
-    theta_GT = (180.0 / M_PI) * GT_theta;
+    theta_GT = DegOfRad(GT_theta);
   }
   float p_GT = rates->p;
   float q_GT = rates->q;
@@ -476,7 +477,7 @@ static void send_ins_flow(struct transport_tx *trans, struct link_device *dev)
   thrust *= thrust_factor; // ins_flow.thrust_factor;
   thrust -= thrust_bias;
   float mass = parameters[PAR_MASS];
-  float g = 9.81;
+  float g = PPRZ_ISA_GRAVITY;
   float actual_lp_thrust = mass * g;
   thrust_bias = thrust - actual_lp_thrust;
 
@@ -573,7 +574,7 @@ void ins_flow_init(void)
   if (OF_TWO_DIM) {
     OF_R[OF_LAT_FLOW_X_IND][OF_LAT_FLOW_X_IND] = parameters[PAR_R0];
   } else if (N_MEAS_OF_KF == 3) {
-    OF_R[OF_RATE_IND][OF_RATE_IND] = 1.0 * (M_PI / 180.0f); // not a param yet, used to be 10, but we could trust it more
+    OF_R[OF_RATE_IND][OF_RATE_IND] = RadOfDeg(1.0); // not a param yet, used to be 10, but we could trust it more
   }
   // Q-matrix, actuation noise (TODO: make params)
   OF_Q[OF_V_IND][OF_V_IND] = parameters[PAR_Q0];
@@ -729,7 +730,7 @@ void ins_flow_update(void)
   float moment = 0.0f; // for now assumed to be 0
   float Ix = parameters[PAR_IX]; // 0.0018244;
   //float b = parameters[PAR_BASE];
-  float g = 9.81; // TODO: get a more accurate definition from pprz
+  float g = PPRZ_ISA_GRAVITY; // TODO: get a more accurate definition from pprz
   float kd = parameters[PAR_KD]; // 0.5
   float drag = 0.0f;
 
@@ -895,12 +896,11 @@ void ins_flow_update(void)
       }
       // TODO: here also a moment estimate?
       // TODO: add a THETA_DOT_IND
-      OF_X[OF_THETA_IND] += dt * (ins_flow.lp_gyro_pitch - ins_flow.lp_gyro_bias_pitch) *
-                            (M_PI / 180.0f) / 74.0f; // Code says scaled by 12, but... that does not fit...
+      OF_X[OF_THETA_IND] += dt * RadOfDeg(ins_flow.lp_gyro_pitch - ins_flow.lp_gyro_bias_pitch) / 74.0f; // Code says scaled by 12, but... that does not fit...
     }
 
     DEBUG_PRINT("Rate p = %f, gyro p = %f\n", rates->p,
-                (ins_flow.lp_gyro_roll - ins_flow.lp_gyro_bias_roll) * (M_PI / 180.0f) / 74.0f);
+                RadOfDeg(ins_flow.lp_gyro_roll - ins_flow.lp_gyro_bias_roll) / 74.0f);
   } else {
     // make sure that the right hand state terms appear before they change:
     OF_X[OF_V_IND] += dt * (thrust * sinf(OF_X[OF_ANGLE_IND]) / mass);
@@ -910,7 +910,7 @@ void ins_flow_update(void)
     /*
      * // TODO: We now only keep this here because it worked on the real drone. It also worked without it. So to be deleted if it works as is.
     else {
-    OF_X[OF_ANGLE_IND] += dt * (ins_flow.lp_gyro_roll - ins_flow.lp_gyro_bias_roll) * (M_PI/180.0f) / 74.0f;
+    OF_X[OF_ANGLE_IND] += dt * RadOfDeg(ins_flow.lp_gyro_roll - ins_flow.lp_gyro_bias_roll) / 74.0f;
     }*/
     OF_X[OF_ANGLE_DOT_IND] += dt * (moment / Ix);
 
@@ -1164,7 +1164,7 @@ void ins_flow_update(void)
       float Z_exp_no_rate = -OF_X[OF_V_IND]*cosf(OF_X[OF_ANGLE_IND])*cosf(OF_X[OF_ANGLE_IND])/OF_X[OF_Z_IND];
       float Z_exp_with_rate = -OF_X[OF_V_IND]*cosf(OF_X[OF_ANGLE_IND])*cosf(OF_X[OF_ANGLE_IND])/OF_X[OF_Z_IND]+OF_X[OF_ANGLE_DOT_IND];
       printf("Z_exp_no_rate = %f, Z_exp_with_rate = %f, measured = %f, angle dot = %f, p = %f: ", Z_exp_no_rate, Z_exp_with_rate,
-       ins_flow.optical_flow_x, OF_X[OF_ANGLE_DOT_IND], dt * (ins_flow.lp_gyro_roll - ins_flow.lp_gyro_bias_roll) * (M_PI/180.0f) / 74.0f);
+       ins_flow.optical_flow_x, OF_X[OF_ANGLE_DOT_IND], dt * RadOfDeg(ins_flow.lp_gyro_roll - ins_flow.lp_gyro_bias_roll) / 74.0f);
       if(fabs(ins_flow.optical_flow_x - Z_exp_no_rate) < fabs(ins_flow.optical_flow_x - Z_exp_with_rate)) {
       printf("NO RATE WINS!");
       }
@@ -1207,7 +1207,7 @@ void ins_flow_update(void)
       */
       /*
       printf("Z_exp_no_rate = %f, Z_exp_with_rate = %f, measured = %f, angle dot = %f, p = %f: ", Z_exp_no_rate, Z_exp_with_rate,
-       ins_flow.optical_flow_x, OF_X[OF_ANGLE_DOT_IND], dt * (ins_flow.lp_gyro_roll - ins_flow.lp_gyro_bias_roll) * (M_PI/180.0f) / 74.0f);
+       ins_flow.optical_flow_x, OF_X[OF_ANGLE_DOT_IND], dt * RadOfDeg(ins_flow.lp_gyro_roll - ins_flow.lp_gyro_bias_roll) / 74.0f);
       if(fabs(ins_flow.optical_flow_x - Z_exp_no_rate) < fabs(ins_flow.optical_flow_x - Z_exp_with_rate)) {
       printf("NO RATE WINS!");
       }
@@ -1231,7 +1231,7 @@ void ins_flow_update(void)
     if (OF_USE_GYROS) {
       float gyro_meas_roll;
       if (!PREDICT_GYROS) {
-        gyro_meas_roll = (ins_flow.lp_gyro_roll - ins_flow.lp_gyro_bias_roll) * (M_PI / 180.0f) / 74.0f;
+        gyro_meas_roll = RadOfDeg(ins_flow.lp_gyro_roll - ins_flow.lp_gyro_bias_roll) / 74.0f;
       } else {
         // TODO: You can fake gyros here by estimating them as follows:
         // rate_p_filt_est = -1.8457e-04 * cmd_roll;
@@ -1270,7 +1270,7 @@ void ins_flow_update(void)
     }
     DEBUG_PRINT("POST v: %f, angle = %f\n", OF_X[OF_V_IND], OF_X[OF_ANGLE_IND]);
 
-    DEBUG_PRINT("Angles (deg): ahrs = %f, ekf = %f.\n", (180.0f / M_PI)*eulers->phi, (180.0f / M_PI)*OF_X[OF_ANGLE_IND]);
+    DEBUG_PRINT("Angles (deg): ahrs = %f, ekf = %f.\n", DegOfRad(eulers->phi), DegOfRad(OF_X[OF_ANGLE_IND]));
 
     DEBUG_PRINT("P before correction:\n");
     DEBUG_MAT_PRINT(N_STATES_OF_KF, N_STATES_OF_KF, P);

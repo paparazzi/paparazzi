@@ -27,6 +27,7 @@
  */
 
 #include "modules/ahrs/ahrs_float_invariant.h"
+#include "math/pprz_isa.h"
 
 #include "modules/ahrs/ahrs_int_utils.h"
 
@@ -95,7 +96,7 @@
 struct AhrsFloatInv ahrs_float_inv;
 
 /* earth gravity model */
-static const struct FloatVect3 A = { 0.f, 0.f, -9.81f };
+static const struct FloatVect3 A = { 0.f, 0.f, -(float)PPRZ_ISA_GRAVITY };
 
 /* earth magnetic model */
 #define B ahrs_float_inv.mag_h
