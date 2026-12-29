@@ -255,7 +255,7 @@ void ins_vectornav_propagate()
   static struct FloatRates body_rate;
   // in fixed point for sending as ABI and telemetry msgs
   RATES_BFP_OF_REAL(ins_vn.gyro_i, ins_vn.vn_data.gyro);
-  float_rmat_ratemult(&body_rate, orientationGetRMat_f(&ins_vn.body_to_imu), &ins_vn.vn_data.gyro); // compute body rates
+  float_rmat_transp_ratemult(&body_rate, orientationGetRMat_f(&ins_vn.body_to_imu), &ins_vn.vn_data.gyro); // compute body rates
   stateSetBodyRates_f(MODULE_INS_VECTORNAV_ID, &body_rate);   // Set state [rad/s]
 
   // Attitude [deg]
@@ -264,7 +264,7 @@ void ins_vectornav_propagate()
   static struct FloatRMat imu_rmat; // convert from quat to rmat
   float_rmat_of_quat(&imu_rmat, &imu_quat);
   static struct FloatRMat ltp_to_body_rmat; // rotate to body frame
-  float_rmat_comp(&ltp_to_body_rmat, &imu_rmat, orientationGetRMat_f(&ins_vn.body_to_imu));
+  float_rmat_comp_inv(&ltp_to_body_rmat, &imu_rmat, orientationGetRMat_f(&ins_vn.body_to_imu));
   stateSetNedToBodyRMat_f(MODULE_INS_VECTORNAV_ID, &ltp_to_body_rmat); // set body states [rad]
 
   // NED (LTP) velocity [m/s]
@@ -280,8 +280,10 @@ void ins_vectornav_propagate()
   stateSetSpeedNed_f(MODULE_INS_VECTORNAV_ID, &ins_vn.vn_data.vel_ned); // set state
 
   // NED (LTP) acceleration [m/s^2]
-  static struct FloatVect3 accel_meas_ltp;// first we need to rotate linear acceleration from imu-frame to body-frame
-  float_rmat_transp_vmult(&accel_meas_ltp, orientationGetRMat_f(&ins_vn.body_to_imu), &(ins_vn.vn_data.lin_accel));
+  static struct FloatVect3 accel_meas_body; // first we need to rotate linear acceleration from imu-frame to body-frame
+  float_rmat_transp_vmult(&accel_meas_body, orientationGetRMat_f(&ins_vn.body_to_imu), &(ins_vn.vn_data.lin_accel));
+  static struct FloatVect3 accel_meas_ltp; // then from body-frame to NED
+  float_rmat_transp_vmult(&accel_meas_ltp, &ltp_to_body_rmat, &accel_meas_body);
   static struct NedCoor_f ltp_accel; // assign to NedCoord_f struct
   VECT3_ASSIGN(ltp_accel, accel_meas_ltp.x, accel_meas_ltp.y, accel_meas_ltp.z);
   stateSetAccelNed_f(MODULE_INS_VECTORNAV_ID, &ltp_accel); // then set the states

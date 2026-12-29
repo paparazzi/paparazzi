@@ -239,11 +239,13 @@ struct ThrustSetpoint guidance_v_run(bool in_flight)
     case GUIDANCE_V_MODE_RC_CLIMB:
       guidance_v.zd_sp = guidance_v.rc_zd_sp;
       gv_update_ref_from_zd_sp(guidance_v.zd_sp, stateGetPositionNed_i()->z);
+      guidance_v_update_ref();
       guidance_v.thrust = guidance_v_run_speed(in_flight, &guidance_v);
       break;
 
     case GUIDANCE_V_MODE_CLIMB:
       gv_update_ref_from_zd_sp(guidance_v.zd_sp, stateGetPositionNed_i()->z);
+      guidance_v_update_ref();
       guidance_v.thrust = guidance_v_run_speed(in_flight, &guidance_v);
       break;
 

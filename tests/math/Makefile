@@ -61,6 +61,10 @@ test: build_tests
 # test_state_interface also depends on state.c
 test_state_interface.run: $(PAPARAZZI_SRC)/sw/airborne/state.c
 
+# test_wls_alloc also depends on the WLS solver (not in the math library)
+test_wls_alloc.run: $(MATHSRC_PATH)/wls/wls_alloc.c $(MATHSRC_PATH)/qr_solve/r8lib_min.c $(MATHSRC_PATH)/qr_solve/qr_solve.c
+test_wls_alloc.run: USER_CFLAGS += -O2 -DTEST_ALLOC -DWLS_N_U_MAX=8 -DWLS_N_V_MAX=4
+
 # airspeed drivers, one build per MS45xx configuration
 test_airspeed_sensors_a.run: USER_CFLAGS += -DMS45XX_CFG=0
 test_airspeed_sensors_b.run: USER_CFLAGS += -DMS45XX_CFG=1

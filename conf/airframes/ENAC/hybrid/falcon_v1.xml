@@ -275,7 +275,7 @@
     <define name="GUIDANCE_INDI_HEADING_BANK_GAIN" value="9.0"/>
     <define name="GUIDANCE_INDI_PITCH_OFFSET_GAIN" value="0.0"/>
     <define name="GUIDANCE_INDI_FILTER_CUTOFF" value="1.5"/>
-    <define name="GUIDANCE_INDI_LINE_GAIN" value="0.7"/>
+    <define name="NAV_HYBRID_LINE_GAIN" value="0.7"/>
     <!--Flap effectiveness on lift-->
     <define name="FE_LIFT_A_PITCH" value="0.00018"/>
     <define name="FE_LIFT_B_PITCH" value="0.00072"/>
