@@ -225,7 +225,7 @@ void guidance_hybrid_airspeed_to_attitude(struct Int32Eulers *ypr_sp)
   FLOAT_ANGLE_NORMALIZE(heading_diff);
 
   //only for debugging
-  heading_diff_disp = (int32_t)(heading_diff / 3.14 * 180.0);
+  heading_diff_disp = (int32_t)DegOfRad(heading_diff);
 
   //calculate the norm of the airspeed setpoint
   int32_t norm_sp_airspeed;
@@ -234,7 +234,7 @@ void guidance_hybrid_airspeed_to_attitude(struct Int32Eulers *ypr_sp)
   //reference goes with a steady pace towards the setpoint airspeed
   //hold ref norm below 4 m/s until heading is aligned
   if (!((norm_sp_airspeed > (AIRSPEED_HOVER << 8)) && (guidance_hybrid_norm_ref_airspeed < (AIRSPEED_HOVER << 8))
-        && (guidance_hybrid_norm_ref_airspeed > ((AIRSPEED_HOVER << 8) - 10)) && (fabs(heading_diff) > (5.0 / 180.0 * 3.14)))) {
+        && (guidance_hybrid_norm_ref_airspeed > ((AIRSPEED_HOVER << 8) - 10)) && (fabs(heading_diff) > RadOfDeg(5.0)))) {
     guidance_hybrid_norm_ref_airspeed = guidance_hybrid_norm_ref_airspeed + ((int32_t)(norm_sp_airspeed >
                                         guidance_hybrid_norm_ref_airspeed) * 2 - 1) * 3 / 2;
     guidance_hybrid_norm_ref_airspeed_f = FLOAT_OF_BFP(guidance_hybrid_norm_ref_airspeed, 8);

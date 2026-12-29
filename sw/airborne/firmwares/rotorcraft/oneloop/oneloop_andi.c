@@ -2755,11 +2755,11 @@ void chirp_pos(float time_elapsed, float f0, float f1, float t_chirp, float A, i
     break;
   case 4:
     // Do a yaw acceleration chirp
-    oneloop_andi.sta_ref.att[2] = psi_des_rad + p_ref_chirp * M_PI / 180.0; // oneloop_andi.sta_state.att[2];
+    oneloop_andi.sta_ref.att[2] = psi_des_rad + RadOfDeg(p_ref_chirp); // oneloop_andi.sta_state.att[2];
     NormRadAngle(oneloop_andi.sta_ref.att[2]);
-    oneloop_andi.sta_ref.att_d[2] = v_ref_chirp * M_PI / 180.0;  // oneloop_andi.sta_state.att_d[2];
-    oneloop_andi.sta_ref.att_2d[2] = a_ref_chirp * M_PI / 180.0; // p_ref_chirp;
-    oneloop_andi.sta_ref.att_3d[2] = j_ref_chirp * M_PI / 180.0; // v_ref_chirp;
+    oneloop_andi.sta_ref.att_d[2] = RadOfDeg(v_ref_chirp);  // oneloop_andi.sta_state.att_d[2];
+    oneloop_andi.sta_ref.att_2d[2] = RadOfDeg(a_ref_chirp); // p_ref_chirp;
+    oneloop_andi.sta_ref.att_3d[2] = RadOfDeg(j_ref_chirp); // v_ref_chirp;
     // Include change in dynamics
     oneloop_andi_sigma = (oneloop_andi_sigma_min - oneloop_andi_sigma_max) / t_chirp * time_elapsed + oneloop_andi_sigma_max;
     Bound(oneloop_andi_sigma, oneloop_andi_sigma_min, oneloop_andi_sigma_max);
@@ -2773,10 +2773,10 @@ void chirp_pos(float time_elapsed, float f0, float f1, float t_chirp, float A, i
     }
     else
     {
-      oneloop_andi.sta_ref.att_2d[2] = A_backup * M_PI / 180.0;
+      oneloop_andi.sta_ref.att_2d[2] = RadOfDeg(A_backup);
     }
     oneloop_andi.sta_ref.att_3d[2] = 0.0;
-    float S_psi = 0.5 * A_backup * M_PI / 180.0 * t_chirp * t_chirp;
+    float S_psi = 0.5 * RadOfDeg(A_backup) * t_chirp * t_chirp;
     BoundAbs(S_psi, 0.9 * M_PI_2)
         psi_des_rad = oneloop_andi.sta_state.att[2] + S_psi;
     NormRadAngle(psi_des_rad);
@@ -2799,7 +2799,7 @@ void chirp_pos(float time_elapsed, float f0, float f1, float t_chirp, float A, i
     }
     else
     {
-      oneloop_andi.sta_ref.att_2d[0] = -A * M_PI / 180.0;
+      oneloop_andi.sta_ref.att_2d[0] = -RadOfDeg(A);
     }
     oneloop_andi.sta_ref.att_3d[0] = 0.0;
     drop_aN = true;

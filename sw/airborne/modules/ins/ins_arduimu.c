@@ -211,8 +211,8 @@ void IMU_Daten_verarbeiten(void)
 
   // test
   struct FloatEulers att;
-  att.phi = (float)ArduIMU_data[0] * 0.01745329252 - ins_roll_neutral;
-  att.theta = (float)ArduIMU_data[1] * 0.01745329252 - ins_pitch_neutral;
+  att.phi = RadOfDeg((float)ArduIMU_data[0]) - ins_roll_neutral;
+  att.theta = RadOfDeg((float)ArduIMU_data[1]) - ins_pitch_neutral;
   att.psi = 0.;
   imu_daten_angefordert = false;
   stateSetNedToBodyEulers_f(MODULE_INS_ARDUINO_ID, &att);

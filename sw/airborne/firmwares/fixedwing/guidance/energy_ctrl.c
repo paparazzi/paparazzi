@@ -185,16 +185,16 @@ static void ac_char_update(float throttle, float pitch, float climb, float accel
   if ((accelerate > -0.02) && (accelerate < 0.02)) {
     if (throttle >= 1.0f) {
       ac_char_climb_count++;
-      ac_char_average(&ac_char_climb_pitch, pitch * 57.6f,            ac_char_climb_count);
+      ac_char_average(&ac_char_climb_pitch, DegOfRad(pitch),            ac_char_climb_count);
       ac_char_average(&ac_char_climb_max ,  stateGetSpeedEnu_f()->z,  ac_char_climb_count);
     } else if (throttle <= 0.0f) {
       ac_char_descend_count++;
-      ac_char_average(&ac_char_descend_pitch, pitch * 57.6f ,           ac_char_descend_count);
+      ac_char_average(&ac_char_descend_pitch, DegOfRad(pitch) ,           ac_char_descend_count);
       ac_char_average(&ac_char_descend_max ,  stateGetSpeedEnu_f()->z , ac_char_descend_count);
     } else if ((climb > -0.125) && (climb < 0.125)) {
       ac_char_cruise_count++;
       ac_char_average(&ac_char_cruise_throttle , throttle , ac_char_cruise_count);
-      ac_char_average(&ac_char_cruise_pitch    , pitch * 57.6f  ,   ac_char_cruise_count);
+      ac_char_average(&ac_char_cruise_pitch    , DegOfRad(pitch)  ,   ac_char_cruise_count);
     }
   }
 }

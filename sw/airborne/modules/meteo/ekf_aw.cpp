@@ -386,8 +386,8 @@ static struct ekfAwPrivate ekf_aw_private;
 static const matrix::Vector3f gravity(0.f, 0.f, (float)PPRZ_ISA_GRAVITY);
 
 // Constants
-float deg2rad = M_PI / 180.0;
-float rad2deg = 180.0 / M_PI;
+float deg2rad = RadOfDeg(1.0);
+float rad2deg = DegOfRad(1.0);
 
 // Forces functions
 float fx_fuselage(float *skew, float *aoa, float *u);

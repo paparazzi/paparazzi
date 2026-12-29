@@ -95,7 +95,7 @@ void sim_overwrite_lidar(void)
   // Calculate the angle of the rover (and servo if used)
   float theta = M_PI / 2 - (stateGetNedToBodyEulers_f()->psi);
 #ifdef USE_SERVO_LIDAR
-  theta = theta - servoLidar.angle * M_PI / 180;
+  theta = theta - RadOfDeg(servoLidar.angle);
 #endif
 
   float min_distance = FLT_MAX;

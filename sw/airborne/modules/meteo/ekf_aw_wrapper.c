@@ -395,7 +395,7 @@ void ekf_aw_wrapper_fetch(void)
   int16_t *elev_pprz = &actuators_pprz[5];
   float de = 0.0f;
   // Calculate deflection angle in [deg]
-  de = (-0.004885417f * *elev_pprz + 36.6f) * 3.14f / 180.0f;
+  de = RadOfDeg(-0.004885417f * *elev_pprz + 36.6f);
 
   update_butterworth_2_low_pass(&filt_elevator_pprz, de);
 #else
