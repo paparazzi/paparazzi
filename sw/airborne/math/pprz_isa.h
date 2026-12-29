@@ -68,9 +68,9 @@ extern "C" {
 static const float PPRZ_ISA_M_OF_P_CONST = (PPRZ_ISA_AIR_GAS_CONSTANT *PPRZ_ISA_SEA_LEVEL_TEMP / PPRZ_ISA_GRAVITY);
 
 /** Convert temperature from Kelvin to Celsius */
-#define CelsiusOfKelvin(_t) (_t - 274.15f)
+#define CelsiusOfKelvin(_t) ((_t) + (float)PPRZ_ISA_ABS_NULL)
 /** Convert temperature from Celsius to Kelvin */
-#define KelvinOfCelsius(_t) (_t + 274.15f)
+#define KelvinOfCelsius(_t) ((_t) - (float)PPRZ_ISA_ABS_NULL)
 
 /**
  * Get absolute altitude from pressure (using simplified equation).
