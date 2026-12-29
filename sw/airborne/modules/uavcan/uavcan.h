@@ -92,6 +92,7 @@ typedef void (*uavcan_callback)(struct uavcan_iface_t *iface, CanardRxTransfer *
 struct uavcan_event_t {
   uint16_t data_type_id;
   uint64_t data_type_signature;
+  CanardTransferType transfer_type;  ///< Broadcast message, service request or service response
   uavcan_callback cb;
   struct uavcan_event_t *next;
 };
@@ -110,6 +111,8 @@ void uavcan_init(void);
 void uavcan_rx_event(void);
 void uavcan_reporting(void);
 void uavcan_bind(uint16_t data_type_id, uint64_t data_type_signature, uavcan_event *ev, uavcan_callback cb);
+void uavcan_bind_service(uint16_t data_type_id, uint64_t data_type_signature, CanardTransferType transfer_type,
+                         uavcan_event *ev, uavcan_callback cb);
 void uavcan_transfer(struct uavcan_iface_t *iface, CanardTxTransfer* transfer);
 void uavcan_request(struct uavcan_iface_t *iface, uint8_t destination_node_id, CanardTxTransfer* transfer);
 void uavcan_broadcast(struct uavcan_iface_t *iface, uint64_t data_type_signature, uint16_t data_type_id,

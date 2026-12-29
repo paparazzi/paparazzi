@@ -31,8 +31,21 @@
 #include "imu/imu.h"
 #include "modules/datalink/downlink.h"
 
+/** Node ID of the mag (0: any node) */
+#ifndef MAG_UAVCAN_NODE_ID
+#define MAG_UAVCAN_NODE_ID 0
+#endif
+
+/** sensor_id of the mag in MagneticFieldStrength2 */
+#ifndef MAG_UAVCAN_SENSOR_ID
+#define MAG_UAVCAN_SENSOR_ID 0
+#endif
+
 static uavcan_event mag_uavcan_ev;
 static uavcan_event mag_uavcan_ev2;
+
+/** Set when MagneticFieldStrength2 is received: the deprecated MagneticFieldStrength is then ignored */
+static bool mag_uavcan_has_v2 = false;
 
 static struct FloatVect3 default_uavcan_mag_scale = {1,1,1};
 
@@ -41,6 +54,10 @@ static void mag_uavcan_cb(struct uavcan_iface_t *iface __attribute__((unused)), 
   // current timestamp
   uint32_t now_ts = get_sys_time_usec();
   
+  if (mag_uavcan_has_v2 || (MAG_UAVCAN_NODE_ID != 0 && transfer->source_node_id != MAG_UAVCAN_NODE_ID)) {
+    return;
+  }
+
   struct uavcan_equipment_ahrs_MagneticFieldStrength msg;
   if(uavcan_equipment_ahrs_MagneticFieldStrength_decode(transfer, &msg)) {
     return;   // decode error
@@ -66,10 +83,18 @@ static void mag_uavcan_cb2(struct uavcan_iface_t *iface __attribute__((unused)),
   // current timestamp
   uint32_t now_ts = get_sys_time_usec();
   
+  if (MAG_UAVCAN_NODE_ID != 0 && transfer->source_node_id != MAG_UAVCAN_NODE_ID) {
+    return;
+  }
+
   struct uavcan_equipment_ahrs_MagneticFieldStrength2 msg;
   if(uavcan_equipment_ahrs_MagneticFieldStrength2_decode(transfer, &msg)) {
     return;   // decode error
   }
+  if (msg.sensor_id != MAG_UAVCAN_SENSOR_ID) {
+    return;   // other mag of the same node
+  }
+  mag_uavcan_has_v2 = true;
 
   // The field is in gauss, scaled with 8192 (2**13) for the int32 raw message (the airframe calibration sets the real scale)
   struct Int32Vect3 mag = {
@@ -78,7 +103,7 @@ static void mag_uavcan_cb2(struct uavcan_iface_t *iface __attribute__((unused)),
     msg.magnetic_field_ga[2] * 8192,
   };
 
-  // Same ABI id as MagneticFieldStrength: the node sensor_id (0, 1, ...) would be ABI_DISABLE or collide with other mags
+  // Same ABI id as MagneticFieldStrength: only one mag is used, selected by MAG_UAVCAN_NODE_ID and MAG_UAVCAN_SENSOR_ID
   AbiSendMsgIMU_MAG_RAW(MAG_UAVCAN_SENDER_ID, now_ts, &mag);
 
 #if MAG_UAVCAN_SYNC_SEND
