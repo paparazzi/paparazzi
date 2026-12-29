@@ -62,6 +62,8 @@
 PRINT_CONFIG_VAR(SDP3X_PRESSURE_SCALE)
 
 struct AirspeedSdp3x sdp3x;
+/** Start command sent, waiting for its result */
+static bool sdp3x_start_pending;
 static struct i2c_transaction sdp3x_trans;
 
 static bool sdp3x_crc(const uint8_t data[], unsigned size, uint8_t checksum)
@@ -92,6 +94,7 @@ void sdp3x_init(void)
   sdp3x.temperature = 0.f;
   sdp3x.pressure_scale = SDP3X_PRESSURE_SCALE;
   sdp3x.initialized = false;
+  sdp3x_start_pending = false;
 
   sdp3x_trans.status = I2CTransDone;
 }
@@ -110,8 +113,9 @@ void sdp3x_periodic(void)
     // Init sensor in continuous mode
     sdp3x_trans.buf[0] = SDP3X_MODE >> 8;
     sdp3x_trans.buf[1] = SDP3X_MODE & 0xFF;
-    i2c_transmit(&SDP3X_I2C_DEV, &sdp3x_trans, SDP3X_I2C_ADDR, 2);
-    sdp3x.initialized = true;
+    if (i2c_transmit(&SDP3X_I2C_DEV, &sdp3x_trans, SDP3X_I2C_ADDR, 2)) {
+      sdp3x_start_pending = true;
+    }
   }
 }
 
@@ -120,7 +124,11 @@ void sdp3x_event(void)
   /* Check if transaction is succesfull */
   if (sdp3x_trans.status == I2CTransSuccess) {
 
-    if (sdp3x.initialized) {
+    if (sdp3x_start_pending) {
+      // Sensor accepted the start command, read from the next periodic on
+      sdp3x_start_pending = false;
+      sdp3x.initialized = true;
+    } else if (sdp3x.initialized) {
       uint8_t buf[6];
       for (uint8_t i = 0; i < 6; i++) {
         buf[i] = sdp3x_trans.buf[i];
@@ -152,7 +160,8 @@ void sdp3x_event(void)
     // Set to done
     sdp3x_trans.status = I2CTransDone;
   } else if (sdp3x_trans.status == I2CTransFailed) {
-    // Just retry if failed
+    // Just retry if failed, a failed start command is sent again
+    sdp3x_start_pending = false;
     sdp3x_trans.status = I2CTransDone;
   }
 }
