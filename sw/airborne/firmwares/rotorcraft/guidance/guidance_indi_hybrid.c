@@ -945,41 +945,73 @@ void guidance_v_run_enter(void)
 
 static struct VerticalGuidance *_gv = &guidance_v;
 static enum GuidanceIndiHybrid_VMode _v_mode = GUIDANCE_INDI_HYBRID_V_POS;
+static bool gi_h_ran = false;   ///< horizontal INDI loop ran since the last vertical call
+static bool gi_v_only = false;  ///< last vertical call ran the vertical-only INDI step
+
+/**
+ * Vertical guidance without the horizontal INDI loop (e.g. FAILSAFE, ATTITUDE_Z_HOLD, ATTITUDE_CLIMB):
+ * thrust_sp is otherwise only computed in guidance_h_run_*, so it would stay stale.
+ * Run the INDI with the vertical acceleration setpoint and no horizontal acceleration error,
+ * and keep only the thrust (the attitude comes from RC or the failsafe setpoint).
+ * When the horizontal loop runs, its thrust_sp is returned as before.
+ */
+static struct ThrustSetpoint guidance_indi_v_run(bool in_flight, struct VerticalGuidance *gv)
+{
+  if (!gi_h_ran) {
+    if (!gi_v_only) {
+      // first vertical-only step: start the filters from the current state
+      guidance_indi_enter();
+    }
+    struct FloatVect3 accel_sp = guidance_indi_controller(in_flight, &guidance_h, gv, GUIDANCE_INDI_HYBRID_H_ACCEL, _v_mode);
+    struct FloatVect3 accel_filt = get_butterworth_2_low_pass_vect3(&filt_accel_ned);
+    accel_sp.x = accel_filt.x;
+    accel_sp.y = accel_filt.y;
+    guidance_indi_run(&accel_sp, stateGetNedToBodyEulersZxy_f()->psi);
+    gi_v_only = true;
+  } else {
+    gi_v_only = false;
+  }
+  gi_h_ran = false;
+  return thrust_sp;
+}
 
 struct StabilizationSetpoint guidance_h_run_pos(bool in_flight, struct HorizontalGuidance *gh)
 {
+  gi_h_ran = true;
   return guidance_indi_run_mode(in_flight, gh, _gv, GUIDANCE_INDI_HYBRID_H_POS, _v_mode);
 }
 
 struct StabilizationSetpoint guidance_h_run_speed(bool in_flight, struct HorizontalGuidance *gh)
 {
+  gi_h_ran = true;
   return guidance_indi_run_mode(in_flight, gh, _gv, GUIDANCE_INDI_HYBRID_H_SPEED, _v_mode);
 }
 
 struct StabilizationSetpoint guidance_h_run_accel(bool in_flight, struct HorizontalGuidance *gh)
 {
+  gi_h_ran = true;
   return guidance_indi_run_mode(in_flight, gh, _gv, GUIDANCE_INDI_HYBRID_H_ACCEL, _v_mode);
 }
 
-struct ThrustSetpoint guidance_v_run_pos(bool in_flight UNUSED, struct VerticalGuidance *gv)
+struct ThrustSetpoint guidance_v_run_pos(bool in_flight, struct VerticalGuidance *gv)
 {
   _gv = gv;
   _v_mode = GUIDANCE_INDI_HYBRID_V_POS;
-  return thrust_sp;
+  return guidance_indi_v_run(in_flight, gv);
 }
 
-struct ThrustSetpoint guidance_v_run_speed(bool in_flight UNUSED, struct VerticalGuidance *gv)
+struct ThrustSetpoint guidance_v_run_speed(bool in_flight, struct VerticalGuidance *gv)
 {
   _gv = gv;
   _v_mode = GUIDANCE_INDI_HYBRID_V_SPEED;
-  return thrust_sp;
+  return guidance_indi_v_run(in_flight, gv);
 }
 
-struct ThrustSetpoint guidance_v_run_accel(bool in_flight UNUSED, struct VerticalGuidance *gv)
+struct ThrustSetpoint guidance_v_run_accel(bool in_flight, struct VerticalGuidance *gv)
 {
   _gv = gv;
   _v_mode = GUIDANCE_INDI_HYBRID_V_ACCEL;
-  return thrust_sp;
+  return guidance_indi_v_run(in_flight, gv);
 }
 
 #endif
