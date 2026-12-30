@@ -299,6 +299,10 @@ float estimation_rate_dd[INDI_NUM_ACT];
 float du_estimation[INDI_NUM_ACT];
 float ddu_estimation[INDI_NUM_ACT];
 
+#if INDI_OUTPUTS < 4 || INDI_OUTPUTS > 6
+#error "stabilization_indi supports INDI_OUTPUTS 4, 5 or 6"
+#endif
+
 // Row of the Z thrust in the effectiveness matrix
 // (4 outputs: p q r Tz, 5 outputs: p q r Tz Tx, 6 outputs: p q r Tx Ty Tz)
 #if INDI_OUTPUTS == 6
