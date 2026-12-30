@@ -50,4 +50,6 @@ extern void baro_ms5611_read(void);
 extern void baro_ms5611_periodic_check(void);
 extern void baro_ms5611_event(void);
 
+#define baro_ms5611_periodic() { baro_ms5611_read(); baro_ms5611_periodic_check(); }
+
 #endif

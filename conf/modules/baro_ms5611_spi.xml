@@ -8,6 +8,7 @@
     </description>
     <configure name="MS5611_SPI_DEV" value="spiX" description="select spi peripheral to use (default spi1)"/>
     <configure name="MS5611_SLAVE_IDX" value="SPI_SLAVE0" description="SPI slave select index"/>
+    <configure name="MS5611_PERIODIC_FREQUENCY" value="50" description="periodic frequency, one measurement every 4 calls (default 50)"/>
   </doc>
   <dep>
     <depends>spi_master,air_data</depends>
@@ -17,10 +18,11 @@
     <file name="baro_ms5611_spi.h"/>
   </header>
   <init fun="baro_ms5611_init()"/>
-  <periodic fun="baro_ms5611_read()" freq="4"/>
-  <periodic fun="baro_ms5611_periodic_check()" freq="40"/>
+  <periodic fun="baro_ms5611_periodic()" freq="MS5611_PERIODIC_FREQUENCY"/>
   <event fun="baro_ms5611_event()"/>
   <makefile target="ap">
+    <configure name="MS5611_PERIODIC_FREQUENCY" default="50"/>
+    <define name="MS5611_PERIODIC_FREQUENCY" value="$(MS5611_PERIODIC_FREQUENCY)"/>
     <configure name="MS5611_SPI_DEV" default="spi1" case="upper|lower"/>
     <configure name="MS5611_SLAVE_IDX" default="spi_slave0" case="upper|lower"/>
     <define name="USE_$(MS5611_SPI_DEV_UPPER)" />
