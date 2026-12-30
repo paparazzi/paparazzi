@@ -44,6 +44,16 @@
 #include "filters/quaternion_filter.h"
 #include "modules/core/abi.h"
 
+/** Bounds of the vertical speed setpoint in position mode (NED, m/s), by default the
+ *  limits of the vertical reference. A z step without a smooth reference (e.g. GUIDED_FULL)
+ *  would otherwise give a large vertical speed setpoint */
+#ifndef GUIDANCE_INDI_MIN_VZ_SP
+#define GUIDANCE_INDI_MIN_VZ_SP GUIDANCE_V_REF_MIN_ZD
+#endif
+#ifndef GUIDANCE_INDI_MAX_VZ_SP
+#define GUIDANCE_INDI_MAX_VZ_SP GUIDANCE_V_REF_MAX_ZD
+#endif
+
 // The acceleration reference is calculated with these gains. If you use GPS,
 // they are probably limited by the update rate of your GPS. The default
 // values are tuned for 4 Hz GPS updates. If you have high speed position updates, the
@@ -380,6 +390,7 @@ struct FloatVect3 WEAK guidance_indi_controller(bool in_flight UNUSED, struct Ho
     else { // V_POS
       pos_err.z = POS_FLOAT_OF_BFP(gv->z_ref) - stateGetPositionNed_f()->z;
       speed_sp.z = pos_err.z * guidance_indi_pos_gain + SPEED_FLOAT_OF_BFP(gv->zd_ref);
+      Bound(speed_sp.z, GUIDANCE_INDI_MIN_VZ_SP, GUIDANCE_INDI_MAX_VZ_SP);
     }
     speed_fb.z = (speed_sp.z - stateGetSpeedNed_f()->z) * guidance_indi_speed_gain;
   }

@@ -31,6 +31,26 @@
 
 #include <inttypes.h>
 #include "paparazzi.h"
+#include "generated/airframe.h"
+
+#ifndef CONTROL_FREQUENCY
+#define CONTROL_FREQUENCY 60
+#endif
+
+/** Rate of the vertical control loops (climb loop, landing loop, throttle slew),
+ *  called from attitude_loop(): with AHRS_TRIGGERED_ATTITUDE_LOOP it runs on each
+ *  gyro sample (AHRS_PROPAGATE_FREQUENCY), otherwise at CONTROL_FREQUENCY.
+ */
+#ifndef V_CTL_CLIMB_LOOP_FREQUENCY
+#if defined(AHRS_TRIGGERED_ATTITUDE_LOOP) && !USE_GENERATED_AUTOPILOT
+#ifndef AHRS_PROPAGATE_FREQUENCY
+#error "AHRS_TRIGGERED_ATTITUDE_LOOP needs AHRS_PROPAGATE_FREQUENCY (or define V_CTL_CLIMB_LOOP_FREQUENCY)"
+#endif
+#define V_CTL_CLIMB_LOOP_FREQUENCY AHRS_PROPAGATE_FREQUENCY
+#else
+#define V_CTL_CLIMB_LOOP_FREQUENCY CONTROL_FREQUENCY
+#endif
+#endif
 
 /* Vertical mode */
 #define V_CTL_MODE_MANUAL        0
