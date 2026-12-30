@@ -75,56 +75,79 @@ static void test_pos_lla_i(void)
   }
 }
 
-/* the integer norm, and the float norm taken after it, have to match the reference */
-static void check_horizontal_speed_norm(const char *from, float ref)
+/* overwrite the cached norms, so a norm that is not computed can not pass on an old value */
+static void clear_horizontal_speed_norm(void)
 {
-  const float norm_i = SPEED_FLOAT_OF_BFP((int32_t)stateGetHorizontalSpeedNorm_i());
-  const float norm_f = stateGetHorizontalSpeedNorm_f();
-  ok(fabsf(norm_i - ref) < 1e-3f && fabsf(norm_f - ref) < 1e-3f,
-     "horizontal speed norm from %s: int %.4f, float %.4f (expected %.4f m/s)", from, norm_i, norm_f, ref);
+  state.h_speed_norm_i = SPEED_BFP_OF_REAL(777.f);
+  state.h_speed_norm_f = 777.f;
 }
 
-static void test_horizontal_speed_norm_i(void)
+/* Set a speed and check both norms, in both orders because the second getter converts from the first */
+#define CHECK_HORIZONTAL_SPEED_NORM(_set, _speed, _ref) {                                           \
+    _set(0, _speed);                                                                                \
+    clear_horizontal_speed_norm();                                                                  \
+    float norm_i = SPEED_FLOAT_OF_BFP(stateGetHorizontalSpeedNorm_i());                             \
+    float norm_f = stateGetHorizontalSpeedNorm_f();                                                 \
+    ok(fabsf(norm_i - (_ref)) < 1e-3f && fabsf(norm_f - (_ref)) < 1e-3f,                            \
+       #_set ", int norm first: int %.4f, float %.4f (expected %.4f m/s)", norm_i, norm_f, (_ref)); \
+    _set(0, _speed);                                                                                \
+    clear_horizontal_speed_norm();                                                                  \
+    norm_f = stateGetHorizontalSpeedNorm_f();                                                       \
+    norm_i = SPEED_FLOAT_OF_BFP(stateGetHorizontalSpeedNorm_i());                                   \
+    ok(fabsf(norm_i - (_ref)) < 1e-3f && fabsf(norm_f - (_ref)) < 1e-3f,                            \
+       #_set ", float norm first: int %.4f, float %.4f (expected %.4f m/s)", norm_i, norm_f, (_ref)); \
+  }
+
+static void test_horizontal_speed_norm(void)
 {
   /* 3-4-5 triangles: below and above the speed where the 32 bit squares overflow (0.09 m/s) */
   const float scale[] = {0.01f, 1.f, 10.f};
 
   for (int i = 0; i < 3; i++) {
     const float ref = 5.f * scale[i];
-    const struct NedCoor_f ned_f = {3.f * scale[i], -4.f * scale[i], 2.f};
+    struct NedCoor_f ned_f = {3.f * scale[i], -4.f * scale[i], 2.f};
     struct NedCoor_i ned_i;
     SPEEDS_BFP_OF_REAL(ned_i, ned_f);
+    struct EnuCoor_f enu_f;
+    VECT3_ENU_OF_NED(enu_f, ned_f);
     struct EnuCoor_i enu_i;
     VECT3_ENU_OF_NED(enu_i, ned_i);
 
-    stateSetSpeedNed_i(0, &ned_i);
-    check_horizontal_speed_norm("ned_i", ref);
-
-    stateSetSpeedEnu_i(0, &enu_i);
-    check_horizontal_speed_norm("enu_i", ref);
+    CHECK_HORIZONTAL_SPEED_NORM(stateSetSpeedNed_i, &ned_i, ref);
+    CHECK_HORIZONTAL_SPEED_NORM(stateSetSpeedEnu_i, &enu_i, ref);
+    CHECK_HORIZONTAL_SPEED_NORM(stateSetSpeedNed_f, &ned_f, ref);
+    CHECK_HORIZONTAL_SPEED_NORM(stateSetSpeedEnu_f, &enu_f, ref);
   }
 
   /* at lat = lon = 0: north = ecef z, east = ecef y, up = ecef x */
-  struct LlaCoor_i lla0 = {0, 0, 0};
-  struct LtpDef_i ltp;
-  ltp_def_from_lla_i(&ltp, &lla0);
-  stateSetLocalOrigin_i(0, &ltp);
-  const struct EcefCoor_f ecef_f = {2.f, -4.f, 3.f};
+  struct EcefCoor_f ecef_f = {2.f, -4.f, 3.f};
   struct EcefCoor_i ecef_i;
   SPEEDS_BFP_OF_REAL(ecef_i, ecef_f);
+
+  /* without a local origin the norm can not be computed, so it must not be marked as valid */
   stateSetSpeedEcef_i(0, &ecef_i);
-  check_horizontal_speed_norm("ecef_i", 5.f);
+  stateGetHorizontalSpeedNorm_i();
+  stateGetHorizontalSpeedNorm_f();
+  ok(!bit_is_set(state.speed_status, SPEED_HNORM_I) && !bit_is_set(state.speed_status, SPEED_HNORM_F),
+     "horizontal speed norm from ecef is not valid without a local origin");
+
+  struct LlaCoor_i lla0 = {0, 0, 0};
+  struct LtpDef_i ltp = {0};
+  ltp_def_from_lla_i(&ltp, &lla0);
+  stateSetLocalOrigin_i(0, &ltp);
+  CHECK_HORIZONTAL_SPEED_NORM(stateSetSpeedEcef_i, &ecef_i, 5.f);
+  CHECK_HORIZONTAL_SPEED_NORM(stateSetSpeedEcef_f, &ecef_f, 5.f);
 }
 
 int main()
 {
   note("\n *** running state interface tests ***");
-  plan(8);
+  plan(30);
 
   stateInit();
 
   test_pos_lla_i();
-  test_horizontal_speed_norm_i();
+  test_horizontal_speed_norm();
 
   done_testing();
 }

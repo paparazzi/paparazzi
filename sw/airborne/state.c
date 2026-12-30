@@ -959,42 +959,12 @@ void stateCalcHorizontalSpeedNorm_i(void)
     return;
   }
 
-  if (bit_is_set(state.speed_status, SPEED_HNORM_F)) {
-    state.h_speed_norm_i = SPEED_BFP_OF_REAL(state.h_speed_norm_f);
-  } else if (bit_is_set(state.speed_status, SPEED_NED_I)) {
-    /* the squares do not fit in 32 bits, so compute the norm in float */
-    stateCalcHorizontalSpeedNorm_f();
-    state.h_speed_norm_i = SPEED_BFP_OF_REAL(state.h_speed_norm_f);
-  } else if (bit_is_set(state.speed_status, SPEED_NED_F)) {
-    state.h_speed_norm_f = FLOAT_VECT2_NORM(state.ned_speed_f);
-    SetBit(state.speed_status, SPEED_HNORM_F);
-    state.h_speed_norm_i = SPEED_BFP_OF_REAL(state.h_speed_norm_f);
-  } else if (bit_is_set(state.speed_status, SPEED_ENU_I)) {
-    /* the squares do not fit in 32 bits, so compute the norm in float */
-    stateCalcHorizontalSpeedNorm_f();
-    state.h_speed_norm_i = SPEED_BFP_OF_REAL(state.h_speed_norm_f);
-  } else if (bit_is_set(state.speed_status, SPEED_ENU_F)) {
-    state.h_speed_norm_f = FLOAT_VECT2_NORM(state.enu_speed_f);
-    SetBit(state.speed_status, SPEED_HNORM_F);
-    state.h_speed_norm_i = SPEED_BFP_OF_REAL(state.h_speed_norm_f);
-  } else if (bit_is_set(state.speed_status, SPEED_ECEF_I)) {
-    /* transform ecef speed to ned, set status bit, then compute norm */
-    ned_of_ecef_vect_i(&state.ned_speed_i, &state.ned_origin_i, &state.ecef_speed_i);
-    SetBit(state.speed_status, SPEED_NED_I);
-    /* the squares do not fit in 32 bits, so compute the norm in float */
-    stateCalcHorizontalSpeedNorm_f();
-    state.h_speed_norm_i = SPEED_BFP_OF_REAL(state.h_speed_norm_f);
-  } else if (bit_is_set(state.speed_status, SPEED_ECEF_F)) {
-    ned_of_ecef_vect_f(&state.ned_speed_f, &state.ned_origin_f, &state.ecef_speed_f);
-    SetBit(state.speed_status, SPEED_NED_F);
-    state.h_speed_norm_f = FLOAT_VECT2_NORM(state.ned_speed_f);
-    SetBit(state.speed_status, SPEED_HNORM_F);
-    state.h_speed_norm_i = SPEED_BFP_OF_REAL(state.h_speed_norm_f);
-  } else {
-    //int32_t _norm_zero = 0;
-    //return _norm_zero;
+  /* the squares of the integer speeds do not fit in 32 bits, so always compute the norm in float */
+  stateCalcHorizontalSpeedNorm_f();
+  if (!bit_is_set(state.speed_status, SPEED_HNORM_F)) {
     return;
   }
+  state.h_speed_norm_i = SPEED_BFP_OF_REAL(state.h_speed_norm_f);
   /* set bit to indicate this representation is computed */
   SetBit(state.speed_status, SPEED_HNORM_I);
 }
@@ -1176,7 +1146,12 @@ void stateCalcHorizontalSpeedNorm_f(void)
     SetBit(state.speed_status, SPEED_ENU_F);
     state.h_speed_norm_f = FLOAT_VECT2_NORM(state.enu_speed_f);
   } else {
-    return;
+    /* transform ecef speed to ned (needs the local origin), then compute norm */
+    stateCalcSpeedNed_f();
+    if (!bit_is_set(state.speed_status, SPEED_NED_F)) {
+      return;
+    }
+    state.h_speed_norm_f = FLOAT_VECT2_NORM(state.ned_speed_f);
   }
   /* set bit to indicate this representation is computed */
   SetBit(state.speed_status, SPEED_HNORM_F);
