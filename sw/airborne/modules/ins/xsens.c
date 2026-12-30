@@ -299,9 +299,9 @@ void parse_xsens_msg(void)
         offset += XSENS_DATA_Quaternion_LENGTH;
       }
       if (XSENS_MASK_OrientationMode(xsens_output_settings) == 0x01) {
-        xsens.euler.phi   = XSENS_DATA_Euler_roll(xsens.parser.msg_buf, offset) * M_PI / 180;
-        xsens.euler.theta = XSENS_DATA_Euler_pitch(xsens.parser.msg_buf, offset) * M_PI / 180;
-        xsens.euler.psi   = XSENS_DATA_Euler_yaw(xsens.parser.msg_buf, offset) * M_PI / 180;
+        xsens.euler.phi   = RadOfDeg(XSENS_DATA_Euler_roll(xsens.parser.msg_buf, offset));
+        xsens.euler.theta = RadOfDeg(XSENS_DATA_Euler_pitch(xsens.parser.msg_buf, offset));
+        xsens.euler.psi   = RadOfDeg(XSENS_DATA_Euler_yaw(xsens.parser.msg_buf, offset));
         offset += XSENS_DATA_Euler_LENGTH;
       }
       if (XSENS_MASK_OrientationMode(xsens_output_settings) == 0x10) {

@@ -109,8 +109,8 @@ void sonar_vl53l1x_read(void)
   }
 #else // SITL
   float range_mm = stateGetPositionEnu_f()->z * 1.0e3f;
-  if (range_mm > 0.0f && range_mm < 5.0f) {
-    sonar_vl53l1x_publish(range_mm)
+  if (range_mm > 0.0f && range_mm < 5000.0f) {
+    sonar_vl53l1x_publish((uint16_t)range_mm);
   }
 #endif // SITL
 }

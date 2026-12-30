@@ -84,8 +84,8 @@ void lla_of_ecef_d(struct LlaCoor_d *lla, struct EcefCoor_d *ecef)
 {
 
   // FIXME : make an ellipsoid struct
-  static const double a = 6378137.0;           /* earth semimajor axis in meters */
-  static const double f = 1. / 298.257223563;  /* reciprocal flattening          */
+  static const double a = PPRZ_GEODETIC_WGS84_A; /* earth semimajor axis in meters */
+  static const double f = PPRZ_GEODETIC_WGS84_F; /* flattening                    */
   const double b = a * (1. - f);               /* semi-minor axis                */
   const double b2 = b * b;
 
@@ -121,8 +121,8 @@ void ecef_of_lla_d(struct EcefCoor_d *ecef, struct LlaCoor_d *lla)
 {
 
   // FIXME : make an ellipsoid struct
-  static const double a = 6378137.0;           /* earth semimajor axis in meters */
-  static const double f = 1. / 298.257223563;  /* reciprocal flattening          */
+  static const double a = PPRZ_GEODETIC_WGS84_A; /* earth semimajor axis in meters */
+  static const double f = PPRZ_GEODETIC_WGS84_F; /* flattening                    */
   const double e2 = 2.*f - (f * f);            /* first eccentricity squared     */
 
   const double sin_lat = sin(lla->lat);
@@ -209,8 +209,8 @@ void ned_of_lla_point_d(struct NedCoor_d *ned, struct LtpDef_d *def, struct LlaC
 /* geocentric latitude of geodetic latitude */
 double gc_of_gd_lat_d(double gd_lat, double hmsl)
 {
-  const double a = 6378137.0;           /* earth semimajor axis in meters */
-  const double f = 1. / 298.257223563;  /* reciprocal flattening          */
+  const double a = PPRZ_GEODETIC_WGS84_A; /* earth semimajor axis in meters */
+  const double f = PPRZ_GEODETIC_WGS84_F; /* flattening                    */
   const double c2 = (1. - f) * (1. - f);
   /* geocentric latitude at the planet surface */
   double ls = atan(c2 * tan(gd_lat));

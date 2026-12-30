@@ -205,8 +205,8 @@ void lla_of_ecef_f(struct LlaCoor_f *out, struct EcefCoor_f *in)
 {
 
   // FIXME : make an ellipsoid struct
-  static const float a = 6378137.0;           /* earth semimajor axis in meters */
-  static const float f = 1. / 298.257223563;  /* reciprocal flattening          */
+  static const float a = PPRZ_GEODETIC_WGS84_A; /* earth semimajor axis in meters */
+  static const float f = PPRZ_GEODETIC_WGS84_F; /* flattening                    */
   const float b = a * (1. - f);               /* semi-minor axis                */
   const float b2 = b * b;
 
@@ -242,8 +242,8 @@ void ecef_of_lla_f(struct EcefCoor_f *out, struct LlaCoor_f *in)
 {
 
   // FIXME : make an ellipsoid struct
-  static const float a = 6378137.0;           /* earth semimajor axis in meters */
-  static const float f = 1. / 298.257223563;  /* reciprocal flattening          */
+  static const float a = PPRZ_GEODETIC_WGS84_A; /* earth semimajor axis in meters */
+  static const float f = PPRZ_GEODETIC_WGS84_F; /* flattening                    */
   const float e2 = 2.*f - (f * f);            /* first eccentricity squared     */
 
   const float sin_lat = sinf(in->lat);

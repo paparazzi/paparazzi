@@ -33,6 +33,8 @@
  */
 
 #include "firmwares/rotorcraft/guidance/guidance_hybrid.h"
+#include "generated/airframe.h"
+#include "math/pprz_isa.h"
 #include "firmwares/rotorcraft/guidance/guidance_h.h"
 #include "modules/radio_control/radio_control.h"
 #include "firmwares/rotorcraft/stabilization/stabilization_attitude.h"
@@ -223,7 +225,7 @@ void guidance_hybrid_airspeed_to_attitude(struct Int32Eulers *ypr_sp)
   FLOAT_ANGLE_NORMALIZE(heading_diff);
 
   //only for debugging
-  heading_diff_disp = (int32_t)(heading_diff / 3.14 * 180.0);
+  heading_diff_disp = (int32_t)DegOfRad(heading_diff);
 
   //calculate the norm of the airspeed setpoint
   int32_t norm_sp_airspeed;
@@ -232,7 +234,7 @@ void guidance_hybrid_airspeed_to_attitude(struct Int32Eulers *ypr_sp)
   //reference goes with a steady pace towards the setpoint airspeed
   //hold ref norm below 4 m/s until heading is aligned
   if (!((norm_sp_airspeed > (AIRSPEED_HOVER << 8)) && (guidance_hybrid_norm_ref_airspeed < (AIRSPEED_HOVER << 8))
-        && (guidance_hybrid_norm_ref_airspeed > ((AIRSPEED_HOVER << 8) - 10)) && (fabs(heading_diff) > (5.0 / 180.0 * 3.14)))) {
+        && (guidance_hybrid_norm_ref_airspeed > ((AIRSPEED_HOVER << 8) - 10)) && (fabs(heading_diff) > RadOfDeg(5.0)))) {
     guidance_hybrid_norm_ref_airspeed = guidance_hybrid_norm_ref_airspeed + ((int32_t)(norm_sp_airspeed >
                                         guidance_hybrid_norm_ref_airspeed) * 2 - 1) * 3 / 2;
     guidance_hybrid_norm_ref_airspeed_f = FLOAT_OF_BFP(guidance_hybrid_norm_ref_airspeed, 8);
@@ -301,7 +303,7 @@ void guidance_hybrid_airspeed_to_attitude(struct Int32Eulers *ypr_sp)
       if (ypr_sp->phi < ANGLE_BFP_OF_REAL(-max_turn_bank / 180.0 * M_PI)) { ypr_sp->phi = ANGLE_BFP_OF_REAL(-max_turn_bank / 180.0 * M_PI); }
 
       //feedforward estimate angular rotation omega = g*tan(phi)/v
-      omega = ANGLE_BFP_OF_REAL(9.81 / guidance_hybrid_norm_ref_airspeed_f * tanf(ANGLE_FLOAT_OF_BFP(ypr_sp->phi)));
+      omega = ANGLE_BFP_OF_REAL(PPRZ_ISA_GRAVITY / guidance_hybrid_norm_ref_airspeed_f * tanf(ANGLE_FLOAT_OF_BFP(ypr_sp->phi)));
 
       if (omega > ANGLE_BFP_OF_REAL(0.7)) { omega = ANGLE_BFP_OF_REAL(0.7); }
       if (omega < ANGLE_BFP_OF_REAL(-0.7)) { omega = ANGLE_BFP_OF_REAL(-0.7); }
@@ -312,7 +314,7 @@ void guidance_hybrid_airspeed_to_attitude(struct Int32Eulers *ypr_sp)
   omega_disp = omega;
 
   //go to higher resolution because else the increment is too small to be added
-  high_res_psi += (omega << (INT32_ANGLE_HIGH_RES_FRAC - INT32_ANGLE_FRAC)) / 512;
+  high_res_psi += (omega << (INT32_ANGLE_HIGH_RES_FRAC - INT32_ANGLE_FRAC)) / PERIODIC_FREQUENCY;
 
   INT32_ANGLE_HIGH_RES_NORMALIZE(high_res_psi);
 

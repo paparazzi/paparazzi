@@ -106,7 +106,7 @@ static struct NedCoor_d rover_pos;
 static struct NedCoor_d rover_vel;
 static struct NedCoor_d rover_acc;
 
-static const double earth_radius = 6378137.0;
+static const double earth_radius = PPRZ_GEODETIC_WGS84_A;
 
 /** NPS FDM rover init ***************************/
 void nps_fdm_init(double dt)

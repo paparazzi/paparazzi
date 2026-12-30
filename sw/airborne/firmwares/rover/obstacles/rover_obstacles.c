@@ -237,7 +237,7 @@ void fill_free_cells(float lidar, float angle)
     // Calculates the fictitious obstacle
     int cx, cy;
     float theta = stateGetNedToBodyEulers_f()->psi;
-    float corrected_angle = M_PI / 2 - angle * M_PI / 180 - theta;
+    float corrected_angle = M_PI / 2 - RadOfDeg(angle) - theta;
 
     float px = rover_pos.x + (max_distance * cosf(corrected_angle));
     float py = rover_pos.y + (max_distance * sinf(corrected_angle));
@@ -389,7 +389,7 @@ void ins_update_lidar(float distance, float angle)
 
 
   float theta = stateGetNedToBodyEulers_f()->psi;
-  float corrected_angle = M_PI / 2 - angle * M_PI / 180 - theta;
+  float corrected_angle = M_PI / 2 - RadOfDeg(angle) - theta;
 
   struct FloatVect2 obstacle = {0.0, 0.0};
   obstacle.x = x_rover + (distance * cosf(corrected_angle));

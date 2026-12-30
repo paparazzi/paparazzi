@@ -25,6 +25,7 @@
  */
 
 #include "modules/meteo/wind_estimator.h"
+#include "math/pprz_isa.h"
 #include "modules/meteo/lib_ukf_wind_estimator/UKF_Wind_Estimator.h"
 #include "mcu_periph/sys_time.h"
 #include "math/pprz_algebra_float.h"
@@ -302,7 +303,7 @@ void wind_estimator_periodic(void)
     //struct Int32RMat *body_to_imu_rmat = orientationGetRMat_i(&body_to_imu);
     //int32_rmat_transp_vmult(&accel_body, body_to_imu_rmat, accel);
     // tilt and remove gravity
-    struct FloatVect3 gravity_ned = { 0.f, 0.f, 9.81f };
+    struct FloatVect3 gravity_ned = { 0.f, 0.f, (float)PPRZ_ISA_GRAVITY };
     struct FloatVect3 gravity_body = { 0.f, 0.f, 0.f };
 #if 0
     struct FloatRMat *ned_to_body_rmat = stateGetNedToBodyRMat_f();
@@ -310,9 +311,9 @@ void wind_estimator_periodic(void)
     VECT3_ADD(accel_body, gravity_body);
 #else
     struct FloatEulers *b2i_e = stateGetNedToBodyEulers_f();
-    accel_body.x += -9.81*sinf(b2i_e->theta);
-    accel_body.y += 9.81*cosf(b2i_e->theta)*sinf(b2i_e->phi);
-    accel_body.z += 9.81*cosf(b2i_e->theta)*cosf(b2i_e->phi);
+    accel_body.x += -PPRZ_ISA_GRAVITY*sinf(b2i_e->theta);
+    accel_body.y += PPRZ_ISA_GRAVITY*cosf(b2i_e->theta)*sinf(b2i_e->phi);
+    accel_body.z += PPRZ_ISA_GRAVITY*cosf(b2i_e->theta)*cosf(b2i_e->phi);
 #endif
     ///// End test
 

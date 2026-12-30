@@ -154,6 +154,10 @@ bool VL53L1X_NonBlocking_ReadDataEvent(VL53L1_DEV dev, uint16_t *distance_mm, bo
       if (!VL53L1X_NonBlocking_CheckForDataReady(dev, &isDataReady)) {
         return false; // Check in progress
       }
+      if (!isDataReady) {
+        dev->read_status = VL53L1_READ_IDLE; // no new measurement yet, end cycle
+        return true;
+      }
       dev->read_status++;
       /* Falls through. */
     case VL53L1_READ_STATUS:

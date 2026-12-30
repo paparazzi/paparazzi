@@ -35,7 +35,7 @@ void gvf_parametric_2d_trefoil_info(
   float w2 = gvf_parametric_trajectory.p_parametric[3];
   float ratio = gvf_parametric_trajectory.p_parametric[4];
   float r = gvf_parametric_trajectory.p_parametric[5];
-  float alpha_rad = gvf_parametric_trajectory.p_parametric[6]*M_PI/180;
+  float alpha_rad = RadOfDeg(gvf_parametric_trajectory.p_parametric[6]);
 
   // Parametric equations of the trajectory and the partial derivatives w.r.t. 'w'
   float nrf1 = cosf(wb*w1)*(r*cosf(wb*w2) + ratio);
@@ -66,7 +66,7 @@ void gvf_parametric_3d_ellipse_info(
   float r = gvf_parametric_trajectory.p_parametric[2];
   float zl = gvf_parametric_trajectory.p_parametric[3];
   float zh = gvf_parametric_trajectory.p_parametric[4];
-  float alpha_rad = gvf_parametric_trajectory.p_parametric[5]*M_PI/180;
+  float alpha_rad = RadOfDeg(gvf_parametric_trajectory.p_parametric[5]);
 
   // Parametric equations of the trajectory and the partial derivatives w.r.t. 'w'
   *f1 = r * cosf(wb) + xo;
@@ -95,10 +95,10 @@ void gvf_parametric_3d_lissajous_info(
   float wx = gvf_parametric_trajectory.p_parametric[6];
   float wy = gvf_parametric_trajectory.p_parametric[7];
   float wz = gvf_parametric_trajectory.p_parametric[8];
-  float deltax_rad = gvf_parametric_trajectory.p_parametric[9]*M_PI/180;
-  float deltay_rad = gvf_parametric_trajectory.p_parametric[10]*M_PI/180;
-  float deltaz_rad = gvf_parametric_trajectory.p_parametric[11]*M_PI/180;
-  float alpha_rad = gvf_parametric_trajectory.p_parametric[12]*M_PI/180;
+  float deltax_rad = RadOfDeg(gvf_parametric_trajectory.p_parametric[9]);
+  float deltay_rad = RadOfDeg(gvf_parametric_trajectory.p_parametric[10]);
+  float deltaz_rad = RadOfDeg(gvf_parametric_trajectory.p_parametric[11]);
+  float alpha_rad = RadOfDeg(gvf_parametric_trajectory.p_parametric[12]);
 
   // Parametric equations of the trajectory and the partial derivatives w.r.t. 'w'
 

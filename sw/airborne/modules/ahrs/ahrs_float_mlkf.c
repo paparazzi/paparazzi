@@ -29,6 +29,7 @@
  */
 
 #include "modules/ahrs/ahrs_float_mlkf.h"
+#include "math/pprz_isa.h"
 #include "modules/ahrs/ahrs_float_utils.h"
 
 #include <string.h>  /* for memcpy      */
@@ -114,8 +115,8 @@ void ahrs_mlkf_update_accel(struct FloatVect3 *accel)
   struct FloatVect3 imu_g = *accel;
   const float alpha = 0.92;
   ahrs_mlkf.lp_accel = alpha * ahrs_mlkf.lp_accel +
-                       (1. - alpha) * (float_vect3_norm(&imu_g) - 9.81);
-  const struct FloatVect3 earth_g = {0.,  0., -9.81 };
+                       (1. - alpha) * (float_vect3_norm(&imu_g) - PPRZ_ISA_GRAVITY);
+  const struct FloatVect3 earth_g = {0.,  0., -PPRZ_ISA_GRAVITY };
   const float dn = 250 * fabs(ahrs_mlkf.lp_accel);
   struct FloatVect3 g_noise = {1. + dn, 1. + dn, 1. + dn};
   update_state(&earth_g, &imu_g, &g_noise);
