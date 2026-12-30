@@ -52,8 +52,11 @@ static void range_sensor_uavcan_cb(struct uavcan_iface_t *iface __attribute__((u
     return;   // decode error
   }
 
-  // Send the range over ABI
-  if(!isnan(range_sensor_uavcan.range)) {
+  // Send the range over ABI: valid readings, and too close (range is then the sensor min range,
+  // needed close to the ground e.g. for ground detection). Undefined and too far are dropped.
+  bool valid = (range_sensor_uavcan.reading_type == UAVCAN_EQUIPMENT_RANGE_SENSOR_MEASUREMENT_READING_TYPE_VALID_RANGE) ||
+               (range_sensor_uavcan.reading_type == UAVCAN_EQUIPMENT_RANGE_SENSOR_MEASUREMENT_READING_TYPE_TOO_CLOSE);
+  if(valid && !isnan(range_sensor_uavcan.range)) {
     uint32_t now_ts = get_sys_time_usec();
     AbiSendMsgAGL(AGL_UAVCAN_ID, now_ts, range_sensor_uavcan.range);
   }
