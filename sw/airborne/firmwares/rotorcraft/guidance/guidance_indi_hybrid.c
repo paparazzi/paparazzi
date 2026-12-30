@@ -109,6 +109,13 @@
 #define GUIDANCE_INDI_QUAD_DESCEND_SPEED -2.0
 #endif
 
+/**
+ * Limit of the vertical acceleration setpoint in m/s^2, also used for the vertical reference
+ */
+#ifndef GUIDANCE_INDI_MAX_ACCEL_Z
+#define GUIDANCE_INDI_MAX_ACCEL_Z 3.0f
+#endif
+
 struct guidance_indi_hybrid_params gih_params = {
   .pos_gain = GUIDANCE_INDI_POS_GAIN,
   .pos_gainz = GUIDANCE_INDI_POS_GAINZ,
@@ -592,8 +599,8 @@ struct StabilizationSetpoint guidance_indi_run(struct FloatVect3 *accel_sp, floa
   return stab_sp_from_quat_ff_rates_f(&sp_quat, &ff_rates);
 }
 
-// compute accel setpoint from speed setpoint
-static struct FloatVect3 compute_accel_from_speed_sp(struct FloatVect3 *speed_sp)
+// compute accel setpoint from speed setpoint, with the vertical acceleration of the reference (NED) as feedforward
+static struct FloatVect3 compute_accel_from_speed_sp(struct FloatVect3 *speed_sp, float accel_ff_z)
 {
   struct FloatVect3 accel_sp = { 0.f, 0.f, 0.f };
 
@@ -689,7 +696,7 @@ static struct FloatVect3 compute_accel_from_speed_sp(struct FloatVect3 *speed_sp
 
     accel_sp.x = cpsi * sp_accel_b.x - spsi * sp_accel_b.y;
     accel_sp.y = spsi * sp_accel_b.x + cpsi * sp_accel_b.y;
-    accel_sp.z = (speed_sp->z - stateGetSpeedNed_f()->z) * gih_params.speed_gainz;
+    accel_sp.z = (speed_sp->z - stateGetSpeedNed_f()->z) * gih_params.speed_gainz + accel_ff_z;
   }
   else { // Go somewhere in the shortest way
 
@@ -709,13 +716,13 @@ static struct FloatVect3 compute_accel_from_speed_sp(struct FloatVect3 *speed_sp
 
     accel_sp.x = (speed_sp_x - stateGetSpeedNed_f()->x) * gih_params.speed_gain;
     accel_sp.y = (speed_sp_y - stateGetSpeedNed_f()->y) * gih_params.speed_gain;
-    accel_sp.z = (speed_sp->z - stateGetSpeedNed_f()->z) * gih_params.speed_gainz;
+    accel_sp.z = (speed_sp->z - stateGetSpeedNed_f()->z) * gih_params.speed_gainz + accel_ff_z;
   }
 
   // Bound the acceleration setpoint
   float accelbound = 3.0f + airspeed / gih_params.max_airspeed * 5.0f; // FIXME remove hard coded values
   float_vect3_bound_in_2d(&accel_sp, accelbound);
-  BoundAbs(accel_sp.z, 3.0);
+  BoundAbs(accel_sp.z, GUIDANCE_INDI_MAX_ACCEL_Z);
 
 #ifdef ROTWING_FW_MIN_AIRSPEED
   if (!rotwing_state_pusher_motor_running() && !rotwing_state_hover_motors_running()) {
@@ -727,14 +734,24 @@ static struct FloatVect3 compute_accel_from_speed_sp(struct FloatVect3 *speed_sp
   return accel_sp;
 }
 
+// current vertical speed limits (NED)
+static void get_vz_limits(float *vz_min, float *vz_max)
+{
+  if (stateGetAirspeed_f() > TURN_AIRSPEED_TH) {
+    *vz_min = -gih_params.climb_vspeed_fwd;
+    *vz_max = -gih_params.descend_vspeed_fwd;
+  } else {
+    *vz_min = -gih_params.climb_vspeed_quad;
+    *vz_max = -gih_params.descend_vspeed_quad;
+  }
+}
+
 static float bound_vz_sp(float vz_sp)
 {
   // Bound vertical speed setpoint
-  if (stateGetAirspeed_f() > TURN_AIRSPEED_TH) {
-    Bound(vz_sp, -gih_params.climb_vspeed_fwd, -gih_params.descend_vspeed_fwd);
-  } else {
-    Bound(vz_sp, -gih_params.climb_vspeed_quad, -gih_params.descend_vspeed_quad);
-  }
+  float vz_min, vz_max;
+  get_vz_limits(&vz_min, &vz_max);
+  Bound(vz_sp, vz_min, vz_max);
   return vz_sp;
 }
 
@@ -742,6 +759,7 @@ struct FloatVect3 WEAK guidance_indi_controller(bool in_flight UNUSED, struct Ho
 {
   struct FloatVect3 pos_err = { 0 };
   struct FloatVect3 accel_sp = { 0 };
+  const float accel_ff_z = ACCEL_FLOAT_OF_BFP(gv->zdd_ref);
 
   if (h_mode == GUIDANCE_INDI_HYBRID_H_POS) {
     //Linear controller to find the acceleration setpoint from position and velocity
@@ -757,7 +775,7 @@ struct FloatVect3 WEAK guidance_indi_controller(bool in_flight UNUSED, struct Ho
     } else {
       gi_speed_sp.z = 0.f;
     }
-    accel_sp = compute_accel_from_speed_sp(&gi_speed_sp); // compute accel sp
+    accel_sp = compute_accel_from_speed_sp(&gi_speed_sp, accel_ff_z); // compute accel sp
     if (v_mode == GUIDANCE_INDI_HYBRID_V_ACCEL) {
       accel_sp.z = (gi_speed_sp.z - stateGetSpeedNed_f()->z) * gih_params.speed_gainz + ACCEL_FLOAT_OF_BFP(gv->zdd_ref); // overwrite accel
     }
@@ -773,7 +791,7 @@ struct FloatVect3 WEAK guidance_indi_controller(bool in_flight UNUSED, struct Ho
     } else {
       gi_speed_sp.z = 0.f;
     }
-    accel_sp = compute_accel_from_speed_sp(&gi_speed_sp); // compute accel sp
+    accel_sp = compute_accel_from_speed_sp(&gi_speed_sp, accel_ff_z); // compute accel sp
     if (v_mode == GUIDANCE_INDI_HYBRID_V_ACCEL) {
       accel_sp.z = (gi_speed_sp.z - stateGetSpeedNed_f()->z) * gih_params.speed_gainz + ACCEL_FLOAT_OF_BFP(gv->zdd_ref); // overwrite accel
     }
@@ -789,7 +807,7 @@ struct FloatVect3 WEAK guidance_indi_controller(bool in_flight UNUSED, struct Ho
     } else {
       gi_speed_sp.z = 0.f;
     }
-    accel_sp = compute_accel_from_speed_sp(&gi_speed_sp); // compute accel sp in case z control is required
+    accel_sp = compute_accel_from_speed_sp(&gi_speed_sp, accel_ff_z); // compute accel sp in case z control is required
     // overwrite accel X and Y
     accel_sp.x = (gi_speed_sp.x - stateGetSpeedNed_f()->x) * gih_params.speed_gain + ACCEL_FLOAT_OF_BFP(gh->ref.accel.x);
     accel_sp.y = (gi_speed_sp.y - stateGetSpeedNed_f()->y) * gih_params.speed_gain + ACCEL_FLOAT_OF_BFP(gh->ref.accel.y);
@@ -811,7 +829,7 @@ struct StabilizationSetpoint guidance_indi_run_mode(bool in_flight UNUSED, struc
     gi_speed_sp.x = indi_vel_sp.x;
     gi_speed_sp.y = indi_vel_sp.y;
     gi_speed_sp.z = indi_vel_sp.z;
-    accel_sp = compute_accel_from_speed_sp(&gi_speed_sp); // compute accel sp
+    accel_sp = compute_accel_from_speed_sp(&gi_speed_sp, 0.f); // compute accel sp, no reference acceleration
   }
   else {
     accel_sp = guidance_indi_controller(in_flight, gh, gv, h_mode, v_mode);
@@ -940,6 +958,16 @@ void guidance_v_run_enter(void)
   // nothing to do
 }
 
+// Give the vertical reference the limits of this controller, otherwise it runs ahead of the aircraft
+// and its acceleration, which is the feedforward, comes too early
+static void set_v_ref_limits(void)
+{
+  float vz_min, vz_max;
+  get_vz_limits(&vz_min, &vz_max);
+  gv_set_ref_speed_limits(vz_min, vz_max);
+  gv_set_ref_accel_limits(-GUIDANCE_INDI_MAX_ACCEL_Z, GUIDANCE_INDI_MAX_ACCEL_Z);
+}
+
 static struct VerticalGuidance *_gv = &guidance_v;
 static enum GuidanceIndiHybrid_VMode _v_mode = GUIDANCE_INDI_HYBRID_V_POS;
 
@@ -962,6 +990,7 @@ struct ThrustSetpoint guidance_v_run_pos(bool in_flight UNUSED, struct VerticalG
 {
   _gv = gv;
   _v_mode = GUIDANCE_INDI_HYBRID_V_POS;
+  set_v_ref_limits(); // for the next update of the reference
   return thrust_sp;
 }
 
@@ -969,6 +998,7 @@ struct ThrustSetpoint guidance_v_run_speed(bool in_flight UNUSED, struct Vertica
 {
   _gv = gv;
   _v_mode = GUIDANCE_INDI_HYBRID_V_SPEED;
+  set_v_ref_limits(); // for the next update of the reference
   return thrust_sp;
 }
 
