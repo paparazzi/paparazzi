@@ -29,8 +29,9 @@
 #include "generated/airframe.h"
 
 
-#define F_UPDATE_RES 9
-#define F_UPDATE   (1<<F_UPDATE_RES)
+/** Resolution of the integration step (1/512 s is exactly 1 << 15) */
+#define DT_FRAC 24
+#define DT_MUL_SHIFT(_x, _dt, _s) ((int32_t)(((int64_t)(_x) * (_dt)) >> (DT_FRAC + (_s))))
 
 #define REF_ACCEL_MAX_P BFP_OF_REAL(STABILIZATION_ATTITUDE_REF_MAX_PDOT, REF_ACCEL_FRAC)
 #define REF_ACCEL_MAX_Q BFP_OF_REAL(STABILIZATION_ATTITUDE_REF_MAX_QDOT, REF_ACCEL_FRAC)
@@ -80,25 +81,26 @@ void attitude_ref_euler_int_init(struct AttRefEulerInt *ref)
 
 /**
  * Propagate reference model.
- * FIXME: has hardcoded timestep (512Hz via fixed F_UPDATE_RES)
+ * @param dt integration step in seconds
  */
-void attitude_ref_euler_int_update(struct AttRefEulerInt *ref, struct Int32Eulers *sp_euler)
+void attitude_ref_euler_int_update(struct AttRefEulerInt *ref, struct Int32Eulers *sp_euler, float dt)
 {
+  const int32_t dt_bfp = BFP_OF_REAL(dt, DT_FRAC);
 
   /* dumb integrate reference attitude        */
   const struct Int32Eulers d_angle = {
-    ref->rate.p >> (F_UPDATE_RES + REF_RATE_FRAC - REF_ANGLE_FRAC),
-    ref->rate.q >> (F_UPDATE_RES + REF_RATE_FRAC - REF_ANGLE_FRAC),
-    ref->rate.r >> (F_UPDATE_RES + REF_RATE_FRAC - REF_ANGLE_FRAC)
+    DT_MUL_SHIFT(ref->rate.p, dt_bfp, REF_RATE_FRAC - REF_ANGLE_FRAC),
+    DT_MUL_SHIFT(ref->rate.q, dt_bfp, REF_RATE_FRAC - REF_ANGLE_FRAC),
+    DT_MUL_SHIFT(ref->rate.r, dt_bfp, REF_RATE_FRAC - REF_ANGLE_FRAC)
   };
   EULERS_ADD(ref->euler, d_angle);
   ANGLE_REF_NORMALIZE(ref->euler.psi);
 
   /* integrate reference rotational speeds   */
   const struct Int32Rates d_rate = {
-    ref->accel.p >> (F_UPDATE_RES + REF_ACCEL_FRAC - REF_RATE_FRAC),
-    ref->accel.q >> (F_UPDATE_RES + REF_ACCEL_FRAC - REF_RATE_FRAC),
-    ref->accel.r >> (F_UPDATE_RES + REF_ACCEL_FRAC - REF_RATE_FRAC)
+    DT_MUL_SHIFT(ref->accel.p, dt_bfp, REF_ACCEL_FRAC - REF_RATE_FRAC),
+    DT_MUL_SHIFT(ref->accel.q, dt_bfp, REF_ACCEL_FRAC - REF_RATE_FRAC),
+    DT_MUL_SHIFT(ref->accel.r, dt_bfp, REF_ACCEL_FRAC - REF_RATE_FRAC)
   };
   RATES_ADD(ref->rate, d_rate);
 

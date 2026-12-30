@@ -23,7 +23,8 @@
  *
  * Attitude reference models of the rotorcraft stabilization:
  * - euler float: the q and r damping must use omega.q / omega.r
- * - euler int: the reference rate must stay within STABILIZATION_ATTITUDE_REF_MAX_P
+ * - euler int: the reference rate must stay within STABILIZATION_ATTITUDE_REF_MAX_P,
+ *   and the step response must not depend on the update rate
  * - quat int: the step response must not depend on the update rate, and must settle on the setpoint
  */
 
@@ -78,12 +79,39 @@ static void test_euler_int(void)
   struct Int32Eulers sp = { ANGLE_BFP_OF_REAL(1.0f), 0, 0 };
   float pmax = 0;
   for (int k = 0; k < 512 * 3; k++) {
-    attitude_ref_euler_int_update(&ref, &sp);
+    attitude_ref_euler_int_update(&ref, &sp, 1.f / 512);
     float p = ref.rate.p / (float)(1 << REF_RATE_FRAC);
     if (p > pmax) { pmax = p; }
   }
   note("euler_int: roll step 1 rad, REF_MAX_P = 3 rad/s: peak ref rate %.2f rad/s", pmax);
   ok(pmax < 3.05f, "euler int ref: reference rate saturated at REF_MAX_P");
+}
+
+/** euler int ref, 0.2 rad roll step at freq Hz: 90 % rise time */
+static float euler_int_rise_time(int freq)
+{
+  struct AttRefEulerInt ref;
+  attitude_ref_euler_int_init(&ref);
+  struct Int32Eulers sp = { ANGLE_BFP_OF_REAL(0.2f), 0, 0 };
+  const float dt = 1.f / freq;
+  for (int k = 1; k <= freq * 5; k++) {
+    attitude_ref_euler_int_update(&ref, &sp, dt);
+    if (ref.euler.phi / (float)(1 << REF_ANGLE_FRAC) > 0.18f) { return k * dt; }
+  }
+  return -1;
+}
+
+static void test_euler_int_rate(void)
+{
+  const int freqs[] = {160, 512, 1000};
+  const float ti = ideal_rise_time(12, 0.85f, 0.2f, 1.f / 1000);
+  bool rise_ok = true;
+  for (int i = 0; i < 3; i++) {
+    const float t90 = euler_int_rise_time(freqs[i]);
+    note("euler_int: roll step 0.2 rad, omega 12, zeta 0.85, %4d Hz: 90%% rise %.3f s (ideal %.3f)", freqs[i], t90, ti);
+    rise_ok &= fabsf(t90 - ti) < 0.06f * ti;
+  }
+  ok(rise_ok, "euler int ref: step response independent of the update rate");
 }
 
 /** quat int ref, 0.5 rad roll step at freq Hz: 90 % rise time and roll after 8 s */
@@ -127,9 +155,10 @@ static void test_quat_int(void)
 
 int main(void)
 {
-  plan(4);
+  plan(5);
   test_euler_float();
   test_euler_int();
+  test_euler_int_rate();
   test_quat_int();
   done_testing();
 }
