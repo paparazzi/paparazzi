@@ -89,9 +89,9 @@ void attitude_ref_euler_float_update(struct AttRefEulerFloat *ref, struct FloatE
   /* compute reference angular accelerations -2*zeta*omega*rate - omega*omega*ref_err */
   ref->accel.p = -2. * ref->model.zeta.p * ref->model.omega.p * ref->rate.p -
     ref->model.omega.p * ref->model.omega.p * ref_err.phi;
-  ref->accel.q = -2. * ref->model.zeta.q * ref->model.omega.p * ref->rate.q -
+  ref->accel.q = -2. * ref->model.zeta.q * ref->model.omega.q * ref->rate.q -
     ref->model.omega.q * ref->model.omega.q * ref_err.theta;
-  ref->accel.r = -2. * ref->model.zeta.r * ref->model.omega.p * ref->rate.r -
+  ref->accel.r = -2. * ref->model.zeta.r * ref->model.omega.r * ref->rate.r -
     ref->model.omega.r * ref->model.omega.r * ref_err.psi;
 
   /*  saturate acceleration */

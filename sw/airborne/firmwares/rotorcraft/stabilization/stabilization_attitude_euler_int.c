@@ -183,7 +183,8 @@ void stabilization_attitude_run(bool in_flight, struct StabilizationSetpoint *sp
 
   /* update reference */
 #if USE_ATTITUDE_REF
-  attitude_ref_euler_int_update(&att_ref_euler_i, &stab_att_sp_euler);
+  static const float dt = (1. / PERIODIC_FREQUENCY);
+  attitude_ref_euler_int_update(&att_ref_euler_i, &stab_att_sp_euler, dt);
 #else
   INT32_EULERS_LSHIFT(att_ref_euler_i.euler, stab_att_sp_euler, (REF_ANGLE_FRAC - INT32_ANGLE_FRAC));
   INT_RATES_ZERO(att_ref_euler_i.rate);

@@ -51,6 +51,7 @@ void attitude_ref_quat_int_init(struct AttRefQuatInt *ref)
 {
   INT_EULERS_ZERO(ref->euler);
   int32_quat_identity(&ref->quat);
+  QUAT_ASSIGN(ref->quat_rem, 0, 0, 0, 0);
   INT_RATES_ZERO(ref->rate);
   INT_RATES_ZERO(ref->accel);
 
@@ -77,6 +78,7 @@ void attitude_ref_quat_int_init(struct AttRefQuatInt *ref)
 void attitude_ref_quat_int_enter(struct AttRefQuatInt *ref, struct Int32Quat *state_quat)
 {
   QUAT_COPY(ref->quat, *state_quat);
+  QUAT_ASSIGN(ref->quat_rem, 0, 0, 0, 0);
 
   /* set reference rate and acceleration to zero */
   INT_RATES_ZERO(ref->rate);
@@ -84,19 +86,30 @@ void attitude_ref_quat_int_enter(struct AttRefQuatInt *ref, struct Int32Quat *st
 
 }
 
-// CAUTION! Periodic frequency is assumed to be 512 Hz
-// which is equal to >> 9
-#define F_UPDATE_RES 9
+/** Resolution of the integration step (1/512 s is exactly 1 << 15) */
+#define DT_FRAC 24
+#define DT_MUL_SHIFT(_x, _dt, _s) ((int32_t)(((int64_t)(_x) * (_dt)) >> (DT_FRAC + (_s))))
+
+/** x * dt, carrying the truncated bits over to the next step in rem,
+ * so small increments are not lost (dead zone at low reference rates).
+ */
+static inline int32_t dt_mul_carry(int32_t x, int32_t dt, int32_t *rem)
+{
+  const int64_t v = (int64_t)x * dt + *rem;
+  const int32_t r = (int32_t)(v >> DT_FRAC);
+  *rem = (int32_t)(v - ((int64_t)r << DT_FRAC));
+  return r;
+}
 
 #define OFFSET_AND_ROUND(_a, _b) (((_a)+(1<<((_b)-1)))>>(_b))
 /**
  * Propagate reference.
- * CAUTION! Periodic frequency is assumed to be 512 Hz.
- * FIXME: use dt instead of hardcoded 512Hz via F_UPDATE_RES
+ * @param dt integration step in seconds
  */
-void attitude_ref_quat_int_update(struct AttRefQuatInt *ref, struct Int32Quat *sp_quat,
-                                  float dt __attribute__((unused)))
+void attitude_ref_quat_int_update(struct AttRefQuatInt *ref, struct Int32Quat *sp_quat, float dt)
 {
+  const int32_t dt_bfp = BFP_OF_REAL(dt, DT_FRAC);
+
   /* integrate reference attitude            */
   const struct Int32Rates rate_ref_scaled = {
     OFFSET_AND_ROUND(ref->rate.p, (REF_RATE_FRAC - INT32_RATE_FRAC)),
@@ -105,10 +118,10 @@ void attitude_ref_quat_int_update(struct AttRefQuatInt *ref, struct Int32Quat *s
   };
   struct Int32Quat qdot;
   int32_quat_derivative(&qdot, &rate_ref_scaled, &ref->quat);
-  qdot.qi = qdot.qi >> F_UPDATE_RES;
-  qdot.qx = qdot.qx >> F_UPDATE_RES;
-  qdot.qy = qdot.qy >> F_UPDATE_RES;
-  qdot.qz = qdot.qz >> F_UPDATE_RES;
+  qdot.qi = dt_mul_carry(qdot.qi, dt_bfp, &ref->quat_rem.qi);
+  qdot.qx = dt_mul_carry(qdot.qx, dt_bfp, &ref->quat_rem.qx);
+  qdot.qy = dt_mul_carry(qdot.qy, dt_bfp, &ref->quat_rem.qy);
+  qdot.qz = dt_mul_carry(qdot.qz, dt_bfp, &ref->quat_rem.qz);
   QUAT_ADD(ref->quat, qdot);
   int32_quat_normalize(&ref->quat);
 
@@ -117,9 +130,9 @@ void attitude_ref_quat_int_update(struct AttRefQuatInt *ref, struct Int32Quat *s
    * ref_rate = old_ref_rate + delta_rate
    */
   const struct Int32Rates delta_rate = {
-    ref->accel.p >> (F_UPDATE_RES + REF_ACCEL_FRAC - REF_RATE_FRAC),
-    ref->accel.q >> (F_UPDATE_RES + REF_ACCEL_FRAC - REF_RATE_FRAC),
-    ref->accel.r >> (F_UPDATE_RES + REF_ACCEL_FRAC - REF_RATE_FRAC)
+    DT_MUL_SHIFT(ref->accel.p, dt_bfp, REF_ACCEL_FRAC - REF_RATE_FRAC),
+    DT_MUL_SHIFT(ref->accel.q, dt_bfp, REF_ACCEL_FRAC - REF_RATE_FRAC),
+    DT_MUL_SHIFT(ref->accel.r, dt_bfp, REF_ACCEL_FRAC - REF_RATE_FRAC)
   };
   RATES_ADD(ref->rate, delta_rate);
 
