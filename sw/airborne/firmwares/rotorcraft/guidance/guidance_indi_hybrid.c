@@ -182,6 +182,11 @@ float guidance_indi_pitch_pref_deg = 0;
 #define TURN_AIRSPEED_TH 13.0
 #endif
 
+/*Half width of the airspeed band around TURN_AIRSPEED_TH in which the vertical speed limits do not switch*/
+#ifndef GUIDANCE_INDI_VZ_LIMITS_HYSTERESIS
+#define GUIDANCE_INDI_VZ_LIMITS_HYSTERESIS 1.0f
+#endif
+
 /*Boolean to force the heading to a static value (only use for specific experiments)*/
 bool take_heading_control = false;
 
@@ -734,10 +739,18 @@ static struct FloatVect3 compute_accel_from_speed_sp(struct FloatVect3 *speed_sp
   return accel_sp;
 }
 
-// current vertical speed limits (NED)
+// current vertical speed limits (NED), with hysteresis so that airspeed noise does not make them switch repeatedly
 static void get_vz_limits(float *vz_min, float *vz_max)
 {
-  if (stateGetAirspeed_f() > TURN_AIRSPEED_TH) {
+  static bool use_fwd_limits = false;
+  const float airspeed = stateGetAirspeed_f();
+  if (airspeed > TURN_AIRSPEED_TH + GUIDANCE_INDI_VZ_LIMITS_HYSTERESIS) {
+    use_fwd_limits = true;
+  } else if (airspeed < TURN_AIRSPEED_TH - GUIDANCE_INDI_VZ_LIMITS_HYSTERESIS) {
+    use_fwd_limits = false;
+  }
+
+  if (use_fwd_limits) {
     *vz_min = -gih_params.climb_vspeed_fwd;
     *vz_max = -gih_params.descend_vspeed_fwd;
   } else {
@@ -777,7 +790,8 @@ struct FloatVect3 WEAK guidance_indi_controller(bool in_flight UNUSED, struct Ho
     }
     accel_sp = compute_accel_from_speed_sp(&gi_speed_sp, accel_ff_z); // compute accel sp
     if (v_mode == GUIDANCE_INDI_HYBRID_V_ACCEL) {
-      accel_sp.z = (gi_speed_sp.z - stateGetSpeedNed_f()->z) * gih_params.speed_gainz + ACCEL_FLOAT_OF_BFP(gv->zdd_ref); // overwrite accel
+      accel_sp.z = (gi_speed_sp.z - stateGetSpeedNed_f()->z) * gih_params.speed_gainz + accel_ff_z; // overwrite accel
+      BoundAbs(accel_sp.z, GUIDANCE_INDI_MAX_ACCEL_Z);
     }
   }
   else if (h_mode == GUIDANCE_INDI_HYBRID_H_SPEED) {
@@ -793,7 +807,8 @@ struct FloatVect3 WEAK guidance_indi_controller(bool in_flight UNUSED, struct Ho
     }
     accel_sp = compute_accel_from_speed_sp(&gi_speed_sp, accel_ff_z); // compute accel sp
     if (v_mode == GUIDANCE_INDI_HYBRID_V_ACCEL) {
-      accel_sp.z = (gi_speed_sp.z - stateGetSpeedNed_f()->z) * gih_params.speed_gainz + ACCEL_FLOAT_OF_BFP(gv->zdd_ref); // overwrite accel
+      accel_sp.z = (gi_speed_sp.z - stateGetSpeedNed_f()->z) * gih_params.speed_gainz + accel_ff_z; // overwrite accel
+      BoundAbs(accel_sp.z, GUIDANCE_INDI_MAX_ACCEL_Z);
     }
   }
   else { // H_ACCEL
@@ -812,7 +827,8 @@ struct FloatVect3 WEAK guidance_indi_controller(bool in_flight UNUSED, struct Ho
     accel_sp.x = (gi_speed_sp.x - stateGetSpeedNed_f()->x) * gih_params.speed_gain + ACCEL_FLOAT_OF_BFP(gh->ref.accel.x);
     accel_sp.y = (gi_speed_sp.y - stateGetSpeedNed_f()->y) * gih_params.speed_gain + ACCEL_FLOAT_OF_BFP(gh->ref.accel.y);
     if (v_mode == GUIDANCE_INDI_HYBRID_V_ACCEL) {
-      accel_sp.z = (gi_speed_sp.z - stateGetSpeedNed_f()->z) * gih_params.speed_gainz + ACCEL_FLOAT_OF_BFP(gv->zdd_ref); // overwrite accel
+      accel_sp.z = (gi_speed_sp.z - stateGetSpeedNed_f()->z) * gih_params.speed_gainz + accel_ff_z; // overwrite accel
+      BoundAbs(accel_sp.z, GUIDANCE_INDI_MAX_ACCEL_Z);
     }
   }
   return accel_sp;

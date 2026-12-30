@@ -80,6 +80,7 @@ extern void gv_set_ref(int32_t alt, int32_t speed, int32_t accel);
  *  For controllers or modules whose limits change in flight. The default is
  *  #GUIDANCE_V_REF_MIN_ZD and #GUIDANCE_V_REF_MAX_ZD, which can't be exceeded.
  *  A climb speed setpoint (gv_update_ref_from_zd_sp) always has the default limits.
+ *  The limits stay in use until this function is called again, also after a mode change or gv_set_ref.
  *  @param min_zd  highest climb speed in m/s, negative (NED)
  *  @param max_zd  highest descend speed in m/s, positive (NED)
  */
@@ -87,6 +88,7 @@ extern void gv_set_ref_speed_limits(float min_zd, float max_zd);
 
 /** Set the vertical acceleration limits of the reference, in all modes.
  *  The default is #GUIDANCE_V_REF_MIN_ZDD and #GUIDANCE_V_REF_MAX_ZDD, which can't be exceeded.
+ *  The limits stay in use until this function is called again, also after a mode change or gv_set_ref.
  *  @param min_zdd  highest upward acceleration in m/s^2, negative (NED)
  *  @param max_zdd  highest downward acceleration in m/s^2, positive (NED)
  */

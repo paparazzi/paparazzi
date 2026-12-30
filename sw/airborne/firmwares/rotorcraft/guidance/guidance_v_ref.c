@@ -85,10 +85,12 @@ static int32_t gv_max_zdd = GV_MAX_ZDD;
 #define GV_OMEGA_2_FRAC 7
 #define GV_OMEGA_2    BFP_OF_REAL((GUIDANCE_V_REF_OMEGA*GUIDANCE_V_REF_OMEGA), GV_OMEGA_2_FRAC)
 
-/* first order time constant */
-#define GV_REF_THAU_F  0.5
+/* first order time constant in seconds */
+#ifndef GUIDANCE_V_REF_TAU
+#define GUIDANCE_V_REF_TAU 0.5
+#endif
 #define GV_REF_INV_THAU_FRAC 16
-#define GV_REF_INV_THAU  BFP_OF_REAL((1./GV_REF_THAU_F), GV_REF_INV_THAU_FRAC)
+#define GV_REF_INV_THAU  BFP_OF_REAL((1./GUIDANCE_V_REF_TAU), GV_REF_INV_THAU_FRAC)
 
 void gv_set_ref(int32_t alt, int32_t speed, int32_t accel)
 {
