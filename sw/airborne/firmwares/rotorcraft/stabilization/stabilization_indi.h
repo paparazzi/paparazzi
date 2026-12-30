@@ -66,7 +66,7 @@ extern float stablization_indi_yaw_dist_limit;
 extern float stabilization_indi_max_r;
 
 extern struct Indi_gains indi_gains;
-extern float stabilization_indi_filter_freq; //for setting handler
+extern struct FloatRates stabilization_indi_filt_cutoff; // rate filter cutoffs (Hz), for the setting handlers
 
 extern void stabilization_indi_get_actuator_state(void);
 extern void stabilization_indi_commit_actuator_cmd(int32_t *cmd);
@@ -75,7 +75,9 @@ extern void stabilization_indi_enter(void);
 extern void stabilization_indi_rate_run(bool in_flight, struct StabilizationSetpoint *rate_sp, struct ThrustSetpoint *thrust, int32_t *cmd);
 extern void stabilization_indi_attitude_run(bool in_flight, struct StabilizationSetpoint *att_sp, struct ThrustSetpoint *thrust, int32_t *cmd);
 extern void stabilization_indi_set_wls_settings(void);
-extern void stabilization_indi_update_filt_freq(float freq); // setting handler
+extern void stabilization_indi_update_filt_cutoff_p(float cutoff); // setting handler
+extern void stabilization_indi_update_filt_cutoff_q(float cutoff); // setting handler
+extern void stabilization_indi_update_filt_cutoff_r(float cutoff); // setting handler
 
 // outer-loop indi controller, a simple PD by default
 // but can be redefined elsewhere

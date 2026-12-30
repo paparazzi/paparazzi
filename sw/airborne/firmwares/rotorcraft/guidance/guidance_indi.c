@@ -235,14 +235,15 @@ void guidance_indi_enter(void)
  */
 struct StabilizationSetpoint guidance_indi_run(struct FloatVect3 *accel_sp, float heading_sp)
 {
-  struct FloatEulers eulers_filtered;
-  float_eulers_of_quat_yxz(&eulers_filtered, &quat_filt.quat);
-
   // set global accel sp variable FIXME clean this
   sp_accel = *accel_sp;
 
   //filter accel to get rid of noise and filter attitude to synchronize with accel
   guidance_indi_propagate_filters();
+
+  // filtered attitude of this sample, in sync with the filtered acceleration
+  struct FloatEulers eulers_filtered;
+  float_eulers_of_quat_yxz(&eulers_filtered, &quat_filt.quat);
 
   struct FloatVect3 a_diff = {
     sp_accel.x - filt_accel_ned[0].o[0],
