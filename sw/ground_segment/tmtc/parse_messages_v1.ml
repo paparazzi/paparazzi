@@ -40,6 +40,28 @@ let rec norm_course =
     else if c >= _2pi then norm_course (c -. _2pi)
     else c
 
+(** Set the attitude of an A/C from its ZYX eulers (rad), shown in ZXY for the A/C that pitch
+ * 90 deg (tailsitters, see [eulers_zxy]): its ZYX heading is undefined there *)
+let set_attitude = fun a phi theta psi ->
+  if a.eulers_zxy then begin
+    (* elements of the rotation matrix (float_rmat_of_eulers_321) used by float_eulers_of_quat_zxy *)
+    let sphi = sin phi and cphi = cos phi
+    and stheta = sin theta and ctheta = cos theta
+    and spsi = sin psi and cpsi = cos psi in
+    let r02 = -. stheta
+    and r10 = sphi *. stheta *. cpsi -. cphi *. spsi
+    and r11 = sphi *. stheta *. spsi +. cphi *. cpsi
+    and r12 = sphi *. ctheta
+    and r22 = cphi *. ctheta in
+    a.roll <- asin (max (-1.) (min 1. r12));
+    a.pitch <- atan2 (-. r02) r22;
+    a.heading <- norm_course (atan2 (-. r10) r11)
+  end else begin
+    a.roll <- phi;
+    a.pitch <- theta;
+    a.heading <- norm_course psi
+  end
+
 
 let colormap = fun x ->
   match x with
@@ -231,9 +253,7 @@ let log_and_parse = fun ac_name (a:Aircraft_server.aircraft) msg values ->
         a.climb   <- foi32value "vup" /. speed_frac;
         a.agl     <- a.alt -. (try float (Srtm.of_wgs84 a.pos) with _ -> a.ground_alt);
         a.course  <- norm_course (atan2 veast vnorth);
-        a.heading <- norm_course (foi32value "psi" /. angle_frac);
-        a.roll    <- foi32value "phi" /. angle_frac;
-        a.pitch   <- foi32value "theta" /. angle_frac;
+        set_attitude a (foi32value "phi" /. angle_frac) (foi32value "theta" /. angle_frac) (foi32value "psi" /. angle_frac);
         a.throttle <- foi32value "thrust" /. 9600. *. 100.;
         a.flight_time   <- ivalue "flight_time";
         (*if a.gspeed > 3. && a.ap_mode = _AUTO2 then
@@ -301,11 +321,8 @@ let log_and_parse = fun ac_name (a:Aircraft_server.aircraft) msg values ->
         a.roll <- roll /. 180. *. pi;
         a.pitch <- pitch /. 180. *. pi;
         heading_from_course := true; (* Awfull hack to get heading from GPS *)
-      end else begin
-        a.roll <- roll;
-        a.pitch <- pitch;
-        a.heading  <- norm_course (fvalue "psi")
-      end
+      end else
+        set_attitude a roll pitch (fvalue "psi")
     | "NAVIGATION" ->
       a.flight_time <- ivalue "flight_time";
       a.block_time <- ivalue "block_time";
