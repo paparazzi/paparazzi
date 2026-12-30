@@ -138,7 +138,10 @@ void gps_i2c_put_buffer(struct GpsUbxI2C *p, long fd, uint8_t *data, uint16_t le
 
 void gps_i2c_put_byte(struct GpsUbxI2C *p __attribute__((unused)), long fd __attribute__((unused)), uint8_t data)
 {
-  gps_i2c.tx_buf[gps_i2c.tx_buf_idx++] = data;
+  // Drop bytes that do not fit (e.g. a long RTCM frame) instead of writing past the buffer
+  if (gps_i2c.tx_buf_idx < GPS_I2C_BUF_SIZE) {
+    gps_i2c.tx_buf[gps_i2c.tx_buf_idx++] = data;
+  }
 }
 
 void gps_i2c_msg_ready(struct GpsUbxI2C *p __attribute__((unused)), long fd __attribute__((unused)))
@@ -216,7 +219,7 @@ void gps_ubx_i2c_read_event(void)
 
     // how many bytes are available
     case gps_i2c_read_sizeof:
-      gps_ubx_i2c_bytes_to_read = ((uint16_t)(gps_i2c.trans.buf[0]) << 7) | (uint16_t)(gps_i2c.trans.buf[1]);
+      gps_ubx_i2c_bytes_to_read = ((uint16_t)(gps_i2c.trans.buf[0]) << 8) | (uint16_t)(gps_i2c.trans.buf[1]);
       gps_i2c.trans.status = I2CTransDone;
       if (gps_ubx_i2c_bytes_to_read == 0xFFFF || gps_ubx_i2c_bytes_to_read == 0x0000)
       {
