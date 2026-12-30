@@ -119,6 +119,21 @@
 /**
  * Maximum yaw rate setpoint of the attitude controller (units rad/s), 0 for no limit
  */
+/** Vertical thrust setpoint (pprz units) below which the vehicle is treated as on the ground:
+ * no disturbance estimation, so the increments are not integrated, as when not in flight.
+ * A thrust increment is first converted to an absolute setpoint. Set to 0 to disable.
+ */
+#ifndef STABILIZATION_INDI_GROUND_THRUST
+#define STABILIZATION_INDI_GROUND_THRUST 500
+#endif
+
+/** Row of the vertical thrust in the effectiveness matrix */
+#if INDI_OUTPUTS == 6
+#define INDI_THRUST_Z_ROW 5
+#else
+#define INDI_THRUST_Z_ROW 3
+#endif
+
 #ifndef STABILIZATION_INDI_MAX_R
 #define STABILIZATION_INDI_MAX_R 0.f
 #endif
@@ -672,8 +687,35 @@ static struct FloatRates filter_rates(struct FloatRates *rates)
  *
  * Function that calculates the INDI commands
  */
+/** Vertical thrust setpoint of the last run, for in-flight detection */
+static int32_t indi_thrust_sp_z = 0;
+static bool indi_thrust_sp_valid = false; ///< absolute setpoint, or an increment converted to one
+static int32_t indi_thrust_cmd_z = 0;     ///< thrust command written by the last run
+
+/** Thrust setpoint from the guidance instead of the mean of the actuators,
+ * which the rate loop can raise on the ground (in-flight end would never come).
+ * An increment is converted with the thrust effectiveness. Falls back to the thrust command
+ * when that is not possible, or when something else has written the command since the last run.
+ */
+int32_t stabilization_get_thrust_sp(void)
+{
+  if (indi_thrust_sp_valid && stabilization.cmd[COMMAND_THRUST] == indi_thrust_cmd_z) {
+    return indi_thrust_sp_z;
+  }
+  return stabilization.cmd[COMMAND_THRUST];
+}
+
 void stabilization_indi_rate_run(bool in_flight, struct StabilizationSetpoint *sp, struct ThrustSetpoint *thrust, int32_t *cmd)
 {
+  // Store the absolute vertical thrust setpoint, if the guidance gives one.
+  // An increment is converted below, so the previous run's value is used here.
+  if (thrust->type == THRUST_SP) {
+    indi_thrust_sp_z = th_sp_to_thrust_i(thrust, 0, THRUST_AXIS_Z);
+    indi_thrust_sp_valid = true;
+  }
+  // Integrate the increments only in flight and with a thrust setpoint above the ground threshold
+  bool integrate = in_flight &&
+                   !(indi_thrust_sp_valid && indi_thrust_sp_z < STABILIZATION_INDI_GROUND_THRUST);
 
   // Propagate actuator filters
   stabilization_indi_get_actuator_state();
@@ -728,7 +770,7 @@ void stabilization_indi_rate_run(bool in_flight, struct StabilizationSetpoint *s
   float angular_acc_disturbance_estimate[INDI_OUTPUTS];
   float_vect_diff(angular_acc_disturbance_estimate, angular_acceleration, angular_acc_prediction_filt, 3);
 
-  if (in_flight) {
+  if (integrate) {
     // Limit the estimated disturbance in yaw for drones that are stable in sideslip
     BoundAbs(angular_acc_disturbance_estimate[2], stablization_indi_yaw_dist_limit);
   } else {
@@ -770,6 +812,15 @@ void stabilization_indi_rate_run(bool in_flight, struct StabilizationSetpoint *s
     v_thrust.z = th_sp_to_incr_f(thrust, 0, THRUST_AXIS_Z);
     // Add the current estimated thrust to the increment
     VECT3_ADD(v_thrust, stab_thrust_filt);
+    // Absolute vertical thrust setpoint from the summed vertical thrust effectiveness
+    float thrust_eff_z = 0.f;
+    for (i = 0; i < INDI_NUM_ACT; i++) {
+      thrust_eff_z += Bwls[INDI_THRUST_Z_ROW][i] * (int32_t) act_thrust_mat[2][i];
+    }
+    indi_thrust_sp_valid = (fabsf(thrust_eff_z) > 1e-6f);
+    if (indi_thrust_sp_valid) {
+      indi_thrust_sp_z = (int32_t) Clip(v_thrust.z / thrust_eff_z, 0.f, (float) MAX_PPRZ);
+    }
   }
   else {
     // build incremental thrust
@@ -815,7 +866,7 @@ void stabilization_indi_rate_run(bool in_flight, struct StabilizationSetpoint *s
   // This term compensates for the spinup torque in the yaw axis
   float g2_times_u = float_vect_dot_product(g2, indi_u, INDI_NUM_ACT) / MAX_PPRZ;
 
-  if (in_flight) {
+  if (integrate) {
     // Limit the estimated disturbance in yaw for drones that are stable in sideslip
     BoundAbs(angular_acc_disturbance_estimate[2], stablization_indi_yaw_dist_limit);
   } else {
@@ -883,6 +934,7 @@ void stabilization_indi_rate_run(bool in_flight, struct StabilizationSetpoint *s
 
   /*Commit the actuator command*/
   stabilization_indi_commit_actuator_cmd(cmd);
+  indi_thrust_cmd_z = cmd[COMMAND_THRUST];
 }
 
 /**
