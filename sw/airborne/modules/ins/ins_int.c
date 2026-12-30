@@ -102,8 +102,12 @@
 PRINT_CONFIG_MSG("USE_INS_NAV_INIT defaulting to TRUE")
 #endif
 
+/** maximum variance (Pa^2) of the last baro measurements to set the initial one */
+#ifndef INS_BARO_MAX_INIT_VAR
+#define INS_BARO_MAX_INIT_VAR 25.f
+#endif
+
 /** default barometer to use in INS */
-#define INS_BARO_MAX_INIT_VAR 1.f  // variance threshold to set initial baro measurement
 #ifndef INS_INT_BARO_ID
 #define INS_INT_BARO_ID AIR_DATA_SENDER_ID
 #endif
