@@ -46,7 +46,7 @@
       <define name="REF_RATE_Q" value="28.0" description="INDI gains linear controller"/>
       <define name="REF_RATE_R" value="28.0" description="INDI gains linear controller"/>
       <define name="MAX_R" value="0" description="max yaw rate setpoint of the attitude controller, 0 for no limit (default)" unit="deg/s"/>
-      <define name="GROUND_THRUST" value="500" description="absolute thrust setpoint below which the increments are not integrated (as on the ground), 0 to disable" unit="pprz"/>
+      <define name="GROUND_THRUST" value="500" description="vertical thrust setpoint (an increment is converted to an absolute one) below which the increments are not integrated (as on the ground), 0 to disable" unit="pprz"/>
       <define name="FILT_CUTOFF" value="8.0" description="second order cutoff frequency for angular accelerations in Hz"/>
       <define name="FILTER_RATES_SECOND_ORDER" value="FALSE|TRUE" description="use second order rate filters instead of first order"/>
       <define name="STABILIZATION_INDI_FILT_CUTOFF_P" value="20.0" description="First order cutoff freq for angular rate in Hz"/>

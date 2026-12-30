@@ -121,10 +121,17 @@
  */
 /** Vertical thrust setpoint (pprz units) below which the vehicle is treated as on the ground:
  * no disturbance estimation, so the increments are not integrated, as when not in flight.
- * Only applies to an absolute thrust setpoint. Set to 0 to disable.
+ * A thrust increment is first converted to an absolute setpoint. Set to 0 to disable.
  */
 #ifndef STABILIZATION_INDI_GROUND_THRUST
 #define STABILIZATION_INDI_GROUND_THRUST 500
+#endif
+
+/** Row of the vertical thrust in the effectiveness matrix */
+#if INDI_OUTPUTS == 6
+#define INDI_THRUST_Z_ROW 5
+#else
+#define INDI_THRUST_Z_ROW 3
 #endif
 
 #ifndef STABILIZATION_INDI_MAX_R
@@ -647,13 +654,13 @@ static struct FloatRates filter_rates(struct FloatRates *rates)
  */
 /** Vertical thrust setpoint of the last run, for in-flight detection */
 static int32_t indi_thrust_sp_z = 0;
-static bool indi_thrust_sp_valid = false; ///< thrust setpoint was absolute
+static bool indi_thrust_sp_valid = false; ///< absolute setpoint, or an increment converted to one
 static int32_t indi_thrust_cmd_z = 0;     ///< thrust command written by the last run
 
 /** Thrust setpoint from the guidance instead of the mean of the actuators,
  * which the rate loop can raise on the ground (in-flight end would never come).
- * Falls back to the thrust command when the setpoint was an increment,
- * or when something else has written the command since the last run.
+ * An increment is converted with the thrust effectiveness. Falls back to the thrust command
+ * when that is not possible, or when something else has written the command since the last run.
  */
 int32_t stabilization_get_thrust_sp(void)
 {
@@ -665,10 +672,11 @@ int32_t stabilization_get_thrust_sp(void)
 
 void stabilization_indi_rate_run(bool in_flight, struct StabilizationSetpoint *sp, struct ThrustSetpoint *thrust, int32_t *cmd)
 {
-  // Store the absolute vertical thrust setpoint, if the guidance gives one
-  indi_thrust_sp_valid = (thrust->type == THRUST_SP);
-  if (indi_thrust_sp_valid) {
+  // Store the absolute vertical thrust setpoint, if the guidance gives one.
+  // An increment is converted below, so the previous run's value is used here.
+  if (thrust->type == THRUST_SP) {
     indi_thrust_sp_z = th_sp_to_thrust_i(thrust, 0, THRUST_AXIS_Z);
+    indi_thrust_sp_valid = true;
   }
   // Integrate the increments only in flight and with a thrust setpoint above the ground threshold
   bool integrate = in_flight &&
@@ -769,6 +777,15 @@ void stabilization_indi_rate_run(bool in_flight, struct StabilizationSetpoint *s
     v_thrust.z = th_sp_to_incr_f(thrust, 0, THRUST_AXIS_Z);
     // Add the current estimated thrust to the increment
     VECT3_ADD(v_thrust, stab_thrust_filt);
+    // Absolute vertical thrust setpoint from the summed vertical thrust effectiveness
+    float thrust_eff_z = 0.f;
+    for (i = 0; i < INDI_NUM_ACT; i++) {
+      thrust_eff_z += Bwls[INDI_THRUST_Z_ROW][i] * (int32_t) act_thrust_mat[2][i];
+    }
+    indi_thrust_sp_valid = (fabsf(thrust_eff_z) > 1e-6f);
+    if (indi_thrust_sp_valid) {
+      indi_thrust_sp_z = (int32_t) Clip(v_thrust.z / thrust_eff_z, 0.f, (float) MAX_PPRZ);
+    }
   }
   else {
     // build incremental thrust
