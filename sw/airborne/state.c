@@ -1005,27 +1005,13 @@ void stateCalcHorizontalSpeedDir_i(void)
     return;
   }
 
-  if (bit_is_set(state.speed_status, SPEED_HDIR_F)) {
-    state.h_speed_dir_i = SPEED_BFP_OF_REAL(state.h_speed_dir_f);
-  } else if (bit_is_set(state.speed_status, SPEED_NED_I)) {
-    state.h_speed_dir_i = int32_atan2(state.ned_speed_i.y, state.ned_speed_i.x);
-    INT32_COURSE_NORMALIZE(state.h_speed_dir_i);
-  } else if (bit_is_set(state.speed_status, SPEED_ENU_I)) {
-    state.h_speed_dir_i = int32_atan2(state.enu_speed_i.x, state.enu_speed_i.y);
-    INT32_COURSE_NORMALIZE(state.h_speed_dir_i);
-  } else if (bit_is_set(state.speed_status, SPEED_NED_F)) {
-    SPEEDS_BFP_OF_REAL(state.ned_speed_i, state.ned_speed_f);
-    SetBit(state.speed_status, SPEED_NED_I);
-    state.h_speed_dir_i = int32_atan2(state.ned_speed_i.y, state.ned_speed_i.x);
-    INT32_COURSE_NORMALIZE(state.h_speed_dir_i);
-  } else if (bit_is_set(state.speed_status, SPEED_ENU_F)) {
-    SPEEDS_BFP_OF_REAL(state.enu_speed_i, state.enu_speed_f);
-    SetBit(state.speed_status, SPEED_ENU_I);
-    state.h_speed_dir_i = int32_atan2(state.enu_speed_i.x, state.enu_speed_i.y);
-    INT32_COURSE_NORMALIZE(state.h_speed_dir_i);
-  } else {
+  /* int32_atan2 overflows for speeds above 0.25 m/s, so always compute the direction in float */
+  stateCalcHorizontalSpeedDir_f();
+  if (!bit_is_set(state.speed_status, SPEED_HDIR_F)) {
     return;
   }
+  state.h_speed_dir_i = ANGLE_BFP_OF_REAL(state.h_speed_dir_f);
+  INT32_COURSE_NORMALIZE(state.h_speed_dir_i);
   /* set bit to indicate this representation is computed */
   SetBit(state.speed_status, SPEED_HDIR_I);
 }
@@ -1188,9 +1174,8 @@ void stateCalcHorizontalSpeedDir_f(void)
     return;
   }
 
-  if (bit_is_set(state.speed_status, SPEED_HDIR_I)) {
-    state.h_speed_dir_f = SPEED_FLOAT_OF_BFP(state.h_speed_dir_i);
-  } else if (bit_is_set(state.speed_status, SPEED_NED_F)) {
+  /* the int direction is always computed from the float one, so there is no conversion from int here */
+  if (bit_is_set(state.speed_status, SPEED_NED_F)) {
     state.h_speed_dir_f = atan2f(state.ned_speed_f.y, state.ned_speed_f.x);
   } else if (bit_is_set(state.speed_status, SPEED_ENU_F)) {
     state.h_speed_dir_f = atan2f(state.enu_speed_f.x, state.enu_speed_f.y);
@@ -1203,7 +1188,12 @@ void stateCalcHorizontalSpeedDir_f(void)
     SetBit(state.speed_status, SPEED_ENU_F);
     state.h_speed_dir_f = atan2f(state.enu_speed_f.x, state.enu_speed_f.y);
   } else {
-    return;
+    /* transform ecef speed to ned (needs the local origin), then compute direction */
+    stateCalcSpeedNed_f();
+    if (!bit_is_set(state.speed_status, SPEED_NED_F)) {
+      return;
+    }
+    state.h_speed_dir_f = atan2f(state.ned_speed_f.y, state.ned_speed_f.x);
   }
   /* set bit to indicate this representation is computed */
   SetBit(state.speed_status, SPEED_HDIR_F);
