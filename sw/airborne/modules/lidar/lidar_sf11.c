@@ -111,7 +111,7 @@ void lidar_sf11_periodic(void)
           float phi = stateGetNedToBodyEulers_f()->phi;
           float theta = stateGetNedToBodyEulers_f()->theta;
           float gain = (float)fabs( (double) (cosf(phi) * cosf(theta)));
-          lidar_sf11.distance = lidar_sf11.distance / gain;
+          lidar_sf11.distance = lidar_sf11.distance * gain;
       }
 
       // send message (if requested)
