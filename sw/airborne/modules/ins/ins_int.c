@@ -456,8 +456,11 @@ void ins_int_update_gps(struct GpsState *gps_s)
   vff_update_z_conf(((float)gps_pos_cm_ned.z) / 100.0, INS_VFF_R_GPS);
 #endif
 #if INS_USE_GPS_ALT_SPEED
-  vff_update_vz_conf(((float)gps_speed_cm_s_ned.z) / 100.0, INS_VFF_VZ_R_GPS);
-  ins_int.propagation_cnt = 0;
+  // no vertical speed from a receiver with horizontal velocity only
+  if (!bit_is_set(gps_s->valid_fields, GPS_VALID_VEL_NED_H_BIT)) {
+    vff_update_vz_conf(((float)gps_speed_cm_s_ned.z) / 100.0, INS_VFF_VZ_R_GPS);
+    ins_int.propagation_cnt = 0;
+  }
 #endif
 
 #if USE_HFF
