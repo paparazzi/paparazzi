@@ -33,9 +33,29 @@
 #include "pprzlink/messages.h"
 #include "modules/datalink/downlink.h"
 
+#ifndef GROUND_DETECT_USE_INDI_THRUST
+#define GROUND_DETECT_USE_INDI_THRUST 0
+#endif
+
+#ifndef GROUND_DETECT_USE_AGL_DIST
+#define GROUND_DETECT_USE_AGL_DIST 0
+#endif
+
+#ifndef GROUND_DETECT_USE_FORCE_SENSOR
+#define GROUND_DETECT_USE_FORCE_SENSOR 0
+#endif
+
+/* Number of enabled triggers: vertical speed and acceleration are always enabled */
+#define GROUND_DETECT_NUM_ENABLED_TRIGGERS (2 + (GROUND_DETECT_USE_INDI_THRUST ? 1 : 0) + \
+    (GROUND_DETECT_USE_AGL_DIST ? 1 : 0) + (GROUND_DETECT_USE_FORCE_SENSOR ? 1 : 0))
+
 /* Number of triggers which need to be active to assume ground has been detected */
 #ifndef GROUND_DETECT_NUM_TRIGGERS
 #define GROUND_DETECT_NUM_TRIGGERS 3
+#endif
+
+#if GROUND_DETECT_NUM_TRIGGERS > GROUND_DETECT_NUM_ENABLED_TRIGGERS
+#warning "GROUND_DETECT_NUM_TRIGGERS is larger than the number of enabled triggers: ground will never be detected"
 #endif
 
 #if GROUND_DETECT_USE_INDI_THRUST
@@ -50,10 +70,6 @@ PRINT_CONFIG_VAR(GROUND_DETECT_USE_INDI_THRUST)
 #endif
 #endif
 PRINT_CONFIG_VAR(GROUND_DETECT_USE_AGL_DIST)
-
-#ifndef GROUND_DETECT_USE_FORCE_SENSOR
-#define GROUND_DETECT_USE_FORCE_SENSOR 0
-#endif
 
 #ifndef GROUND_DETECT_FORCE_SENSOR_THRESHOLD
 #define GROUND_DETECT_FORCE_SENSOR_THRESHOLD 100000

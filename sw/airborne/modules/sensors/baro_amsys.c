@@ -28,6 +28,7 @@
 #include "modules/core/abi.h"
 #include "mcu_periph/sys_time.h"
 #include "state.h"
+#include "math/pprz_isa.h"
 #include <math.h>
 #include "generated/flight_plan.h" // for ground alt
 
@@ -192,7 +193,7 @@ void baro_amsys_read_event(void)
     } else {
       // Lowpassfiltering and convert pressure to altitude
       baro_amsys_altitude = baro_filter * baro_old + (1 - baro_filter) * (baro_amsys_offset - baro_amsys_p) * baro_scale /
-                            (1.2041 * 9.81);
+                            (PPRZ_ISA_AIR_DENSITY * PPRZ_ISA_GRAVITY);
       baro_old = baro_amsys_altitude;
       //New value available
     }

@@ -27,6 +27,7 @@
  */
 
 #include <iostream>
+#include "math/pprz_isa.h"
 #include <stdlib.h>
 #include <stdio.h>
 
@@ -67,9 +68,8 @@
 #include "generated/airframe.h"
 #include "generated/flight_plan.h"
 
-/// Macro to convert from feet to metres
-#define MetersOfFeet(_f) ((_f)/3.2808399)
-#define FeetOfMeters(_m) ((_m)*3.2808399)
+/// MetersOfFeet and FeetOfMeters come from math/pprz_units.h
+#include "math/pprz_units.h"
 
 #define PascalOfPsf(_p) ((_p) * 47.8802588889)
 #define CelsiusOfRankine(_r) (((_r) - 491.67) / 1.8)
@@ -190,7 +190,7 @@ double vehicle_radius_max;
 /// Timestep used for higher fidelity near the ground
 double min_dt;
 
-static const double earth_radius = 6378137.0;
+static const double earth_radius = PPRZ_GEODETIC_WGS84_A;
 
 void nps_fdm_init(double dt)
 {
@@ -731,7 +731,7 @@ static void init_ltp(void)
 
   fdm.ltp_g.x = 0.;
   fdm.ltp_g.y = 0.;
-  fdm.ltp_g.z = 9.81;
+  fdm.ltp_g.z = PPRZ_ISA_GRAVITY;
 
 
 #if !NPS_CALC_GEO_MAG && defined(AHRS_H_X)

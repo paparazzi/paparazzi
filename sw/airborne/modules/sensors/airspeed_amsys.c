@@ -27,6 +27,7 @@
 #include "modules/core/abi.h"
 #include "mcu_periph/sys_time.h"
 #include "state.h"
+#include "math/pprz_isa.h"
 #include "mcu_periph/i2c.h"
 #include "mcu_periph/uart.h"
 #include "pprzlink/messages.h"
@@ -172,7 +173,7 @@ void airspeed_amsys_read_event(void)
         airspeed_amsys_p = 0.000000001;
       }
       // convert pressure to airspeed
-      airspeed_amsys_tmp = sqrtf(2 * airspeed_amsys_p * airspeed_scale / 1.2041);
+      airspeed_amsys_tmp = sqrtf(2 * airspeed_amsys_p * airspeed_scale / PPRZ_ISA_AIR_DENSITY);
       airspeed_amsys = airspeed_amsys_tmp;
 
       //New value available, air_data filters and calibrates it and sets the airspeed

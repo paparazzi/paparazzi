@@ -750,6 +750,33 @@ let root_dir_of_build = fun real_id conf root_dir alive_md5sum ->
       fprintf stderr "Could not use the archived configuration %s: %s\n%!" archive (Printexc.to_string e);
       root_dir
 
+(** Whether the attitude of an A/C is shown in ZXY eulers rather than ZYX: for the vehicles that
+ * pitch 90 deg (tailsitters), whose ZYX heading is undefined there.
+ * Set by ATTITUDE_EULER_ORDER (ZXY or ZYX, the default) in the GCS section of the airframe, or of
+ * a file it includes. PprzGCS reads the same define *)
+let eulers_zxy_of_airframe = fun ac_id airframe_xml ->
+  try
+    let name = fun x -> ExtXml.attrib_or_default x "name" "" in
+    let euler_order = fun section ->
+      let prefix = ExtXml.attrib_or_default section "prefix" "" in
+      ExtXml.child section ~select:(fun x -> prefix ^ name x = "ATTITUDE_EULER_ORDER") "define" in
+    (* an included file can have a GCS section of its own: take the first that has the define *)
+    let has_order = fun section ->
+      name section = "GCS" && (try ignore (euler_order section); true with Not_found -> false) in
+    let define = euler_order (ExtXml.child (Airframe.expand_includes ac_id airframe_xml) ~select:has_order "section") in
+    match String.uppercase_ascii (String.trim (ExtXml.attrib_or_default define "value" "ZYX")) with
+    | "ZXY" -> true
+    | "ZYX" -> false
+    | o ->
+      fprintf stderr "A/C %s: ATTITUDE_EULER_ORDER '%s' is not ZXY or ZYX, attitude shown in ZYX eulers\n%!" ac_id o;
+      false
+  with
+  | Not_found -> false (* not defined *)
+  | e ->
+    fprintf stderr "A/C %s: GCS section of the airframe not read (%s), attitude shown in ZYX eulers\n%!"
+      ac_id (Printexc.to_string e);
+    false
+
 let new_aircraft = fun get_alive_md5sum real_id ->
   let is_replayed, id, root_dir, conf_xml = replayed real_id in
   let conf = get_conf real_id id conf_xml in
@@ -777,6 +804,9 @@ let new_aircraft = fun get_alive_md5sum real_id ->
     check_md5sum real_id (get_alive_md5sum ()) aircraft_conf_dir;
 
   let ac = Aircraft_server.new_aircraft real_id ac_name xml_fp airframe_xml in
+  ac.eulers_zxy <- eulers_zxy_of_airframe id airframe_xml;
+  if ac.eulers_zxy then
+    printf "A/C %s: attitude shown in ZXY eulers\n%!" ac_name;
   let update = fun () ->
     for i = 0 to Array.length ac.svinfo - 1 do
       ac.svinfo.(i).age <-  ac.svinfo.(i).age + 1;

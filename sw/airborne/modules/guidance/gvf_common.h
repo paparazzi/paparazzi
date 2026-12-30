@@ -50,8 +50,9 @@
 #endif
 
 #include "std.h"
+#include "math/pprz_isa.h"
 
-#define GVF_GRAVITY 9.806
+#define GVF_GRAVITY PPRZ_ISA_GRAVITY
 
 /** ------------------------------------------------------------------------ **/
 

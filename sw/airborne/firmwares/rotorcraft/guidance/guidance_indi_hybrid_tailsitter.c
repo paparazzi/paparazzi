@@ -24,6 +24,7 @@
  */
 
 #include "firmwares/rotorcraft/guidance/guidance_indi_hybrid.h"
+#include "math/pprz_isa.h"
 #include "firmwares/rotorcraft/guidance/guidance_indi_hybrid_tailsitter.h"
 #include "state.h"
 #include "generated/modules.h"
@@ -58,8 +59,8 @@ void guidance_indi_calcg_wing(float Gmat[GUIDANCE_INDI_HYBRID_V][GUIDANCE_INDI_H
   /*Amount of lift produced by the wing*/
   float pitch_lift = eulers_filtered.theta;
   Bound(pitch_lift,-M_PI_2,0);
-  float lift = sinf(pitch_lift)*9.81;
-  float T = cosf(pitch_lift)*-9.81;
+  float lift = sinf(pitch_lift)*PPRZ_ISA_GRAVITY;
+  float T = cosf(pitch_lift)*-PPRZ_ISA_GRAVITY;
 
   // get the derivative of the lift wrt to theta
   float liftd = guidance_indi_get_liftd(stateGetAirspeed_f(), eulers_filtered.theta);

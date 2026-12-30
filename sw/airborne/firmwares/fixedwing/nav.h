@@ -43,13 +43,14 @@
 #include "autopilot.h"
 #include "pprzlink/pprzlink_device.h"
 #include "pprzlink/pprzlink_transport.h"
+#include "math/pprz_isa.h"
 
 /** Default fixedwing navigation frequency */
 #ifndef NAVIGATION_FREQUENCY
 #define NAVIGATION_FREQUENCY 20
 #endif
 
-#define NAV_GRAVITY 9.806
+#define NAV_GRAVITY PPRZ_ISA_GRAVITY
 #define Square(_x) ((_x)*(_x))
 #define DistanceSquare(p1_x, p1_y, p2_x, p2_y) (Square(p1_x-p2_x)+Square(p1_y-p2_y))
 

@@ -38,6 +38,11 @@
 extern "C" {
 #endif
 
+/** WGS84 ellipsoid semi-major axis (equatorial radius) in m */
+#define PPRZ_GEODETIC_WGS84_A 6378137.0
+/** WGS84 ellipsoid flattening */
+#define PPRZ_GEODETIC_WGS84_F (1. / 298.257223563)
+
 #define ENU_OF_TO_NED(_po, _pi) {   \
     (_po).x =  (_pi).y;       \
     (_po).y =  (_pi).x;       \

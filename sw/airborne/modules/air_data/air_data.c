@@ -29,6 +29,7 @@
  */
 
 #include "modules/air_data/air_data.h"
+#include "math/pprz_units.h"
 #include "modules/core/abi.h"
 #include "math/pprz_isa.h"
 #include "state.h"
@@ -885,7 +886,7 @@ static void send_air_data(struct transport_tx *trans, struct link_device *dev)
 
 static void send_amsl(struct transport_tx *trans, struct link_device *dev)
 {
-  const float MeterPerFeet = 0.3048;
+  const float MeterPerFeet = PPRZ_UNITS_M_OF_FT;
   float amsl_baro_ft = air_data.amsl_baro / MeterPerFeet;
   float amsl_gps_ft = stateGetPositionLla_f()->alt / MeterPerFeet;
   pprz_msg_send_AMSL(trans, dev, AC_ID, &amsl_baro_ft, &amsl_gps_ft);

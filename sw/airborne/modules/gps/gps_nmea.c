@@ -382,8 +382,9 @@ static bool nmea_parse_RMC(void)
   // get speed
   nmea_read_until(&i);
   double speed = strtod(&gps_nmea.msg_buf[i], NULL);
-  gps_nmea.state.gspeed = speed * 1.852 * 100 / (60 * 60);
-  NMEA_PRINT("p_RMC() - ground-speed=%f knot = %d cm/s\n\r", speed, (gps_nmea.state.gspeed * 1000));
+  // knots -> km/h -> cm/s
+  gps_nmea.state.gspeed = speed * 1.852 * 100 / 3.6;
+  NMEA_PRINT("p_RMC() - ground-speed=%f knot = %d cm/s\n\r", speed, gps_nmea.state.gspeed);
 
   // get course
   nmea_read_until(&i);

@@ -62,6 +62,7 @@
  */
 
 #include "firmwares/fixedwing/guidance/energy_ctrl.h"
+#include "math/pprz_isa.h"
 #include "state.h"
 #include "firmwares/fixedwing/nav.h"
 #include "generated/airframe.h"
@@ -184,16 +185,16 @@ static void ac_char_update(float throttle, float pitch, float climb, float accel
   if ((accelerate > -0.02) && (accelerate < 0.02)) {
     if (throttle >= 1.0f) {
       ac_char_climb_count++;
-      ac_char_average(&ac_char_climb_pitch, pitch * 57.6f,            ac_char_climb_count);
+      ac_char_average(&ac_char_climb_pitch, DegOfRad(pitch),            ac_char_climb_count);
       ac_char_average(&ac_char_climb_max ,  stateGetSpeedEnu_f()->z,  ac_char_climb_count);
     } else if (throttle <= 0.0f) {
       ac_char_descend_count++;
-      ac_char_average(&ac_char_descend_pitch, pitch * 57.6f ,           ac_char_descend_count);
+      ac_char_average(&ac_char_descend_pitch, DegOfRad(pitch) ,           ac_char_descend_count);
       ac_char_average(&ac_char_descend_max ,  stateGetSpeedEnu_f()->z , ac_char_descend_count);
     } else if ((climb > -0.125) && (climb < 0.125)) {
       ac_char_cruise_count++;
       ac_char_average(&ac_char_cruise_throttle , throttle , ac_char_cruise_count);
-      ac_char_average(&ac_char_cruise_pitch    , pitch * 57.6f  ,   ac_char_cruise_count);
+      ac_char_average(&ac_char_cruise_pitch    , DegOfRad(pitch)  ,   ac_char_cruise_count);
     }
   }
 }
@@ -352,7 +353,7 @@ void v_ctl_climb_loop(void)
   float speed_error = v_ctl_auto_airspeed_controlled - stateGetAirspeed_f();
 
   // Speed Controller to PseudoControl: gain 1 -> 5m/s error = 0.5g acceleration
-  v_ctl_desired_acceleration = speed_error * v_ctl_airspeed_pgain / 9.81f;
+  v_ctl_desired_acceleration = speed_error * v_ctl_airspeed_pgain / (float)PPRZ_ISA_GRAVITY;
   BoundAbs(v_ctl_desired_acceleration, v_ctl_max_acceleration);
 
   // Actual Acceleration from IMU: attempt to reconstruct the actual kinematic acceleration
@@ -360,7 +361,7 @@ void v_ctl_climb_loop(void)
   /* convert last imu accel measurement to float */
   struct FloatVect3 accel_meas_body;
   ACCELS_FLOAT_OF_BFP(accel_meas_body, accel_imu_meas);
-  float vdot = accel_meas_body.x / 9.81f - sinf(stateGetNedToBodyEulers_f()->theta);
+  float vdot = accel_meas_body.x / (float)PPRZ_ISA_GRAVITY - sinf(stateGetNedToBodyEulers_f()->theta);
 #else
   float vdot = 0;
 #endif

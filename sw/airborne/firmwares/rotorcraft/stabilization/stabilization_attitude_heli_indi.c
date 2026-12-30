@@ -318,8 +318,8 @@ void stabilization_attitude_heli_indi_set_steadystate_pitchroll()
   /* orientation vector describing simultaneous rotation of roll/pitch */
   struct FloatVect3 ov;
   struct FloatQuat q;
-  ov.x = -heli_indi_ctl.sp_offset_roll * M_PI / 180;
-  ov.y = -heli_indi_ctl.sp_offset_pitch * M_PI / 180;
+  ov.x = -RadOfDeg(heli_indi_ctl.sp_offset_roll);
+  ov.y = -RadOfDeg(heli_indi_ctl.sp_offset_pitch);
   ov.z = 0.0;
   /* quaternion from that orientation vector */
   float_quat_of_orientation_vect(&q, &ov);
@@ -335,8 +335,8 @@ void stabilization_attitude_heli_indi_init(void)
 {
   /* Initialization code INDI */
   struct IndiController_int *c = &heli_indi_ctl;
-  c->roll_comp_angle = ANGLE_BFP_OF_REAL(STABILIZATION_ATTITUDE_HELI_INDI_PITCH_COMMAND_ROTATION * M_PI / 180.0);
-  c->pitch_comp_angle = ANGLE_BFP_OF_REAL(STABILIZATION_ATTITUDE_HELI_INDI_ROLL_COMMAND_ROTATION * M_PI / 180.0);
+  c->roll_comp_angle = ANGLE_BFP_OF_REAL(RadOfDeg(STABILIZATION_ATTITUDE_HELI_INDI_PITCH_COMMAND_ROTATION));
+  c->pitch_comp_angle = ANGLE_BFP_OF_REAL(RadOfDeg(STABILIZATION_ATTITUDE_HELI_INDI_ROLL_COMMAND_ROTATION));
 #if STABILIZATION_ATTITUDE_HELI_INDI_USE_NOTCHFILTER
   c->enable_notch = TRUE;
 #else

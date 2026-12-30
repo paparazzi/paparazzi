@@ -40,6 +40,7 @@
   <makefile>
     <file name="eff_scheduling_rotwing.c"/>
     <test firmware="rotorcraft">
+      <define name="PERIODIC_FREQUENCY" value="500"/>
       <define name="ACTUATORS_NB" value="10"/>
       <define name="SERVO_ROTATION_MECH_IDX" value="8"/>
       <define name="SERVO_MOTOR_FRONT" value="0"/>

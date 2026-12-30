@@ -93,8 +93,8 @@ bool distributed_circular(uint8_t wp)
         dcf_tables.tableNei[i][3] = (uint16_t)timeout;
 
         float t1 = dcf_control.theta;
-        float t2 = dcf_tables.tableNei[i][1] * M_PI / 1800.0;
-        float td = dcf_tables.tableNei[i][2] * M_PI / 1800.0;
+        float t2 = RadOfDeciDeg(dcf_tables.tableNei[i][1]);
+        float td = RadOfDeciDeg(dcf_tables.tableNei[i][2]);
 
         float c1 = cosf(t1);
         float s1 = sinf(t1);
@@ -171,7 +171,7 @@ void parseThetaTable(uint8_t *buf)
   for (int i = 0; i < DCF_MAX_NEIGHBORS; i++)
     if (dcf_tables.tableNei[i][0] == sender_id) {
       dcf_tables.last_theta[i] = get_sys_time_msec();
-      dcf_tables.tableNei[i][1] = (int16_t)((DL_DCF_THETA_theta(buf)) * 1800 / M_PI);
+      dcf_tables.tableNei[i][1] = (int16_t)(DeciDegOfRad(DL_DCF_THETA_theta(buf)));
       break;
     }
 }
