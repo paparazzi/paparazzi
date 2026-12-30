@@ -63,6 +63,12 @@ test_state_interface.run: $(PAPARAZZI_SRC)/sw/airborne/state.c
 test_wls_alloc.run: $(MATHSRC_PATH)/wls/wls_alloc.c $(MATHSRC_PATH)/qr_solve/r8lib_min.c $(MATHSRC_PATH)/qr_solve/qr_solve.c
 test_wls_alloc.run: USER_CFLAGS += -O2 -DTEST_ALLOC -DWLS_N_U_MAX=8 -DWLS_N_V_MAX=4
 
+# test_attitude_ref: rotorcraft attitude reference models with a stub airframe
+STAB_PATH=$(PAPARAZZI_SRC)/sw/airborne/firmwares/rotorcraft/stabilization
+test_attitude_ref.run: $(STAB_PATH)/stabilization_attitude_ref_euler_float.c $(STAB_PATH)/stabilization_attitude_ref_euler_int.c \
+  $(STAB_PATH)/stabilization_attitude_ref_quat_int.c
+test_attitude_ref.run: USER_CFLAGS += -Istubs_attitude_ref
+
 %.run: %.c | math_shlib
 	@echo BUILD $@
 	$(Q)$(CC) -L$(MATHLIB_PATH) -I$(PAPARAZZI_SRC)/sw/airborne -I$(PAPARAZZI_SRC)/sw/include -I$(PAPARAZZI_SRC)/tests/common $(USER_CFLAGS) $(PAPARAZZI_SRC)/tests/common/tap.c $^ -lpprzmath -lm -o $@
