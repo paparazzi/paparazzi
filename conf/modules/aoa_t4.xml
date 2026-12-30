@@ -26,7 +26,7 @@
 
     </description>
     <define name="AOA_T4_SERVO_ID" value="10" description="Set the Servo ID of servo to use as an Angle Of Attack(AOA) sensor."/>
-    <define name="AOA_T4_ANGLE_OFFSET" value="3.14"  description="How the sensor is physically  mounted, a global offset in radian corresponding to the sensor mounting (default: 3.14)"/>
+    <define name="AOA_ANGLE_OFFSET" value="3.14"  description="How the sensor is physically  mounted, a global offset in radian corresponding to the sensor mounting (default: 3.14)"/>
     <define name="AOA_T4_OFFSET" value="-0.123" description="Initial offset on the neutral angle value."/>
     <define name="AOA_T4_REVERSE" value="TRUE|FALSE" description="Set to TRUE to reverse AOA output rotation direction (sign)"/>
     <define name="AOA_T4_USE_FILTER" value="TRUE|FALSE"  description="Filter the AOA angle sensor output to avoid to much angle fluctuation"/>
@@ -40,7 +40,7 @@
     <define name="AOA_T4_COMP_B2" value="0.0" description=""/>
     <!-- Optionally if a SideSlip Angle(SSA) sensor is available -->
     <define name="SSA_T4_SERVO_ID" value="9" description="Set the Servo ID of servo to use as an SideSlip Angle(SSA) sensor"/>
-    <define name="SSA_T4_ANGLE_OFFSET" value="3.14"  description="How the sensor is physically  mounted, a global offset in radian corresponding to the sensor mounting (default: 3.14)"/>
+    <define name="SSA_ANGLE_OFFSET" value="3.14"  description="How the sensor is physically  mounted, a global offset in radian corresponding to the sensor mounting (default: 3.14)"/>
     <define name="SSA_T4_OFFSET" value="-0.456" description="Initial offset on the neutral angle value."/>
     <define name="SSA_T4_REVERSE" value="TRUE|FALSE" description="Set to TRUE to reverse AOA output rotation direction (sign)"/>
     <define name="SSA_T4_USE_FILTER" value="TRUE|FALSE"  description="Filter the AOA angle sensor output to avoid to much angle fluctuation"/>

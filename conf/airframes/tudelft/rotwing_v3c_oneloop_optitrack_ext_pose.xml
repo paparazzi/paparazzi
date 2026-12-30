@@ -325,19 +325,14 @@
     </checklist>
 
     <section PREFIX="ONELOOP_ANDI_" NAME="ONELOOP_ANDI">
-        <define name  = "POLES_POS_OMEGA_N"         value = "1.2"/>
-        <define name  = "POLES_ALT_OMEGA_N"         value = "2.2"/>
         <define name  = "HEADING_MANUAL"            value = "TRUE"/>
         <define name  = "YAW_STICK_IN_AUTO"         value = "TRUE"/>
-        <define name  = "MAX_R"                     value = "120.0" unit="deg/s"/>
         <define name  = "FILT_CUTOFF"               value = "2.0" />
         <define name  = "FILT_CUTOFF_ACC"           value = "1.0"/>
         <define name  = "FILT_CUTOFF_VEL"           value = "30.0"/>
-        <define name  = "ESTIMATION_FILT_CUTOFF"    value = "3.2" />
         <define name  = "FILT_CUTOFF_P"             value = "3.0"/>
         <define name  = "FILT_CUTOFF_Q"             value = "3.0"/>
         <define name  = "FILT_CUTOFF_R"             value = "3.0" />
-        <define name  = "FILT_CUTOFF_RDOT"          value = "0.5" />
         <define name  = "FILTER_YAW_RATE"           value = "TRUE"/>
         <define name  = "YAW_DISTURBANCE_LIMIT"     value = "0.68"/> 
         <!--                                                 |   MF   |   MR   |    MB   |    ML   |   MP   |   ELE  |    RUD  |    AIL  |    FLA  |   PHI  |  THETA | -->

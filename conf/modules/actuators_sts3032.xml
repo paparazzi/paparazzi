@@ -11,7 +11,7 @@
       <define name="IDS" value="{1, 2}" description="Ids of the servos (in the actuators order)"/>
       <define name="DELAY_MSG" value="1000" description="Delay to wait before sending an other message when a response is expected"/>
       <define name="DELAY_MSG_MIN" value="0" description="Delay when no response is expected"/>
-      <define name="STS3032_RESPONSE_LEVEL" value="0" description="The response level of the servos"/>
+      <define name="RESPONSE_LEVEL" value="0" description="The response level of the servos"/>
     </section>
   </doc>
   <settings>

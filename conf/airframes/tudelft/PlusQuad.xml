@@ -228,19 +228,14 @@
         <define name  = "MAX_FAULT_MOT"             value = "3000.0"/>     <!-- pprz, max static command to the faulted motors -->
         <define name  = "SLOW_POLE"                 value = "29.0"/>
         <define name  = "SIMPLE_QUAD"               value = "TRUE"/>
-        <define name  = "POLES_POS_OMEGA_N"         value = "1.2"/>
-        <define name  = "POLES_ALT_OMEGA_N"         value = "2.2"/>
         <define name  = "HEADING_MANUAL"            value = "TRUE"/>
         <define name  = "YAW_STICK_IN_AUTO"         value = "TRUE"/>
-        <define name  = "MAX_R"                     value = "120.0" unit="deg/s"/>
         <define name  = "FILT_CUTOFF"               value = "2.0" />
         <define name  = "FILT_CUTOFF_ACC"           value = "1.0"/>
         <define name  = "FILT_CUTOFF_VEL"           value = "10.0"/>
-        <define name  = "ESTIMATION_FILT_CUTOFF"    value = "3.2" />
         <define name  = "FILT_CUTOFF_P"             value = "3.0"/>
         <define name  = "FILT_CUTOFF_Q"             value = "3.0"/>
         <define name  = "FILT_CUTOFF_R"             value = "3.0" />
-        <define name  = "FILT_CUTOFF_RDOT"          value = "0.5" />
         <define name  = "FILTER_YAW_RATE"           value = "TRUE"/>
         <define name  = "YAW_DISTURBANCE_LIMIT"     value = "0.68"/>
         <define name  = "MAX_BANK"                  value = "RadOfDeg(45.0)"/>

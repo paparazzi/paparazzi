@@ -25,7 +25,9 @@
     <define name="EKF_AW_R_V_PITOT"      value="1e-00f" description="Pitot Tube Velocity measurement noise"/>
 
     <define name="EKF_AW_WING_INSTALLED"   value="false" description="Use wing contribution"/>
-    <define name="EKF_AW_USE_MODEL_BASED"  value="false" description="Use model based to augment filter"/>
+    <define name="EKF_AW_USE_MODEL_BASED_X" value="false" description="Use model based X force to augment filter"/>
+    <define name="EKF_AW_USE_MODEL_BASED_Y" value="false" description="Use model based Y force to augment filter"/>
+    <define name="EKF_AW_USE_MODEL_BASED_Z" value="false" description="Use model based Z force to augment filter"/>
     <define name="EKF_AW_USE_BETA"         value="false" description="Use beta to estimate sideforce"/>
     <define name="EKF_AW_PROPAGATE_OFFSET" value="false" description="Propagate the offset state"/>
 
@@ -69,11 +71,10 @@
     <define name="EKF_AW_K3_FZ_HOVER"  value="1e-00f" description="Fz Hover Prop Coeff"/>
     <define name="EKF_AW_K4_FZ_HOVER"  value="1e-00f" description="Fz Hover Prop Coeff"/>
 
-    <define name="EKF_AW_K1_Fz_WING"  value="1e-00f" description="Fz Wing Coeff"/>
-    <define name="EKF_AW_K2_Fz_WING"  value="1e-00f" description="Fz Wing Coeff"/>
-    <define name="EKF_AW_K3_Fz_WING"  value="1e-00f" description="Fz Wing Coeff"/>
-    <define name="EKF_AW_K4_Fz_WING"  value="1e-00f" description="Fz Wing Coeff"/>
-    <define name="EKF_AW_K5_Fz_WING"  value="1e-00f" description="Fz Wing Coeff"/>
+    <define name="EKF_AW_K1_FZ_WING"  value="1e-00f" description="Fz Wing Coeff"/>
+    <define name="EKF_AW_K2_FZ_WING"  value="1e-00f" description="Fz Wing Coeff"/>
+    <define name="EKF_AW_K3_FZ_WING"  value="1e-00f" description="Fz Wing Coeff"/>
+    <define name="EKF_AW_K4_FZ_WING"  value="1e-00f" description="Fz Wing Coeff"/>
 
     <define name="EKF_AW_K1_FZ_ELEV"  value="1e-00f" description="Fz Elevator Coeff"/>
     <define name="EKF_AW_K2_FZ_ELEV"  value="1e-00f" description="Fz Elevator Coeff"/>
