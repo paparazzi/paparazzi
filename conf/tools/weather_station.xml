@@ -1,4 +1,4 @@
-<program command="sw/ground_segment/misc/davis2ivy" name="Weather Station">
+<program command="sw/ground_segment/tools/meteo/davis2ivy" name="Weather Station">
   <doc>
     <description>
       Reads a Davis VantagePro weather station on a serial port and sends ambient pressure, temperature, wind speed and direction to the Ivy bus.

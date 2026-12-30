@@ -1,4 +1,4 @@
-<program command="sw/ground_segment/python/fuelcell/fuel_cell.py" name="NederdroneStatus">
+<program command="sw/ground_segment/tools/fuelcell/fuel_cell.py" name="NederdroneStatus">
   <doc>
     <description>
       Nederdrone fuel cell, battery and ESC status

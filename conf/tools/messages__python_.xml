@@ -1,4 +1,4 @@
-<program command="sw/ground_segment/python/messages_app/messagesapp.py" name="Messages (Python)">
+<program command="sw/ground_segment/tools/messages_app/messagesapp.py" name="Messages (Python)">
   <doc>
     <description>
       Show the last value of every message on the Ivy bus

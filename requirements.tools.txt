@@ -6,9 +6,9 @@
 -r sw/tools/requirements.txt
 -r sw/tools/rtp_viewer/requirements.txt
 -r sw/tools/iridium/requirements.txt
--r sw/ground_segment/misc/requirements.txt
--r sw/ground_segment/python/bitcraze/requirements.txt
--r sw/ground_segment/python/moving_base/requirements.txt
--r sw/ground_segment/python/opensky-network/requirements.txt
--r sw/ground_segment/python/rotwing_mon/requirements.txt
--r sw/ground_segment/python/rotwing_visualizer/requirements.txt
+-r sw/ground_segment/tools/gps/requirements.txt
+-r sw/ground_segment/tools/bitcraze/requirements.txt
+-r sw/ground_segment/tools/moving_base/requirements.txt
+-r sw/ground_segment/tools/opensky-network/requirements.txt
+-r sw/ground_segment/tools/rotwing_mon/requirements.txt
+-r sw/ground_segment/tools/rotwing_visualizer/requirements.txt

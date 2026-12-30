@@ -71,11 +71,12 @@ TOOLS=sw/tools
 # build some stuff in subdirs
 # nothing should depend on these...
 #
-MISC=sw/ground_segment/misc
 LOGALIZER=sw/logalizer
+GPS_TOOLS=sw/ground_segment/tools/gps
+METEO_TOOLS=sw/ground_segment/tools/meteo
 
 SUBDIRS = $(LOGALIZER) sw/tools
-SUBDIRS_EXTRA = $(MISC)
+SUBDIRS_EXTRA = $(GPS_TOOLS) $(METEO_TOOLS)
 
 #
 # Communication protocol version

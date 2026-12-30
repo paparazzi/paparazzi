@@ -1,4 +1,4 @@
-<program command="sw/ground_segment/python/natnet3.x/natnet2ivy.py" name="NatNet3" icon="natnet3.svg">
+<program command="sw/ground_segment/tools/natnet3.x/natnet2ivy.py" name="NatNet3" icon="natnet3.svg">
   <doc>
     <description>
       Forwards the rigid bodies of an OptiTrack motion capture system (NatNet 3) to the aircraft over Ivy, as ENU position and attitude.
