@@ -5,7 +5,7 @@
     <description>
       UAVCan actuators
    </description>
-      <define name="UAVCAN_ACTUATORS_USE_CURRENT" value="TRUE" description="Enable the usage of the current sensing in the ESC telemetry"/>
+      <define name="UAVCAN_ACTUATORS_USE_CURRENT" value="TRUE" description="Use the sum of the ESC telemetry currents as total current. Default: TRUE, FALSE when power_uavcan is loaded"/>
     <section name="ACTUATORS_UAVCAN">
       <define name="ACTUATOR_UAVCAN1_CMD_TYPES" value="{UNITLESS, PWM}" description="Command types: UNITLESS, POSITION, FORCE, SPEED or PWM. Default: UNITLESS"/>
       <define name="ACTUATOR_UAVCAN1_CMD_FACTORS" value="{9600.f, 1.f}" description="Nonzero divisors for actuator command values. Default: 9600"/>

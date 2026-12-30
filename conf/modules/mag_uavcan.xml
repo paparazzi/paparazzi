@@ -3,6 +3,8 @@
   <doc>
     <description>Mag driver for UAVCAN message MagneticFieldStrength</description>
     <define name="MAG_UAVCAN_SYNC_SEND" value="TRUE|FALSE" description="Send IMU_RAW message with each new measurement (default: FALSE)"/>
+    <define name="MAG_UAVCAN_NODE_ID" value="0" description="Only use the mag of this node (default: 0, any node)"/>
+    <define name="MAG_UAVCAN_SENSOR_ID" value="0" description="Only use this sensor_id of MagneticFieldStrength2 (default: 0); MagneticFieldStrength is ignored once MagneticFieldStrength2 is received"/>
   </doc>
   <dep>
     <depends>uavcan</depends>

@@ -161,7 +161,7 @@ static void onTransferReceived(CanardInstance *ins, CanardRxTransfer *transfer)
   struct uavcan_iface_t *iface = (struct uavcan_iface_t *)ins->user_reference;
   // Go through all registered callbacks and call function callback if found
   for (uavcan_event *ev = uavcan_event_hd; ev; ev = ev->next) {
-    if (transfer->data_type_id == ev->data_type_id) {
+    if (transfer->data_type_id == ev->data_type_id && transfer->transfer_type == ev->transfer_type) {
       ev->cb(iface, transfer);
     }
   }
@@ -173,13 +173,13 @@ static void onTransferReceived(CanardInstance *ins, CanardRxTransfer *transfer)
 static bool shouldAcceptTransfer(const CanardInstance *ins __attribute__((unused)),
                                  uint64_t *out_data_type_signature,
                                  uint16_t data_type_id,
-                                 CanardTransferType transfer_type __attribute__((unused)),
+                                 CanardTransferType transfer_type,
                                  uint8_t source_node_id __attribute__((unused)))
 {
 
   // Go through all registered callbacks and return signature if found
   for (uavcan_event *ev = uavcan_event_hd; ev; ev = ev->next) {
-    if (data_type_id == ev->data_type_id) {
+    if (data_type_id == ev->data_type_id && transfer_type == ev->transfer_type) {
       *out_data_type_signature = ev->data_type_signature;
       return true;
     }
@@ -269,11 +269,24 @@ void uavcan_init(void)
 /**
  * Bind to a receiving message from uavcan
  */
+/**
+ * Bind a callback to a broadcast message
+ */
 void uavcan_bind(uint16_t data_type_id, uint64_t data_type_signature, uavcan_event *ev, uavcan_callback cb)
+{
+  uavcan_bind_service(data_type_id, data_type_signature, CanardTransferTypeBroadcast, ev, cb);
+}
+
+/**
+ * Bind a callback to a transfer type: a service request or response (or a broadcast message)
+ */
+void uavcan_bind_service(uint16_t data_type_id, uint64_t data_type_signature, CanardTransferType transfer_type,
+                         uavcan_event *ev, uavcan_callback cb)
 {
   // Configure the event
   ev->data_type_id = data_type_id;
   ev->data_type_signature = data_type_signature;
+  ev->transfer_type = transfer_type;
   ev->cb = cb;
   ev->next = uavcan_event_hd;
 
