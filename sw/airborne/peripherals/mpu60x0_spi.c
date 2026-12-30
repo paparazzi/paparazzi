@@ -147,10 +147,8 @@ void mpu60x0_spi_event(struct Mpu60x0_Spi *mpu)
           case ICM20600:
           case ICM20602:
           case ICM20608:
-            mpu->temp = (float)temp_raw / 326.8f + 25.0f;
-            break;
           case ICM20689:
-            mpu->temp = (float)temp_raw * 0.003f + 25.0f;
+            mpu->temp = (float)temp_raw / 326.8f + 25.0f;
             break;
           default:
             mpu->temp = (float)temp_raw / 340.0f + 36.53f;

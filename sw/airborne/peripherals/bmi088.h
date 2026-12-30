@@ -97,10 +97,10 @@ extern const struct FloatVect3 BMI088_ACCEL_SENS_F[4];
 
 enum Bmi088ConfStatus {
   BMI088_CONF_UNINIT,
-  BMI088_CONF_ACCEL_RANGE,
-  BMI088_CONF_ACCEL_ODR,
   BMI088_CONF_ACCEL_PWR_CONF,
   BMI088_CONF_ACCEL_PWR_CTRL,
+  BMI088_CONF_ACCEL_RANGE,
+  BMI088_CONF_ACCEL_ODR,
   BMI088_CONF_GYRO_RANGE,
   BMI088_CONF_GYRO_ODR,
   BMI088_CONF_GYRO_PWR,
@@ -120,6 +120,7 @@ struct Bmi088Config {
   enum Bmi088AccelBW accel_bw;          ///< bandwidth
   enum Bmi088ConfStatus init_status;    ///< init status
   bool initialized;                     ///< config done flag
+  uint32_t timer;                       ///< time of the last accel power write [us]
 
   float gyro_samplerate;                ///< samplerate in Hz from gyro_odr
   float accel_samplerate;               ///< samplerate in Hz from accel_odr
