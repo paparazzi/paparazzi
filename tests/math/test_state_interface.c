@@ -75,6 +75,70 @@ static void test_pos_lla_i(void)
   }
 }
 
+/* overwrite the cached norms, so a norm that is not computed can not pass on an old value */
+static void clear_horizontal_speed_norm(void)
+{
+  state.h_speed_norm_i = SPEED_BFP_OF_REAL(777.f);
+  state.h_speed_norm_f = 777.f;
+}
+
+/* Set a speed and check both norms, in both orders because the second getter converts from the first */
+#define CHECK_HORIZONTAL_SPEED_NORM(_set, _speed, _ref) {                                           \
+    _set(0, _speed);                                                                                \
+    clear_horizontal_speed_norm();                                                                  \
+    float norm_i = SPEED_FLOAT_OF_BFP(stateGetHorizontalSpeedNorm_i());                             \
+    float norm_f = stateGetHorizontalSpeedNorm_f();                                                 \
+    ok(fabsf(norm_i - (_ref)) < 1e-3f && fabsf(norm_f - (_ref)) < 1e-3f,                            \
+       #_set ", int norm first: int %.4f, float %.4f (expected %.4f m/s)", norm_i, norm_f, (_ref)); \
+    _set(0, _speed);                                                                                \
+    clear_horizontal_speed_norm();                                                                  \
+    norm_f = stateGetHorizontalSpeedNorm_f();                                                       \
+    norm_i = SPEED_FLOAT_OF_BFP(stateGetHorizontalSpeedNorm_i());                                   \
+    ok(fabsf(norm_i - (_ref)) < 1e-3f && fabsf(norm_f - (_ref)) < 1e-3f,                            \
+       #_set ", float norm first: int %.4f, float %.4f (expected %.4f m/s)", norm_i, norm_f, (_ref)); \
+  }
+
+static void test_horizontal_speed_norm(void)
+{
+  /* 3-4-5 triangles: below and above the speed where the 32 bit squares overflow (0.09 m/s) */
+  const float scale[] = {0.01f, 1.f, 10.f};
+
+  for (int i = 0; i < 3; i++) {
+    const float ref = 5.f * scale[i];
+    struct NedCoor_f ned_f = {3.f * scale[i], -4.f * scale[i], 2.f};
+    struct NedCoor_i ned_i;
+    SPEEDS_BFP_OF_REAL(ned_i, ned_f);
+    struct EnuCoor_f enu_f;
+    VECT3_ENU_OF_NED(enu_f, ned_f);
+    struct EnuCoor_i enu_i;
+    VECT3_ENU_OF_NED(enu_i, ned_i);
+
+    CHECK_HORIZONTAL_SPEED_NORM(stateSetSpeedNed_i, &ned_i, ref);
+    CHECK_HORIZONTAL_SPEED_NORM(stateSetSpeedEnu_i, &enu_i, ref);
+    CHECK_HORIZONTAL_SPEED_NORM(stateSetSpeedNed_f, &ned_f, ref);
+    CHECK_HORIZONTAL_SPEED_NORM(stateSetSpeedEnu_f, &enu_f, ref);
+  }
+
+  /* at lat = lon = 0: north = ecef z, east = ecef y, up = ecef x */
+  struct EcefCoor_f ecef_f = {2.f, -4.f, 3.f};
+  struct EcefCoor_i ecef_i;
+  SPEEDS_BFP_OF_REAL(ecef_i, ecef_f);
+
+  /* without a local origin the norm can not be computed, so it must not be marked as valid */
+  stateSetSpeedEcef_i(0, &ecef_i);
+  stateGetHorizontalSpeedNorm_i();
+  stateGetHorizontalSpeedNorm_f();
+  ok(!bit_is_set(state.speed_status, SPEED_HNORM_I) && !bit_is_set(state.speed_status, SPEED_HNORM_F),
+     "horizontal speed norm from ecef is not valid without a local origin");
+
+  struct LlaCoor_i lla0 = {0, 0, 0};
+  struct LtpDef_i ltp = {0};
+  ltp_def_from_lla_i(&ltp, &lla0);
+  stateSetLocalOrigin_i(0, &ltp);
+  CHECK_HORIZONTAL_SPEED_NORM(stateSetSpeedEcef_i, &ecef_i, 5.f);
+  CHECK_HORIZONTAL_SPEED_NORM(stateSetSpeedEcef_f, &ecef_f, 5.f);
+}
+
 /* Set a speed and return the largest error of both directions, the int direction is read first if int_first */
 #define HORIZONTAL_SPEED_DIR_ERROR(_err, _set, _speed, _ref, _int_first) {      \
     _set(0, _speed);                                                            \
@@ -164,11 +228,12 @@ static void test_horizontal_speed_dir(void)
 int main()
 {
   note("\n *** running state interface tests ***");
-  plan(38);
+  plan(67);
 
   stateInit();
 
   test_pos_lla_i();
+  test_horizontal_speed_norm();
   test_horizontal_speed_dir();
 
   done_testing();

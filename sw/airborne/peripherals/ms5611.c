@@ -92,7 +92,7 @@ bool ms5611_calc(struct Ms5611Data *ms)
   sens = ((int64_t)ms->c[1] * (1 << 15)) + ((int64_t)ms->c[3] * dt) / (1 << 8);
   /* second order temperature compensation */
   if (tempms < 2000) {
-    t2 = (dt * dt) / (1 << 31);
+    t2 = (dt * dt) / (1LL << 31);
     off2 = 5 * ((int64_t)(tempms - 2000) * (tempms - 2000)) / (1 << 1);
     sens2 = 5 * ((int64_t)(tempms - 2000) * (tempms - 2000)) / (1 << 2);
     if (tempms < -1500) {
@@ -135,7 +135,7 @@ bool ms5607_calc(struct Ms5611Data *ms)
   sens = ((int64_t)ms->c[1] * (1 << 16)) + ((int64_t)ms->c[3] * dt) / (1 << 7);
   /* second order temperature compensation */
   if (tempms < 2000) {
-    t2 = (dt * dt) / (1 << 31);
+    t2 = (dt * dt) / (1LL << 31);
     off2 = 61 * ((int64_t)(tempms - 2000) * (tempms - 2000)) / (1 << 4);
     sens2 = 2 * ((int64_t)(tempms - 2000) * (tempms - 2000));
     if (tempms < -1500) {
