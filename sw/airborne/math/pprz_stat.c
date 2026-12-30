@@ -81,17 +81,27 @@ int32_t covariance_i(int32_t *array1, int32_t *array2, uint32_t n_elements)
     // Note that something else is wrong if you want the covariance of 0 samples.
     return 0;
   }
-  // Determine means for each vector:
+  // Sum the differences from the means, the squares of large values are not exact in a float
   float sumX = 0.f, sumY = 0.f, sumXY = 0.f;
 
-  // Determine the covariance:
   uint32_t i;
+  int64_t mean1 = 0, mean2 = 0;
   for (i = 0; i < n_elements; i++) {
-    sumX += (float)array1[i];
-    sumY += (float)array2[i];
-    sumXY += (float)(array1[i]) * (float)(array2[i]);
+    mean1 += array1[i];
+    mean2 += array2[i];
   }
-  return (int32_t)(sumXY / n_elements - sumX * sumY / (n_elements * n_elements));
+  mean1 /= n_elements;
+  mean2 /= n_elements;
+
+  // Determine the covariance:
+  for (i = 0; i < n_elements; i++) {
+    float dx = (float)((int64_t)array1[i] - mean1);
+    float dy = (float)((int64_t)array2[i] - mean2);
+    sumX += dx;
+    sumY += dy;
+    sumXY += dx * dy;
+  }
+  return (int32_t)((sumXY - sumX * sumY / n_elements) / n_elements);
 }
 
 /*********
@@ -155,15 +165,18 @@ float covariance_f(float *arr1, float *arr2, uint32_t n_elements)
     // Note that something else is wrong if you want the covariance of 0 samples.
     return 0.f;
   }
-  // Determine means for each vector:
+  // Sum the differences from the means, the squares of large values are not exact in a float
+  float mean1 = mean_f(arr1, n_elements), mean2 = mean_f(arr2, n_elements);
   float sumX = 0.f, sumY = 0.f, sumXY = 0.f;
 
   // Determine the covariance:
   uint32_t i;
   for (i = 0; i < n_elements; i++) {
-    sumX += arr1[i];
-    sumY += arr2[i];
-    sumXY += arr1[i] * arr2[i];
+    float dx = arr1[i] - mean1;
+    float dy = arr2[i] - mean2;
+    sumX += dx;
+    sumY += dy;
+    sumXY += dx * dy;
   }
-  return (sumXY / n_elements - sumX * sumY / (n_elements * n_elements));
+  return (sumXY - sumX / n_elements * sumY) / n_elements;
 }
