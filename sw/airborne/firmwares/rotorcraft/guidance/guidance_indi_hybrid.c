@@ -109,6 +109,13 @@
 #define GUIDANCE_INDI_QUAD_DESCEND_SPEED -2.0
 #endif
 
+/**
+ * Limit of the vertical acceleration setpoint in m/s^2, also used for the vertical reference
+ */
+#ifndef GUIDANCE_INDI_MAX_ACCEL_Z
+#define GUIDANCE_INDI_MAX_ACCEL_Z 3.0f
+#endif
+
 struct guidance_indi_hybrid_params gih_params = {
   .pos_gain = GUIDANCE_INDI_POS_GAIN,
   .pos_gainz = GUIDANCE_INDI_POS_GAINZ,
@@ -715,7 +722,7 @@ static struct FloatVect3 compute_accel_from_speed_sp(struct FloatVect3 *speed_sp
   // Bound the acceleration setpoint
   float accelbound = 3.0f + airspeed / gih_params.max_airspeed * 5.0f; // FIXME remove hard coded values
   float_vect3_bound_in_2d(&accel_sp, accelbound);
-  BoundAbs(accel_sp.z, 3.0);
+  BoundAbs(accel_sp.z, GUIDANCE_INDI_MAX_ACCEL_Z);
 
 #ifdef ROTWING_FW_MIN_AIRSPEED
   if (!rotwing_state_pusher_motor_running() && !rotwing_state_hover_motors_running()) {
@@ -727,14 +734,24 @@ static struct FloatVect3 compute_accel_from_speed_sp(struct FloatVect3 *speed_sp
   return accel_sp;
 }
 
+// current vertical speed limits (NED)
+static void get_vz_limits(float *vz_min, float *vz_max)
+{
+  if (stateGetAirspeed_f() > TURN_AIRSPEED_TH) {
+    *vz_min = -gih_params.climb_vspeed_fwd;
+    *vz_max = -gih_params.descend_vspeed_fwd;
+  } else {
+    *vz_min = -gih_params.climb_vspeed_quad;
+    *vz_max = -gih_params.descend_vspeed_quad;
+  }
+}
+
 static float bound_vz_sp(float vz_sp)
 {
   // Bound vertical speed setpoint
-  if (stateGetAirspeed_f() > TURN_AIRSPEED_TH) {
-    Bound(vz_sp, -gih_params.climb_vspeed_fwd, -gih_params.descend_vspeed_fwd);
-  } else {
-    Bound(vz_sp, -gih_params.climb_vspeed_quad, -gih_params.descend_vspeed_quad);
-  }
+  float vz_min, vz_max;
+  get_vz_limits(&vz_min, &vz_max);
+  Bound(vz_sp, vz_min, vz_max);
   return vz_sp;
 }
 
@@ -941,6 +958,16 @@ void guidance_v_run_enter(void)
   // nothing to do
 }
 
+// Give the vertical reference the limits of this controller, otherwise it runs ahead of the aircraft
+// and its acceleration, which is the feedforward, comes too early
+static void set_v_ref_limits(void)
+{
+  float vz_min, vz_max;
+  get_vz_limits(&vz_min, &vz_max);
+  gv_set_ref_speed_limits(vz_min, vz_max);
+  gv_set_ref_accel_limits(-GUIDANCE_INDI_MAX_ACCEL_Z, GUIDANCE_INDI_MAX_ACCEL_Z);
+}
+
 static struct VerticalGuidance *_gv = &guidance_v;
 static enum GuidanceIndiHybrid_VMode _v_mode = GUIDANCE_INDI_HYBRID_V_POS;
 
@@ -963,6 +990,7 @@ struct ThrustSetpoint guidance_v_run_pos(bool in_flight UNUSED, struct VerticalG
 {
   _gv = gv;
   _v_mode = GUIDANCE_INDI_HYBRID_V_POS;
+  set_v_ref_limits(); // for the next update of the reference
   return thrust_sp;
 }
 
@@ -970,6 +998,7 @@ struct ThrustSetpoint guidance_v_run_speed(bool in_flight UNUSED, struct Vertica
 {
   _gv = gv;
   _v_mode = GUIDANCE_INDI_HYBRID_V_SPEED;
+  set_v_ref_limits(); // for the next update of the reference
   return thrust_sp;
 }
 

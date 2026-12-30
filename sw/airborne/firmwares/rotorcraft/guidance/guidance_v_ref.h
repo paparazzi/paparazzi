@@ -75,6 +75,22 @@ extern int64_t gv_z_ref;
 #define GV_Z_REF_FRAC (GV_ZD_REF_FRAC + GV_FREQ_FRAC)
 
 extern void gv_set_ref(int32_t alt, int32_t speed, int32_t accel);
+
+/** Set the vertical speed limits of the reference in altitude mode (gv_update_ref_from_z_sp).
+ *  For controllers or modules whose limits change in flight. The default is
+ *  #GUIDANCE_V_REF_MIN_ZD and #GUIDANCE_V_REF_MAX_ZD, which can't be exceeded.
+ *  A climb speed setpoint (gv_update_ref_from_zd_sp) always has the default limits.
+ *  @param min_zd  highest climb speed in m/s, negative (NED)
+ *  @param max_zd  highest descend speed in m/s, positive (NED)
+ */
+extern void gv_set_ref_speed_limits(float min_zd, float max_zd);
+
+/** Set the vertical acceleration limits of the reference, in all modes.
+ *  The default is #GUIDANCE_V_REF_MIN_ZDD and #GUIDANCE_V_REF_MAX_ZDD, which can't be exceeded.
+ *  @param min_zdd  highest upward acceleration in m/s^2, negative (NED)
+ *  @param max_zdd  highest downward acceleration in m/s^2, positive (NED)
+ */
+extern void gv_set_ref_accel_limits(float min_zdd, float max_zdd);
 extern void gv_update_ref_from_z_sp(int32_t z_sp);
 
 /** update vertical reference from speed setpoint.
