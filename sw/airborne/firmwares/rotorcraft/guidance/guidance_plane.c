@@ -153,7 +153,7 @@ struct StabilizationSetpoint guidance_plane_attitude_from_nav(bool in_flight UNU
 
     switch (nav.setpoint_mode) {
       case NAV_SETPOINT_MODE_POS:
-        guidance_plane.course_setpoint = atan2f(nav.carrot.x - stateGetPositionEnu_f()->x, nav.carrot.y - stateGetPositionNed_f()->y);
+        guidance_plane.course_setpoint = atan2f(nav.carrot.x - stateGetPositionEnu_f()->x, nav.carrot.y - stateGetPositionEnu_f()->y);
         break;
       case NAV_SETPOINT_MODE_SPEED:
         guidance_plane.course_setpoint = atan2f(nav.speed.x, nav.speed.y);

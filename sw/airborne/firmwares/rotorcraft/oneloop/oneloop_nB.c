@@ -78,6 +78,7 @@
 //====================================================================================================================================
 /* Include necessary header files */
 #include "firmwares/rotorcraft/oneloop/oneloop_nB.h"
+#include "math/pprz_isa.h"
 #include "math/pprz_algebra_float.h"
 #include "state.h"
 #include "generated/airframe.h"
@@ -113,7 +114,7 @@
 int8_t TestMotorIDX = 0;
 struct OneloopGeneral oneloop_nB;             // Define general struct of the Oneloop ANDI controller
 static float dt_1l = 1. / PERIODIC_FREQUENCY; // Time step of the oneloop controller [s]
-static float g = 9.81;                        // [m/s^2] Gravitational Acceleration
+static float g = PPRZ_ISA_GRAVITY;                        // [m/s^2] Gravitational Acceleration
 
 #define IDX_aD RW_aD - 2 // Down axis (linear acceleration)
 #define IDX_ap RW_ap - 2 // // X body axis (angular acceleration)
@@ -1397,7 +1398,7 @@ static void Pos_KPID_ARW(const float x_des[3],
 
 static void shape_vector(float a[3])
 {
-  a[2] += -9.81;
+  a[2] += -PPRZ_ISA_GRAVITY;
   vect_bound_nd(a, 1.0, 3);
 }
 static void eul_of_acc(float a[3], float psi)
@@ -2091,6 +2092,10 @@ static inline void reinit_LP_synchronous(struct LP_t *LP, struct LP_t *f, bool r
   {
     LP->freq = LP->freq_set;
     LP->tau = 1 / (2 * M_PI * LP->freq);
+    // the model filter gets the same cutoff, to stay in sync with the measurement filter
+    f->freq = LP->freq;
+    f->freq_set = LP->freq;
+    f->tau = LP->tau;
     init_filter_on_type(LP, LP->out);
     init_filter_on_type(f, f->out);
   }
@@ -2399,7 +2404,7 @@ void oneloop_nB_RM(bool half_loop, struct FloatVect3 PSA_des, bool in_flight_one
   Bound(pid_a_max, 0.05, 1.0);
   Bound(pid_v_max_manual, 0.1, 10.0);
   Bound(pid_v_max_nav, 0.1, 10.0);
-  float PID_a_max = pid_a_max * 9.81;
+  float PID_a_max = pid_a_max * PPRZ_ISA_GRAVITY;
   float acc_des[3];
   // Generate reference signals with reference model
   if (half_loop)

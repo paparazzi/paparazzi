@@ -25,6 +25,7 @@
  */
 
 #include "firmwares/rotorcraft/guidance/guidance_indi_hybrid.h"
+#include "math/pprz_isa.h"
 #include "filters/low_pass_filter.h"
 #include "state.h"
 #include "autopilot.h"
@@ -61,7 +62,7 @@ Butterworth2LowPass accel_bodyz_filt;
 void guidance_indi_quadplane_init(void) {
   float tau_bodyz = 1.0/(2.0*M_PI*GUIDANCE_INDI_BODYZ_FILTER_CUTOFF);
   float sample_time = 1.0 / PERIODIC_FREQUENCY;
-  init_butterworth_2_low_pass(&accel_bodyz_filt, tau_bodyz, sample_time, -9.81);
+  init_butterworth_2_low_pass(&accel_bodyz_filt, tau_bodyz, sample_time, -PPRZ_ISA_GRAVITY);
 }
 
 /**

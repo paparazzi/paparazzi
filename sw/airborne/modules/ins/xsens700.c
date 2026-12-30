@@ -166,9 +166,9 @@ void parse_xsens700_msg(void)
       } else if (code1 == 0x20) {
         if (code2 == 0x30) {
           // Attitude Euler
-          xsens700.euler.phi   = XSENS_DATA_Euler_roll(xsens700.parser.msg_buf, offset) * M_PI / 180;
-          xsens700.euler.theta = XSENS_DATA_Euler_pitch(xsens700.parser.msg_buf, offset) * M_PI / 180;
-          xsens700.euler.psi   = XSENS_DATA_Euler_yaw(xsens700.parser.msg_buf, offset) * M_PI / 180;
+          xsens700.euler.phi   = RadOfDeg(XSENS_DATA_Euler_roll(xsens700.parser.msg_buf, offset));
+          xsens700.euler.theta = RadOfDeg(XSENS_DATA_Euler_pitch(xsens700.parser.msg_buf, offset));
+          xsens700.euler.psi   = RadOfDeg(XSENS_DATA_Euler_yaw(xsens700.parser.msg_buf, offset));
 
           xsens700.new_attitude = TRUE;
         }
@@ -182,9 +182,9 @@ void parse_xsens700_msg(void)
       } else if (code1 == 0x80) {
         if (code2 == 0x20) {
           // Rate Of Turn
-          xsens700.gyro.p = XSENS_DATA_RateOfTurn_x(xsens700.parser.msg_buf, offset) * M_PI / 180;
-          xsens700.gyro.q = XSENS_DATA_RateOfTurn_y(xsens700.parser.msg_buf, offset) * M_PI / 180;
-          xsens700.gyro.r = XSENS_DATA_RateOfTurn_z(xsens700.parser.msg_buf, offset) * M_PI / 180;
+          xsens700.gyro.p = RadOfDeg(XSENS_DATA_RateOfTurn_x(xsens700.parser.msg_buf, offset));
+          xsens700.gyro.q = RadOfDeg(XSENS_DATA_RateOfTurn_y(xsens700.parser.msg_buf, offset));
+          xsens700.gyro.r = RadOfDeg(XSENS_DATA_RateOfTurn_z(xsens700.parser.msg_buf, offset));
         }
       } else if (code1 == 0x30) {
         if (code2 == 0x10) {

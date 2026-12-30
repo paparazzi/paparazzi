@@ -26,6 +26,7 @@
  */
 
 #include "firmwares/rotorcraft/guidance/guidance_v_ref.h"
+#include "math/pprz_isa.h"
 #include "generated/airframe.h"
 
 /** reference model vertical accel in meters/s^2 (output)
@@ -49,12 +50,12 @@ int64_t gv_z_ref;
 
 /* Saturations definition */
 #ifndef GUIDANCE_V_REF_MIN_ZDD
-#define GUIDANCE_V_REF_MIN_ZDD (-2.0*9.81)
+#define GUIDANCE_V_REF_MIN_ZDD (-2.0*PPRZ_ISA_GRAVITY)
 #endif
 #define GV_MIN_ZDD BFP_OF_REAL(GUIDANCE_V_REF_MIN_ZDD, GV_ZDD_REF_FRAC)
 
 #ifndef GUIDANCE_V_REF_MAX_ZDD
-#define GUIDANCE_V_REF_MAX_ZDD ( 0.8*9.81)
+#define GUIDANCE_V_REF_MAX_ZDD ( 0.8*PPRZ_ISA_GRAVITY)
 #endif
 #define GV_MAX_ZDD BFP_OF_REAL(GUIDANCE_V_REF_MAX_ZDD, GV_ZDD_REF_FRAC)
 

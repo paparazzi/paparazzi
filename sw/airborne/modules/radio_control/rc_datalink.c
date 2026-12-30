@@ -52,6 +52,9 @@ void parse_rc_up_datalink(
   int8_t n,
   int8_t *channels)
 {
+  if (n > RC_DL_NB_CHANNEL) {
+    n = RC_DL_NB_CHANNEL;
+  }
   for (int i = 0; i < n; i++) {
     rc_dl_values[i] = channels[i];
   }

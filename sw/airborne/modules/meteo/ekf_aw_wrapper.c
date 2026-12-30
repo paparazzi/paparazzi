@@ -1,4 +1,5 @@
 #include "modules/meteo/ekf_aw_wrapper.h"
+#include "math/pprz_isa.h"
 #include "modules/meteo/ekf_aw.h"
 #include <stdio.h>
 
@@ -359,7 +360,7 @@ void ekf_aw_wrapper_fetch(void)
   struct Int32Vect3 ned_accel_i, body_accel_i;
   struct Int32RMat *ned_to_body_rmat = stateGetNedToBodyRMat_i();
   VECT3_COPY(ned_accel_i, (*accel_tmp));
-  ned_accel_i.z += ACCEL_BFP_OF_REAL(-9.81); // Add gravity
+  ned_accel_i.z += ACCEL_BFP_OF_REAL(-PPRZ_ISA_GRAVITY); // Add gravity
   int32_rmat_vmult(&body_accel_i, ned_to_body_rmat, &ned_accel_i);
   ACCELS_FLOAT_OF_BFP(body_accel_f, body_accel_i);
 #endif
@@ -394,7 +395,7 @@ void ekf_aw_wrapper_fetch(void)
   int16_t *elev_pprz = &actuators_pprz[5];
   float de = 0.0f;
   // Calculate deflection angle in [deg]
-  de = (-0.004885417f * *elev_pprz + 36.6f) * 3.14f / 180.0f;
+  de = RadOfDeg(-0.004885417f * *elev_pprz + 36.6f);
 
   update_butterworth_2_low_pass(&filt_elevator_pprz, de);
 #else

@@ -49,6 +49,7 @@ struct IntRefModel {
 struct AttRefQuatInt {
   struct Int32Eulers euler;   ///< with #INT32_ANGLE_FRAC
   struct Int32Quat   quat;
+  struct Int32Quat   quat_rem; ///< integration remainder of quat, with DT_FRAC more fraction bits
   struct Int32Rates  rate;    ///< with #REF_RATE_FRAC
   struct Int32Rates  accel;   ///< with #REF_ACCEL_FRAC
   struct IntRefModel model;

@@ -45,6 +45,8 @@
         <define name="USE_AIRSPEED"                     value="TRUE"/>
         <define name="NAV_HYBRID_MAX_AIRSPEED"          value="30"/>
         <define name="NAV_HYBRID_MAX_DECELERATION"      value="0.8"/>
+        <define name="NAV_HYBRID_NAV_CIRCLE_DIST"       value="60."/>
+        <define name="NAV_HYBRID_NAV_LINE_DIST"         value="100"/>
         <define name="MULTI_GPS_MODE"                   value="GPS_MODE_PRIMARY"/>
         <define name="INS_EKF2_GPS_CTRL" value="(EKF2_GPS_CTRL_HPOS|EKF2_GPS_CTRL_VPOS|EKF2_GPS_CTRL_VEL|EKF2_GPS_CTRL_YAW)"/>
         <define name="INS_EKF2_GPS_YAW_OFFSET"          value="0"/>
@@ -224,8 +226,6 @@
 
         <define name="MAX_PUSHER_INCREMENT" value="2000"/>
 
-        <define name="NAV_CIRCLE_DIST"      value="60."/>
-        <define name="NAV_LINE_DIST"        value="100"/>
         <define name="PUSHER_INDEX"         value="8"/>
 
         <define name="MAX_PITCH"            value="12"/>

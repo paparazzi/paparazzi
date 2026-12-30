@@ -24,6 +24,7 @@
  */
 
 #include "firmwares/rotorcraft/stabilization/stabilization_attitude_rc_setpoint.h"
+#include "math/pprz_isa.h"
 #include "generated/airframe.h"
 
 #include "modules/radio_control/radio_control.h"
@@ -282,9 +283,9 @@ struct Int32Eulers stabilization_attitude_read_rc_setpoint_eulers(struct Attitud
       int32_t omega;
       const int32_t max_phi = ANGLE_BFP_OF_REAL(RadOfDeg(60.0));
       if (abs(sp_i.phi) < max_phi) {
-        omega = ANGLE_BFP_OF_REAL(9.81 / COORDINATED_TURN_AIRSPEED * tanf(ANGLE_FLOAT_OF_BFP(sp_i.phi)));
+        omega = ANGLE_BFP_OF_REAL(PPRZ_ISA_GRAVITY / COORDINATED_TURN_AIRSPEED * tanf(ANGLE_FLOAT_OF_BFP(sp_i.phi)));
       } else { //max 60 degrees roll
-        omega = ANGLE_BFP_OF_REAL(9.81 / COORDINATED_TURN_AIRSPEED * 1.72305 * ((sp_i.phi > 0) - (sp_i.phi < 0)));
+        omega = ANGLE_BFP_OF_REAL(PPRZ_ISA_GRAVITY / COORDINATED_TURN_AIRSPEED * 1.72305 * ((sp_i.phi > 0) - (sp_i.phi < 0)));
       }
 
       sp_i.psi += omega * dt;
@@ -369,9 +370,9 @@ struct FloatEulers stabilization_attitude_read_rc_setpoint_eulers_f(struct Attit
       float omega;
       const float max_phi = RadOfDeg(60.0);
       if (fabsf(rc_sp->rc_eulers.phi) < max_phi) {
-        omega = 9.81 / COORDINATED_TURN_AIRSPEED * tanf(rc_sp->rc_eulers.phi);
+        omega = PPRZ_ISA_GRAVITY / COORDINATED_TURN_AIRSPEED * tanf(rc_sp->rc_eulers.phi);
       } else { //max 60 degrees roll
-        omega = 9.81 / COORDINATED_TURN_AIRSPEED * 1.72305 * ((rc_sp->rc_eulers.phi > 0) - (rc_sp->rc_eulers.phi < 0));
+        omega = PPRZ_ISA_GRAVITY / COORDINATED_TURN_AIRSPEED * 1.72305 * ((rc_sp->rc_eulers.phi > 0) - (rc_sp->rc_eulers.phi < 0));
       }
 
       rc_sp->rc_eulers.psi += omega * dt;

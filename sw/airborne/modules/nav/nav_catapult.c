@@ -34,6 +34,7 @@
  */
 
 #include "modules/nav/nav_catapult.h"
+#include "math/pprz_isa.h"
 
 #include "state.h"
 #include "generated/airframe.h"
@@ -121,7 +122,7 @@ void nav_catapult_highrate_module(void)
       struct FloatRMat *ned_to_body = stateGetNedToBodyRMat_f();
       struct FloatVect3 accel_body;
       float_rmat_transp_vmult(&accel_body, ned_to_body, accel_ned);
-      if (accel_body.x < nav_catapult.accel_threshold * 9.81) {
+      if (accel_body.x < nav_catapult.accel_threshold * PPRZ_ISA_GRAVITY) {
         // accel is low, reset timer
         nav_catapult.timer = 0;
         return;

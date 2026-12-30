@@ -28,6 +28,7 @@
 #include "math/pprz_algebra_float.h"
 #include "math/pprz_orientation_conversion.h"
 #include "modules/gps/gps.h"
+#include "math/pprz_isa.h"
 
 enum AhrsDCMStatus {
   AHRS_DCM_UNINIT,
@@ -60,7 +61,7 @@ extern struct AhrsFloatDCM ahrs_dcm;
 #define Kp_YAW 0.9          //High yaw drift correction gain - use with caution!
 #define Ki_YAW 0.00005
 
-#define GRAVITY 9.81
+#define GRAVITY PPRZ_ISA_GRAVITY
 
 
 #ifndef OUTPUTMODE

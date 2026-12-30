@@ -29,21 +29,20 @@
 #define INT32_SQRT_MAX_ITER 40
 uint32_t int32_sqrt(uint32_t in)
 {
-  if (in == 0) {
-    return 0;
-  } else {
-    uint32_t s1, s2;
-    uint8_t iter = 0;
-    s2 = in;
-    do {
-      s1 = s2;
-      s2 = in / s1;
-      s2 += s1;
-      s2 /= 2;
-      iter++;
-    } while (((s1 - s2) > 1) && (iter < INT32_SQRT_MAX_ITER));
-    return s2;
+  if (in < 2) {
+    return in;
   }
+
+  // Start above the root without overflowing the first Newton step at UINT32_MAX.
+  uint32_t root = in / 2 + 1;
+  for (uint8_t iter = 0; iter < INT32_SQRT_MAX_ITER; iter++) {
+    const uint32_t quotient = in / root;
+    if (quotient >= root) {
+      break;
+    }
+    root = (root + quotient) / 2;
+  }
+  return root;
 }
 
 /*

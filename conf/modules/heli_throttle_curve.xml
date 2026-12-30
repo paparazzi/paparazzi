@@ -36,6 +36,7 @@
     <file name="throttle_curve.c"/>
     <define name="USE_THROTTLE_CURVES" value="TRUE"/>
     <test firmware="rotorcraft">
+      <define name="PERIODIC_FREQUENCY" value="500"/>
       <define name="THROTTLE_CURVE_RPM_ACT" value="0"/>
       <define name="THROTTLE_POINTS_NB" value="3"/>
       <define name="THROTTLE_CURVES_NB" value="2"/>
