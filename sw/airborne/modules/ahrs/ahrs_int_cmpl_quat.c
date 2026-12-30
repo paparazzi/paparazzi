@@ -29,6 +29,7 @@
  */
 
 #include "generated/airframe.h"
+#include "math/pprz_isa.h"
 
 #include "modules/ahrs/ahrs_int_cmpl_quat.h"
 #include "modules/ahrs/ahrs_int_utils.h"
@@ -228,7 +229,7 @@ void ahrs_icq_set_accel_gains(void)
    * accel_inv_kp = 1 / (Kp * FRAC_conversion / cross_product_gain)
    * accel_inv_kp = 4096 * 9.81 / Kp
    */
-  ahrs_icq.accel_inv_kp = 4096 * 9.81 /
+  ahrs_icq.accel_inv_kp = 4096 * PPRZ_ISA_GRAVITY /
                           (2 * ahrs_icq.accel_omega * ahrs_icq.accel_zeta);
 
   /* Complementary filter integral gain
@@ -238,7 +239,7 @@ void ahrs_icq_set_accel_gains(void)
    * accel_inv_ki = 2^5 / 2^16 * 9.81 / Ki
    * accel_inv_ki = 9.81 / 2048 / Ki
    */
-  ahrs_icq.accel_inv_ki = 9.81 / 2048 / (ahrs_icq.accel_omega * ahrs_icq.accel_omega);
+  ahrs_icq.accel_inv_ki = PPRZ_ISA_GRAVITY / 2048 / (ahrs_icq.accel_omega * ahrs_icq.accel_omega);
 }
 
 void ahrs_icq_update_accel(struct Int32Vect3 *accel, float dt)
@@ -314,7 +315,7 @@ void ahrs_icq_update_accel(struct Int32Vect3 *accel, float dt)
 
     struct FloatVect3 g_meas_f;
     ACCELS_FLOAT_OF_BFP(g_meas_f, filtered_gravity_measurement);
-    const float g_meas_norm = FLOAT_VECT3_NORM(g_meas_f) / 9.81;
+    const float g_meas_norm = FLOAT_VECT3_NORM(g_meas_f) / PPRZ_ISA_GRAVITY;
     ahrs_icq.weight = 1.0 - ahrs_icq.gravity_heuristic_factor * fabs(1.0 - g_meas_norm) / 10;
     Bound(ahrs_icq.weight, 0.15, 1.0);
   } else {

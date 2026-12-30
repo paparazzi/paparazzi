@@ -27,6 +27,7 @@
  */
 
 #include "modules/ins/ins_int.h"
+#include "math/pprz_geodetic.h"
 
 #include "modules/core/abi.h"
 
@@ -335,7 +336,7 @@ void ins_int_propagate(struct Int32Vect3 *accel, float dt)
     // feed accel from the sensors
     // subtract -9.81m/s2 (acceleration measured due to gravity,
     // but vehicle not accelerating in ltp)
-    ins_int.ltp_accel.z = accel_meas_ltp.z + ACCEL_BFP_OF_REAL(9.81);
+    ins_int.ltp_accel.z = accel_meas_ltp.z + ACCEL_BFP_OF_REAL(PPRZ_ISA_GRAVITY);
   }
 
 #if USE_HFF
@@ -387,7 +388,7 @@ static void baro_cb(uint8_t __attribute__((unused)) sender_id, __attribute__((un
       double dist2_to_origin = enu->x * enu->x + enu->y * enu->y;
 
       // correction for the earth's curvature
-      const double earth_radius = 6378137.0;
+      const double earth_radius = PPRZ_GEODETIC_WGS84_A;
       height_correction = (float)(sqrt(earth_radius * earth_radius + dist2_to_origin) - earth_radius);
     }
 

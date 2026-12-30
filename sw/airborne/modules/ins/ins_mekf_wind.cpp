@@ -31,6 +31,7 @@
 
 
 #include "modules/ins/ins_mekf_wind.h"
+#include "math/pprz_isa.h"
 #include "generated/airframe.h"
 
 #ifndef SITL
@@ -222,7 +223,7 @@ static struct InsMekfWindPrivate mekf_wind_private;
 #define mwp mekf_wind_private
 
 /* earth gravity model */
-static const Vector3f gravity( 0.f, 0.f, 9.81f );
+static const Vector3f gravity( 0.f, 0.f, (float)PPRZ_ISA_GRAVITY );
 
 
 /* init state and measurements */

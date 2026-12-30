@@ -21,6 +21,7 @@
  */
 
 #include <math.h>
+#include "math/pprz_isa.h"
 #include <std.h>
 #include <stdio.h>
 
@@ -270,7 +271,7 @@ void collective_tracking_control()
   
   if (autopilot_get_mode() == AP_MODE_AUTO2) {
     h_ctl_roll_setpoint =
-      -atanf(u * (sqrtf(vx * vx + vy * vy)) / 9.8 / cosf(att->theta));
+      -atanf(u * (sqrtf(vx * vx + vy * vy)) / PPRZ_ISA_GRAVITY / cosf(att->theta));
     BoundAbs(h_ctl_roll_setpoint, h_ctl_roll_max_setpoint);
 
     lateral_mode = LATERAL_MODE_ROLL;

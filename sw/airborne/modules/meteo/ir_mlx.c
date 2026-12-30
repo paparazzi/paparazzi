@@ -28,6 +28,7 @@
 
 
 #include "modules/meteo/ir_mlx.h"
+#include "math/pprz_isa.h"
 
 #include "mcu_periph/sys_time.h"
 #include "mcu_periph/i2c.h"
@@ -183,7 +184,7 @@ void ir_mlx_event(void)
         /* read two byte case temperature */
         ir_mlx_itemp_case  = mlx_trans.buf[1] << 8;
         ir_mlx_itemp_case |= mlx_trans.buf[0];
-        ir_mlx_temp_case = ir_mlx_itemp_case * 0.02 - 273.15;
+        ir_mlx_temp_case = CelsiusOfKelvin(ir_mlx_itemp_case * 0.02);
 
         /* start two byte obj temperature */
         mlx_trans.buf[0] = MLX90614_TOBJ;
@@ -195,7 +196,7 @@ void ir_mlx_event(void)
         /* read two byte obj temperature */
         ir_mlx_itemp_obj  = mlx_trans.buf[1] << 8;
         ir_mlx_itemp_obj |= mlx_trans.buf[0];
-        ir_mlx_temp_obj = ir_mlx_itemp_obj * 0.02 - 273.15;
+        ir_mlx_temp_obj = CelsiusOfKelvin(ir_mlx_itemp_obj * 0.02);
         mlx_trans.status = I2CTransDone;
 
         DOWNLINK_SEND_MLX_STATUS(DefaultChannel, DefaultDevice,

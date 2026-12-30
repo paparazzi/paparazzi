@@ -97,8 +97,8 @@ void nav_flower_setup(uint8_t CenterWP, uint8_t EdgeWP)
   DistanceFromCenter = sqrtf(TransCurrentX * TransCurrentX + TransCurrentY * TransCurrentY);
 
   FlowerTheta = atan2f(TransCurrentY, TransCurrentX);
-  Fly2X = Flowerradius * cosf(FlowerTheta + 3.14) + WaypointX(Center);
-  Fly2Y = Flowerradius * sinf(FlowerTheta + 3.14) + WaypointY(Center);
+  Fly2X = Flowerradius * cosf(FlowerTheta + M_PI) + WaypointX(Center);
+  Fly2Y = Flowerradius * sinf(FlowerTheta + M_PI) + WaypointY(Center);
   FlyFromX = stateGetPositionEnu_f()->x;
   FlyFromY = stateGetPositionEnu_f()->y;
 
@@ -134,8 +134,8 @@ bool nav_flower_run(void)
       if (InCircle) {
         CFlowerStatus = FlowerLine;
         FlowerTheta = atan2f(TransCurrentY, TransCurrentX);
-        Fly2X = Flowerradius * cosf(FlowerTheta + 3.14) + WaypointX(Center);
-        Fly2Y = Flowerradius * sinf(FlowerTheta + 3.14) + WaypointY(Center);
+        Fly2X = Flowerradius * cosf(FlowerTheta + M_PI) + WaypointX(Center);
+        Fly2Y = Flowerradius * sinf(FlowerTheta + M_PI) + WaypointY(Center);
         FlyFromX = stateGetPositionEnu_f()->x;
         FlyFromY = stateGetPositionEnu_f()->y;
         nav_init_stage();
@@ -146,8 +146,8 @@ bool nav_flower_run(void)
       if (!InCircle) {
         CFlowerStatus = Circle;
         CircleTheta = nav_radius / Flowerradius;
-        CircleX = Flowerradius * cosf(FlowerTheta + 3.14 - CircleTheta) + WaypointX(Center);
-        CircleY = Flowerradius * sinf(FlowerTheta + 3.14 - CircleTheta) + WaypointY(Center);
+        CircleX = Flowerradius * cosf(FlowerTheta + M_PI - CircleTheta) + WaypointX(Center);
+        CircleY = Flowerradius * sinf(FlowerTheta + M_PI - CircleTheta) + WaypointY(Center);
         nav_init_stage();
       }
       break;
@@ -163,8 +163,8 @@ bool nav_flower_run(void)
           CFlowerStatus = FlowerLine;
         }
         FlowerTheta = atan2f(TransCurrentY, TransCurrentX);
-        Fly2X = Flowerradius * cosf(FlowerTheta + 3.14) + WaypointX(Center);
-        Fly2Y = Flowerradius * sinf(FlowerTheta + 3.14) + WaypointY(Center);
+        Fly2X = Flowerradius * cosf(FlowerTheta + M_PI) + WaypointX(Center);
+        Fly2Y = Flowerradius * sinf(FlowerTheta + M_PI) + WaypointY(Center);
         FlyFromX = stateGetPositionEnu_f()->x;
         FlyFromY = stateGetPositionEnu_f()->y;
         nav_init_stage();

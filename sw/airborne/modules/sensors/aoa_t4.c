@@ -334,7 +334,7 @@ void aoa_t4_update(void)
 
     /* Convert raw value of degrees x 100 (0 to 36000) to real degrees and to radians and add offsets */
     float a_rad;
-    a_rad = AOA_T4_SIGN * ((float)(aoa_t4.raw / 100.0f) * (M_PI / 180.0f)) + aoa_t4.offset + AOA_ANGLE_OFFSET;
+    a_rad = AOA_T4_SIGN * RadOfDeg((float)(aoa_t4.raw / 100.0f)) + aoa_t4.offset + AOA_ANGLE_OFFSET;
     if (a_rad > M_PI) a_rad -= 2 * M_PI; // Adjust range to be from -PI to PI
     aoa_t4.angle = a_rad;
 
@@ -355,7 +355,7 @@ void aoa_t4_update(void)
     aoa_t4.angle = update_butterworth_2_low_pass(&aoa_t4_lowpass_filter, aoa_t4.angle);
 #endif
 
-    a_rad = SSA_T4_SIGN * ((float)(ssa_t4.raw / 100.0f) * (M_PI / 180.0f)) + ssa_t4.offset + SSA_ANGLE_OFFSET;
+    a_rad = SSA_T4_SIGN * RadOfDeg((float)(ssa_t4.raw / 100.0f)) + ssa_t4.offset + SSA_ANGLE_OFFSET;
     if (a_rad > M_PI) a_rad -= 2 * M_PI;
     ssa_t4.angle = a_rad;
 

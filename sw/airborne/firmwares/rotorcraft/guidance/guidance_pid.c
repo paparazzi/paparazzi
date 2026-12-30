@@ -24,6 +24,7 @@
  */
 
 #include "firmwares/rotorcraft/guidance/guidance_pid.h"
+#include "math/pprz_isa.h"
 #include "firmwares/rotorcraft/guidance/guidance_v_adapt.h"
 #include "firmwares/rotorcraft/stabilization.h"
 #include "generated/airframe.h"
@@ -339,10 +340,10 @@ static struct ThrustSetpoint guidance_pid_v_run(bool in_flight, struct VerticalG
     inv_m = gv_adapt_X >> (GV_ADAPT_X_FRAC - FF_CMD_FRAC);
   } else {
     /* use the fixed nominal throttle */
-    inv_m = BFP_OF_REAL(9.81 / (gv->nominal_throttle * MAX_PPRZ), FF_CMD_FRAC);
+    inv_m = BFP_OF_REAL(PPRZ_ISA_GRAVITY / (gv->nominal_throttle * MAX_PPRZ), FF_CMD_FRAC);
   }
 
-  const int32_t g_m_zdd = (int32_t)BFP_OF_REAL(9.81, FF_CMD_FRAC) -
+  const int32_t g_m_zdd = (int32_t)BFP_OF_REAL(PPRZ_ISA_GRAVITY, FF_CMD_FRAC) -
                           (gv->zdd_ref << (FF_CMD_FRAC - INT32_ACCEL_FRAC));
 
   guidance_pid_v_ff_cmd = g_m_zdd / inv_m;

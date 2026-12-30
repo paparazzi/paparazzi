@@ -105,7 +105,7 @@ struct fixedwing_sim_state {
 
 static struct fixedwing_sim_state sim_state;
 
-static const double earth_radius = 6378137.0;
+static const double earth_radius = PPRZ_GEODETIC_WGS84_A;
 
 
 /** NPS FDM rover init ***************************/

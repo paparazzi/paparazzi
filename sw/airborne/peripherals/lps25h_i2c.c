@@ -97,14 +97,10 @@ void lps25h_i2c_read(struct Lps25h_I2c *lps)
 
 #define Int32FromBuf(buf, idx) (int32_t)(int8_t)buf[idx+2] << 16 | (uint16_t)buf[idx+1] << 8 | buf[idx];
 
-// The two following functions can be used to check data
+// The following function can be used to check data
 float lps25h_readPressureMillibars(int32_t press)
 {
   return (float)press / 4096;
-}
-
-float pressureToAltMeters(float pressure_mbar, float altimeter_setting_mbar){
-  return (1-pow((pressure_mbar/altimeter_setting_mbar), 0.190263)) * 4430.8;
 }
 
 void lps25h_i2c_event(struct Lps25h_I2c *lps)

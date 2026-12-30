@@ -69,7 +69,7 @@ struct DoubleQuat quat_to_pprz = {
   1/sqrt(2),
 };
 
-static const double earth_radius = 6378137.0;
+static const double earth_radius = PPRZ_GEODETIC_WGS84_A;
 
 // python object declarations
 PyObject *fdm_module = NULL;

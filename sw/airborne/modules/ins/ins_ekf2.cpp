@@ -633,7 +633,7 @@ static void send_ins_z(struct transport_tx *trans, struct link_device *dev)
 
 static void send_ins_ref(struct transport_tx *trans, struct link_device *dev)
 {
-  float qfe = 101325.0; //TODO: this is qnh not qfe?
+  float qfe = PPRZ_ISA_SEA_LEVEL_PRESSURE; //TODO: this is qnh not qfe?
   if (ekf2.ltp_stamp > 0)
     pprz_msg_send_INS_REF(trans, dev, AC_ID,
                           &ekf2.ltp_def.ecef.x, &ekf2.ltp_def.ecef.y, &ekf2.ltp_def.ecef.z,
@@ -1401,7 +1401,7 @@ static void ins_ekf2_at_rest_update(const imuSample &imu, const Vector3f &gyro_b
   const float dt = imu.delta_ang_dt;
   const Vector3f gyro = imu.delta_ang / imu.delta_ang_dt;
   const Vector3f accel = imu.delta_vel / imu.delta_vel_dt;
-  const float gyro_thr = INS_EKF2_AT_REST_GYRO * (float)M_PI / 180.f;
+  const float gyro_thr = RadOfDeg(INS_EKF2_AT_REST_GYRO);
   if (!ekf2_rest.init) {
     ekf2_rest.gyro_avg = gyro;
     ekf2_rest.accel_avg = accel;
@@ -1418,7 +1418,7 @@ static void ins_ekf2_at_rest_update(const imuSample &imu, const Vector3f &gyro_b
   ekf2_rest.accel_metric += ((accel - ekf2_rest.accel_avg).norm() - ekf2_rest.accel_metric) * alpha;
   const float rate = (ekf2_rest.gyro_avg - gyro_bias).norm();
   if (ekf2_rest.gyro_metric < gyro_thr && ekf2_rest.accel_metric < INS_EKF2_AT_REST_ACCEL
-      && rate < INS_EKF2_AT_REST_RATE * (float)M_PI / 180.f) {
+      && rate < RadOfDeg(INS_EKF2_AT_REST_RATE)) {
     ekf2_rest.still_time = fminf(ekf2_rest.still_time + dt, INS_EKF2_AT_REST_TIME);
   } else {
     ekf2_rest.still_time = 0.f;

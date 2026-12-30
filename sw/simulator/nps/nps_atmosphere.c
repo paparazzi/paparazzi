@@ -25,11 +25,12 @@
  */
 
 #include "nps_atmosphere.h"
+#include "math/pprz_isa.h"
 #include "nps_fdm.h"
 #include "nps_ivy.h"
 
 #ifndef NPS_QNH
-#define NPS_QNH 101325.0
+#define NPS_QNH PPRZ_ISA_SEA_LEVEL_PRESSURE
 #endif
 
 #ifndef NPS_WIND_SPEED

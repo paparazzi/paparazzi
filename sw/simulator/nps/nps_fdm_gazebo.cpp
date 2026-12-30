@@ -624,7 +624,7 @@ static void gazebo_read(void)
   // Gazebo versions < 8 do not have atmosphere or wind support
   // Use placeholder values. Valid for low altitude, low speed flights.
   fdm.wind = (struct DoubleVect3) {0, 0, 0};
-  fdm.pressure_sl = 101325; // Pa
+  fdm.pressure_sl = PPRZ_ISA_SEA_LEVEL_PRESSURE; // Pa
 
   fdm.airspeed = 0;
   fdm.pressure = pprz_isa_pressure_of_height(fdm.hmsl, fdm.pressure_sl);
