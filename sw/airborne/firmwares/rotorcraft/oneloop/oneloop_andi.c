@@ -1463,6 +1463,10 @@ static inline void reinit_LP_synchronous(struct LP_t *LP, struct LP_t *f, bool r
   {
     LP->freq = LP->freq_set;
     LP->tau = 1 / (2 * M_PI * LP->freq);
+    // the model filter gets the same cutoff, to stay in sync with the measurement filter
+    f->freq = LP->freq;
+    f->freq_set = LP->freq;
+    f->tau = LP->tau;
     init_filter_on_type(LP, LP->out);
     init_filter_on_type(f, f->out);
   }
