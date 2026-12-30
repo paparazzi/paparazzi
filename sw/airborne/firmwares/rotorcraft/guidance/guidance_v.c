@@ -35,6 +35,7 @@
 #include "modules/core/abi.h"
 
 #include "state.h"
+#include "mcu_periph/sys_time.h"
 
 #include "math/pprz_algebra_int.h"
 
@@ -60,6 +61,12 @@ PRINT_CONFIG_VAR(GUIDANCE_V_NOMINAL_HOVER_THROTTLE)
 struct VerticalGuidance guidance_v;
 
 static bool desired_zd_updated;
+
+/** Time without a new GUIDED_FULL setpoint after which guidance_v falls back to altitude hold [s] */
+#ifndef GUIDANCE_V_GUIDED_ALL_TIMEOUT
+#define GUIDANCE_V_GUIDED_ALL_TIMEOUT 1.f
+#endif
+static float guidance_v_guided_all_time;
 
 #define GUIDANCE_V_GUIDED_MODE_ZHOLD      0
 #define GUIDANCE_V_GUIDED_MODE_CLIMB      1
@@ -368,8 +375,20 @@ struct ThrustSetpoint guidance_v_guided_run(bool in_flight)
       sp = th_sp_from_thrust_i(guidance_v.th_sp, THRUST_AXIS_Z);
       break;
     case GUIDANCE_V_GUIDED_MODE_ALL:
+      if (get_sys_time_float() - guidance_v_guided_all_time > GUIDANCE_V_GUIDED_ALL_TIMEOUT) {
+        // no new setpoint: do not keep feeding the last vz/az forward, hold the last altitude setpoint
+        guidance_v_guided_mode = GUIDANCE_V_GUIDED_MODE_ZHOLD;
+        guidance_v.zd_sp = 0;
+        guidance_v.zdd_sp = 0;
+        gv_update_ref_from_z_sp(guidance_v.z_sp);
+        guidance_v_update_ref();
+        sp = guidance_v_run_pos(in_flight, &guidance_v);
+        break;
+      }
       // update full reference
       guidance_v_set_ref(guidance_v.z_sp, guidance_v.zd_sp, guidance_v.zdd_sp);
+      // the reference was updated, so adaptive throttle keeps learning
+      desired_zd_updated = true;
       sp = guidance_v_run_pos(in_flight, &guidance_v);
       break;
     default:
@@ -416,5 +435,6 @@ void guidance_v_set_all(float z, float vz, float az)
   guidance_v.z_sp = POS_BFP_OF_REAL(z);
   guidance_v.zd_sp = SPEED_BFP_OF_REAL(vz);
   guidance_v.zdd_sp = ACCEL_BFP_OF_REAL(az);
+  guidance_v_guided_all_time = get_sys_time_float();
 }
 

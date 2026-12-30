@@ -225,6 +225,10 @@ void v_ctl_guidance_loop(void)
 // Don't use lead controller unless you know what you're doing
 #define LEAD_CTRL_TAU 0.8
 #define LEAD_CTRL_A 1.
+/** The D gains are per-sample differences tuned at 60 Hz, scale them so the
+ *  tuning does not depend on the climb loop rate */
+#define V_CTL_D_SCALE (V_CTL_CLIMB_LOOP_FREQUENCY / 60.f)
+
 #define LEAD_CTRL_Te (1./V_CTL_CLIMB_LOOP_FREQUENCY)
 
 void v_ctl_altitude_loop(void)
@@ -260,7 +264,7 @@ static inline void v_ctl_set_pitch(void)
 
   // Compute errors
   float err = v_ctl_climb_setpoint - stateGetSpeedEnu_f()->z;
-  float d_err = err - last_err;
+  float d_err = (err - last_err) * V_CTL_D_SCALE;
   last_err = err;
 
   if (v_ctl_auto_pitch_igain > 0.) {
@@ -288,7 +292,7 @@ static inline void v_ctl_set_throttle(void)
 
   // Compute errors
   float err =  v_ctl_climb_setpoint - stateGetSpeedEnu_f()->z;
-  float d_err = err - last_err;
+  float d_err = (err - last_err) * V_CTL_D_SCALE;
   last_err = err;
 
   if (v_ctl_auto_throttle_igain > 0.) {
@@ -319,7 +323,7 @@ static inline void v_ctl_set_airspeed(void)
 
   // Compute errors
   float err_vz = v_ctl_climb_setpoint - stateGetSpeedEnu_f()->z;
-  float d_err_vz = err_vz - last_err_vz;
+  float d_err_vz = (err_vz - last_err_vz) * V_CTL_D_SCALE;
   last_err_vz = err_vz;
   if (v_ctl_auto_throttle_igain > 0.) {
     v_ctl_auto_throttle_sum_err += err_vz * AIRSPEED_LOOP_PERIOD;
@@ -331,7 +335,7 @@ static inline void v_ctl_set_airspeed(void)
   }
 
   float err_airspeed = v_ctl_auto_airspeed_setpoint - stateGetAirspeed_f();
-  float d_err_airspeed = err_airspeed - last_err_as;
+  float d_err_airspeed = (err_airspeed - last_err_as) * V_CTL_D_SCALE;
   last_err_as = err_airspeed;
   if (v_ctl_auto_airspeed_throttle_igain > 0.) {
     v_ctl_auto_airspeed_throttle_sum_err += err_airspeed * AIRSPEED_LOOP_PERIOD;
