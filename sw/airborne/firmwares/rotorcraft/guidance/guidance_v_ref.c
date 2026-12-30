@@ -68,6 +68,12 @@ int64_t gv_z_ref;
 #define GV_MIN_ZD  BFP_OF_REAL(GUIDANCE_V_REF_MIN_ZD , GV_ZD_REF_FRAC)
 #define GV_MAX_ZD  BFP_OF_REAL(GUIDANCE_V_REF_MAX_ZD , GV_ZD_REF_FRAC)
 
+/* limits in use, never wider than the ones above */
+static int32_t gv_min_zd_alt = GV_MIN_ZD;   // altitude mode only
+static int32_t gv_max_zd_alt = GV_MAX_ZD;   // altitude mode only
+static int32_t gv_min_zdd = GV_MIN_ZDD;
+static int32_t gv_max_zdd = GV_MAX_ZDD;
+
 /* second order model natural frequency and damping */
 #ifndef GUIDANCE_V_REF_OMEGA
 #define GUIDANCE_V_REF_OMEGA RadOfDeg(100.)
@@ -80,10 +86,12 @@ int64_t gv_z_ref;
 #define GV_OMEGA_2_FRAC 7
 #define GV_OMEGA_2    BFP_OF_REAL((GUIDANCE_V_REF_OMEGA*GUIDANCE_V_REF_OMEGA), GV_OMEGA_2_FRAC)
 
-/* first order time constant */
-#define GV_REF_THAU_F  0.25
+/* first order time constant in seconds */
+#ifndef GUIDANCE_V_REF_TAU
+#define GUIDANCE_V_REF_TAU 0.5
+#endif
 #define GV_REF_INV_THAU_FRAC 16
-#define GV_REF_INV_THAU  BFP_OF_REAL((1./0.25), GV_REF_INV_THAU_FRAC)
+#define GV_REF_INV_THAU  BFP_OF_REAL((1./GUIDANCE_V_REF_TAU), GV_REF_INV_THAU_FRAC)
 
 void gv_set_ref(int32_t alt, int32_t speed, int32_t accel)
 {
@@ -91,6 +99,22 @@ void gv_set_ref(int32_t alt, int32_t speed, int32_t accel)
   gv_z_ref   = new_z;
   gv_zd_ref  = speed >> (INT32_SPEED_FRAC - GV_ZD_REF_FRAC);
   gv_zdd_ref = accel >> (INT32_ACCEL_FRAC - GV_ZDD_REF_FRAC);
+}
+
+void gv_set_ref_speed_limits(float min_zd, float max_zd)
+{
+  Bound(min_zd, GUIDANCE_V_REF_MIN_ZD, 0.f);
+  Bound(max_zd, 0.f, GUIDANCE_V_REF_MAX_ZD);
+  gv_min_zd_alt = BFP_OF_REAL(min_zd, GV_ZD_REF_FRAC);
+  gv_max_zd_alt = BFP_OF_REAL(max_zd, GV_ZD_REF_FRAC);
+}
+
+void gv_set_ref_accel_limits(float min_zdd, float max_zdd)
+{
+  Bound(min_zdd, GUIDANCE_V_REF_MIN_ZDD, 0.f);
+  Bound(max_zdd, 0.f, GUIDANCE_V_REF_MAX_ZDD);
+  gv_min_zdd = BFP_OF_REAL(min_zdd, GV_ZDD_REF_FRAC);
+  gv_max_zdd = BFP_OF_REAL(max_zdd, GV_ZDD_REF_FRAC);
 }
 
 void gv_update_ref_from_z_sp(int32_t z_sp)
@@ -109,21 +133,12 @@ void gv_update_ref_from_z_sp(int32_t z_sp)
   int32_t zdd_pos = ((int32_t)(GV_OMEGA_2) * z_err_accel) >> GV_OMEGA_2_FRAC;
   gv_zdd_ref = zdd_speed + zdd_pos;
 
-  /* Saturate accelerations */
-  Bound(gv_zdd_ref, GV_MIN_ZDD, GV_MAX_ZDD);
+  /* Saturate speed: the next speed is gv_zd_ref + gv_zdd_ref (same resolution, see #GV_ZD_REF_FRAC).
+   * When the speed is outside the limits because they were lowered, this brakes to the limit. */
+  Bound(gv_zdd_ref, gv_min_zd_alt - gv_zd_ref, gv_max_zd_alt - gv_zd_ref);
 
-  /* Saturate speed and adjust acceleration accordingly */
-  if (gv_zd_ref <= GV_MIN_ZD) {
-    gv_zd_ref = GV_MIN_ZD;
-    if (gv_zdd_ref < 0) {
-      gv_zdd_ref = 0;
-    }
-  } else if (gv_zd_ref >= GV_MAX_ZD) {
-    gv_zd_ref = GV_MAX_ZD;
-    if (gv_zdd_ref > 0) {
-      gv_zdd_ref = 0;
-    }
-  }
+  /* Saturate accelerations */
+  Bound(gv_zdd_ref, gv_min_zdd, gv_max_zdd);
 }
 
 
@@ -142,7 +157,7 @@ void gv_update_ref_from_zd_sp(int32_t zd_sp, int32_t z_pos)
   gv_zdd_ref = (-(int32_t)GV_REF_INV_THAU * zd_err_zdd_res) >> GV_REF_INV_THAU_FRAC;
 
   /* Saturate accelerations */
-  Bound(gv_zdd_ref, GV_MIN_ZDD, GV_MAX_ZDD);
+  Bound(gv_zdd_ref, gv_min_zdd, gv_max_zdd);
 
   /* Saturate speed and adjust acceleration accordingly */
   if (gv_zd_ref <= GV_MIN_ZD) {
