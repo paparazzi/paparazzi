@@ -399,26 +399,21 @@ void mavlink_common_message_handler(const mavlink_message_t *msg)
         /* if position and yaw bits are not set to ignored, use only position for now */
         if (target.coordinate_frame == MAV_FRAME_GLOBAL || target.coordinate_frame == MAV_FRAME_GLOBAL_INT) {
           MAVLINK_DEBUG("set position target, frame MAV_FRAME_GLOBAL %f \n", target.alt);
-          struct NedCoor_i ned;
-          //struct NedCoor_f ned_f;
-          struct LlaCoor_i lla;
-          lla.lat = target.lat_int;
-          lla.lon = target.lon_int;
-          lla.alt = MM_OF_M(target.alt);
-          struct LtpDef_i *origin = stateGetNedOrigin_i();
-          if (origin == NULL) {
+          if (!state.ned_initialized_i) {
             MAVLINK_DEBUG("NED origin not set, cannot set target position\n");
             return;
           }
-          ned_of_lla_point_i(&ned, origin, &lla);
-          //NED_FLOAT_OF_BFP(ned_f, ned);
-          //autopilot_guided_goto_ned(ned_f.x, ned_f.y, ned_f.z, target.yaw);
-          waypoint_set_latlon(WP_ML_global_target, &lla);
-          waypoint_set_alt(WP_ML_global_target, target.alt);
+          // MAV_FRAME_GLOBAL altitude is above MSL, convert to ellipsoid with the geoid separation at the origin
+          struct LtpDef_i *origin = stateGetNedOrigin_i();
+          int32_t hmsl = MM_OF_M(target.alt);
+          struct LlaCoor_i lla;
+          lla.lat = target.lat_int;
+          lla.lon = target.lon_int;
+          lla.alt = hmsl + origin->lla.alt - stateGetHmslOrigin_i();
+          waypoint_set_lla(WP_ML_global_target, &lla);
 
           // Downlink the new waypoint
           uint8_t wp_id = WP_ML_global_target;
-          int32_t hmsl = lla.alt - stateGetNedOrigin_i()->lla.alt + stateGetHmslOrigin_i();
           DOWNLINK_SEND_WP_MOVED_LLA(DefaultChannel, DefaultDevice, &wp_id,
                                     &lla.lat, &lla.lon, &hmsl);
 
@@ -780,9 +775,9 @@ static void mavlink_send_gps_raw_int(struct transport_tx *trans, struct link_dev
                                course,
                                gps.num_sv,
                                gps.lla_pos.alt,
-                               gps.hacc,
-                               gps.vacc,
-                               gps.sacc,
+                               gps.hacc * 10, // cm -> mm
+                               gps.vacc * 10, // cm -> mm
+                               gps.sacc * 10, // cm/s -> mm/s
                                0,
                                0);
   MAVLinkSendMessage();

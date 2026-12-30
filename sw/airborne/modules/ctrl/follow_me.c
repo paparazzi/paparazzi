@@ -72,7 +72,7 @@ float follow_me_min_height = 30;
 
 static uint32_t ground_time_msec = 0;
 static bool ground_set = false;
-static struct LlaCoor_i ground_lla;
+static struct LlaCoor_i ground_lla;     ///< Target position, alt is above MSL (TARGET_POS)
 static float ground_speed;
 static float ground_climb;
 static float ground_course;
@@ -92,6 +92,13 @@ void follow_me_init(void)
   moving_wps_cnt = sizeof(moving_wps) / sizeof(uint8_t);
 }
 
+/** Target position with the altitude above the ellipsoid, using the geoid separation at the origin */
+static void follow_me_ground_lla(struct LlaCoor_i *lla)
+{
+  *lla = ground_lla;
+  lla->alt += stateGetNedOrigin_i()->lla.alt - stateGetHmslOrigin_i();
+}
+
 void follow_me_periodic(void)
 {
   if(!ground_set) {
@@ -103,7 +110,9 @@ void follow_me_periodic(void)
   struct EnuCoor_f cur_targetpos, diff_targetpos;
   float cur_targetpos_heading, diff_targetpos_heading;
 
-  enu_of_lla_point_i(&target_pos_cm, stateGetNedOrigin_i(), &ground_lla);
+  struct LlaCoor_i ground_lla_ell;
+  follow_me_ground_lla(&ground_lla_ell);
+  enu_of_lla_point_i(&target_pos_cm, stateGetNedOrigin_i(), &ground_lla_ell);
   VECT3_FLOAT_OF_CM(cur_targetpos, target_pos_cm);
   VECT3_DIFF(diff_targetpos, cur_targetpos, last_targetpos);
 
@@ -196,7 +205,9 @@ void follow_me_set_wp(uint8_t wp_id, float speed)
   // Check if we got a position from the ground which didn't timeout and local NED is initialized
   else*/ if(ground_set && state.ned_initialized_i && ground_time_msec+FOLLOW_ME_GROUND_TIMEOUT > get_sys_time_msec()) {
     struct NedCoor_i target_pos_cm;
-    ned_of_lla_point_i(&target_pos_cm, stateGetNedOrigin_i(), &ground_lla);
+    struct LlaCoor_i ground_lla_ell;
+    follow_me_ground_lla(&ground_lla_ell);
+    ned_of_lla_point_i(&target_pos_cm, stateGetNedOrigin_i(), &ground_lla_ell);
     target_pos.x = target_pos_cm.x / 100.;
     target_pos.y = target_pos_cm.y / 100.;
     target_pos.z = target_pos_cm.z / 100.;

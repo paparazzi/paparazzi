@@ -28,6 +28,7 @@
 
 #include "pprzlink/pprz_transport.h"
 #include "pprzlink/intermcu_msg.h"
+#include "modules/datalink/datalink.h"
 #include "mcu_periph/uart.h"
 #include "modules/core/abi.h"
 #include "mcu_periph/sys_time.h"
@@ -39,7 +40,7 @@ static struct mag_pitot_t mag_pitot = {
   .device = (&((MAG_PITOT_PORT).device)),
   .msg_available = false
 };
-static uint8_t mp_msg_buf[128]  __attribute__((aligned));   ///< The message buffer for the Magneto and pitot
+static uint8_t mp_msg_buf[DATALINK_MSG_SIZE]  __attribute__((aligned));   ///< The message buffer for the Magneto and pitot
 
 /* Initialize the magneto and pitot */
 void mag_pitot_init() {
