@@ -28,6 +28,7 @@
  */
 
 #include "generated/airframe.h"
+#include "math/pprz_isa.h"
 #include "firmwares/rotorcraft/guidance/guidance_indi_hybrid.h"
 #include "modules/radio_control/radio_control.h"
 #include "firmwares/rotorcraft/autopilot_rc_helpers.h"
@@ -198,7 +199,7 @@ struct FloatVect3 sp_accel = {0.0,0.0,0.0};
 #endif
 
 #ifndef GUIDANCE_INDI_MAX_LAT_ACCEL
-#define GUIDANCE_INDI_MAX_LAT_ACCEL 9.81
+#define GUIDANCE_INDI_MAX_LAT_ACCEL PPRZ_ISA_GRAVITY
 #endif
 
 #ifndef GUIDANCE_INDI_COORDINATED_TURN_MIN_AIRSPEED
@@ -423,8 +424,6 @@ struct StabilizationSetpoint guidance_indi_run(struct FloatVect3 *accel_sp, floa
 
   /* Obtain eulers with zxy rotation order */
   eulers_zxy = *stateGetNedToBodyEulersZxy_f();
-  struct FloatEulers eulers_filtered;
-  float_eulers_of_quat_zxy(&eulers_filtered, &quat_filt.quat);
 
   /* Calculate the transition ratio so that the ctrl_effecitveness scheduling works */
   stabilization.transition_ratio = eulers_zxy.theta / RadOfDeg(-75.0f);
@@ -432,6 +431,10 @@ struct StabilizationSetpoint guidance_indi_run(struct FloatVect3 *accel_sp, floa
 
   // filter accel to get rid of noise and filter attitude to synchronize with accel
   guidance_indi_propagate_filters();
+
+  // filtered attitude of this sample, in sync with the filtered acceleration
+  struct FloatEulers eulers_filtered;
+  float_eulers_of_quat_zxy(&eulers_filtered, &quat_filt.quat);
 
   struct FloatVect3 a_diff;
   struct FloatVect3 accel_filt = get_butterworth_2_low_pass_vect3(&filt_accel_ned);
@@ -514,9 +517,9 @@ struct StabilizationSetpoint guidance_indi_run(struct FloatVect3 *accel_sp, floa
   }
 
   if (fabsf(coordinated_turn_roll) < max_phi) {
-    omega = 9.81f / airspeed_turn * tanf(coordinated_turn_roll);
+    omega = (float)PPRZ_ISA_GRAVITY / airspeed_turn * tanf(coordinated_turn_roll);
   } else { //max 60 degrees roll
-    omega = 9.81f / airspeed_turn * 1.72305f * ((coordinated_turn_roll > 0.0f) - (coordinated_turn_roll < 0.0f));
+    omega = (float)PPRZ_ISA_GRAVITY / airspeed_turn * 1.72305f * ((coordinated_turn_roll > 0.0f) - (coordinated_turn_roll < 0.0f));
   }
 
 #ifdef FWD_SIDESLIP_GAIN

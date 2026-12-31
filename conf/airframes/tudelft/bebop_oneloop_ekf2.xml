@@ -82,8 +82,8 @@
     <define name="AUTOPILOT_IN_FLIGHT_MIN_THRUST"      value = "300"/>
     <define name="THRESHOLD_GROUND_DETECT"             value = "40"/>
     <define name="AUTOPILOT_ARMING_DELAY"              value = "2"/>
-    <define name="GUIDANCE_INDI_MAX_AIRSPEED"          value = "5.0f"/> <!--remove once hybrid nav is made not dependent on guidance indi hybrid-->
-    <define name="GUIDANCE_INDI_NAV_SPEED_MARGIN"      value = "0.0"/>  <!--remove once hybrid nav is made not dependent on guidance indi hybrid-->
+    <define name="NAV_HYBRID_MAX_AIRSPEED"             value = "5.0f"/>
+    <define name="NAV_HYBRID_SPEED_MARGIN"             value = "0.0"/>
     <define NAME="STABILIZATION_ATTITUDE_SP_MAX_PHI"   value = "45." UNIT="deg"   /> 
     <define NAME="STABILIZATION_ATTITUDE_SP_MAX_THETA" value = "45." UNIT="deg"   />
     <define NAME="STABILIZATION_ATTITUDE_SP_MAX_R"     value = "90." UNIT="deg/s" />
@@ -95,7 +95,7 @@
     <define name="BODY_TO_IMU_THETA"  value="0." unit="deg"/>
     <define name="BODY_TO_IMU_PSI"    value="0." unit="deg"/>
     <define name="ACCEL_CALIB"        value="{{.abi_id=1, .calibrated={.neutral=true, .scale=true},.neutral={171,25,-326}, .scale={{22001,54059,59579},{8998,22092,24933}}}}"/>
-    <define name="IMU_MAG_CALIB"      value="{{.abi_id=1, .calibrated={.neutral=true, .scale=true},.neutral={-9,8,121}, .scale={{1143,47395,48383},{152,5978,5811}}}}"/>
+    <define name="MAG_CALIB"          value="{{.abi_id=1, .calibrated={.neutral=true, .scale=true},.neutral={-9,8,121}, .scale={{1143,47395,48383},{152,5978,5811}}}}"/>
   </section>
 
   <section name="INS" prefix="INS_">

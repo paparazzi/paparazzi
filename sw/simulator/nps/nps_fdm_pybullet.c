@@ -69,7 +69,7 @@ struct DoubleQuat quat_to_pprz = {
   1/sqrt(2),
 };
 
-static const double earth_radius = 6378137.0;
+static const double earth_radius = PPRZ_GEODETIC_WGS84_A;
 
 // python object declarations
 PyObject *fdm_module = NULL;
@@ -283,8 +283,8 @@ static void init_ltp(void)
   struct LlaCoor_d llh_nav0; /* Height above the ellipsoid */
   if (!isnan(nps_main.initial_pos_lla[0]) && !isnan(nps_main.initial_pos_lla[1]) && !isnan(nps_main.initial_pos_lla[2])) {
     // Use command-line lat lon alt
-    llh_nav0.lat = nps_main.initial_pos_lla[0];
-    llh_nav0.lon = nps_main.initial_pos_lla[1];
+    llh_nav0.lat = RadOfDeg(nps_main.initial_pos_lla[0]);
+    llh_nav0.lon = RadOfDeg(nps_main.initial_pos_lla[1]);
     llh_nav0.alt = nps_main.initial_pos_lla[2];
   } else if (!isnan(nps_main.initial_pos_enu[0]) && !isnan(nps_main.initial_pos_enu[1]) && !isnan(nps_main.initial_pos_enu[2])) {
     // Use command-line ENU

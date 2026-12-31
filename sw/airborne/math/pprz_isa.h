@@ -58,7 +58,7 @@ extern "C" {
 #define PPRZ_ISA_GAS_CONSTANT 8.31447
 /** molar mass of dry air in kg/mol */
 #define PPRZ_ISA_MOLAR_MASS 0.0289644
-/** universal gas constant / molar mass of dry air in J*kg/K */
+/** universal gas constant / molar mass of dry air in J/(kg*K) */
 #define PPRZ_ISA_AIR_GAS_CONSTANT (PPRZ_ISA_GAS_CONSTANT/PPRZ_ISA_MOLAR_MASS)
 /** standard air density in kg/m^3 */
 #define PPRZ_ISA_AIR_DENSITY 1.225

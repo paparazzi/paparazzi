@@ -29,6 +29,7 @@
  */
 
 #include "modules/ins/vf_float.h"
+#include "math/pprz_isa.h"
 #include "generated/airframe.h"
 #include "std.h"
 
@@ -108,7 +109,7 @@ void vff_init(float init_z, float init_zdot, float init_bias)
 void vff_propagate(float accel, float dt)
 {
   /* update state (Xk1) */
-  vff.zdotdot = accel + 9.81 - vff.bias;
+  vff.zdotdot = accel + PPRZ_ISA_GRAVITY - vff.bias;
   vff.z = vff.z + dt * vff.zdot;
   vff.zdot = vff.zdot + dt * vff.zdotdot;
   /* update covariance (Pk1) */

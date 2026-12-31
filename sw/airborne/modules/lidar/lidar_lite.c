@@ -87,8 +87,9 @@ void lidar_lite_event(void)
       lidar_lite.trans.status = I2CTransDone;
       break;
     case I2CTransFailed:
-      // set to done
+      // set to done and drop this measurement cycle
       lidar_lite.trans.status = I2CTransDone;
+      lidar_lite.status = LIDAR_LITE_INIT_RANGING;
       break;
     case I2CTransDone:
       // do nothing
@@ -150,7 +151,7 @@ void lidar_lite_periodic(void)
           float phi = stateGetNedToBodyEulers_f()->phi;
           float theta = stateGetNedToBodyEulers_f()->theta;
           float gain = (float)fabs( (double) (cosf(phi) * cosf(theta)));
-          lidar_lite.distance = lidar_lite.distance / gain;
+          lidar_lite.distance = lidar_lite.distance * gain;
       }
 
       // send message (if requested)

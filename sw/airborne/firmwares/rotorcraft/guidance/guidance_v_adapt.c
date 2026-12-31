@@ -28,6 +28,7 @@
  */
 
 #include "firmwares/rotorcraft/guidance/guidance_v_adapt.h"
+#include "math/pprz_isa.h"
 #include "paparazzi.h"
 #include "math/pprz_algebra_int.h"
 #include "generated/airframe.h"
@@ -114,7 +115,7 @@ int32_t gv_adapt_Xmeas;
 /* Initial Covariance    */
 #define GV_ADAPT_P0_F 0.1
 static const int32_t gv_adapt_P0 = BFP_OF_REAL(GV_ADAPT_P0_F, GV_ADAPT_P_FRAC);
-static const int32_t gv_adapt_X0 = BFP_OF_REAL(9.81, GV_ADAPT_X_FRAC) /
+static const int32_t gv_adapt_X0 = BFP_OF_REAL(PPRZ_ISA_GRAVITY, GV_ADAPT_X_FRAC) /
                                    (GUIDANCE_V_ADAPT_INITIAL_HOVER_THROTTLE *MAX_PPRZ);
 
 void gv_adapt_init(void)
@@ -149,7 +150,7 @@ void gv_adapt_run(int32_t zdd_meas, int32_t thrust_applied, int32_t zd_ref)
   gv_adapt_P =  gv_adapt_P + GV_ADAPT_SYS_NOISE;
 
   /* Compute our measurement. If zdd_meas is in the range +/-5g, meas is less than 30 bits */
-  const int32_t g_m_zdd = ((int32_t)BFP_OF_REAL(9.81,
+  const int32_t g_m_zdd = ((int32_t)BFP_OF_REAL(PPRZ_ISA_GRAVITY,
                            INT32_ACCEL_FRAC) - zdd_meas) << (GV_ADAPT_X_FRAC - INT32_ACCEL_FRAC);
   if (g_m_zdd > 0) {
     gv_adapt_Xmeas = (g_m_zdd + (thrust_applied >> 1)) / thrust_applied;
@@ -183,9 +184,9 @@ void gv_adapt_run(int32_t zdd_meas, int32_t thrust_applied, int32_t zd_ref)
    * give less than #GUIDANCE_V_ADAPT_MIN_HOVER_THROTTLE % throttle
    * or more than #GUIDANCE_V_ADAPT_MAX_HOVER_THROTTLE % throttle.
    */
-  static const int32_t max_out = BFP_OF_REAL(9.81, GV_ADAPT_X_FRAC) /
+  static const int32_t max_out = BFP_OF_REAL(PPRZ_ISA_GRAVITY, GV_ADAPT_X_FRAC) /
                                  (GUIDANCE_V_ADAPT_MIN_HOVER_THROTTLE * MAX_PPRZ);
-  static const int32_t min_out = BFP_OF_REAL(9.81, GV_ADAPT_X_FRAC) /
+  static const int32_t min_out = BFP_OF_REAL(PPRZ_ISA_GRAVITY, GV_ADAPT_X_FRAC) /
                                  (GUIDANCE_V_ADAPT_MAX_HOVER_THROTTLE * MAX_PPRZ);
   Bound(gv_adapt_X, min_out, max_out);
 }

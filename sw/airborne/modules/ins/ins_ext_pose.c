@@ -26,6 +26,7 @@
 
 
 #include <time.h>
+#include "math/pprz_isa.h"
 
 #include "ins_ext_pose.h"
 #include "state.h"
@@ -552,7 +553,7 @@ static void ekf_f(const float X[EKF_NUM_STATES], const float U[EKF_NUM_INPUTS], 
   out[EKF_X_POS_Z] = X[EKF_X_VEL_Z];
   out[EKF_X_VEL_X] = x0 * x3 + x11 * (-x12 + x13 * x8) + x4 * (x10 * x8 + x7);
   out[EKF_X_VEL_Y] = x11 * (x10 + x7 * x8) + x3 * x6 + x4 * (x12 * x8 - x13);
-  out[EKF_X_VEL_Z] = -x1 * x8 + x11 * x2 * x5 + x2 * x4 * x9 + 9.81f;
+  out[EKF_X_VEL_Z] = -x1 * x8 + x11 * x2 * x5 + x2 * x4 * x9 + (float)PPRZ_ISA_GRAVITY;
   out[EKF_X_PHI] = U[EKF_U_GYRO_P] - X[EKF_X_G_BIAS_P] + x14 * x16 + x14 * x18;
   out[EKF_X_THETA] = x15 * x9 - x17 * x5;
   out[EKF_X_PSI] = x16 * x19 + x18 * x19;
@@ -1092,7 +1093,7 @@ static void ekf_run(void)
   struct FloatRMat ned_to_body_rmat;
   float_rmat_of_eulers(&ned_to_body_rmat, &ned_to_body_eulers);
   float_rmat_transp_vmult(&ned_accel_v, &ned_to_body_rmat, &body_accel);
-  ned_accel_v.z += 9.81f;
+  ned_accel_v.z += (float)PPRZ_ISA_GRAVITY;
   ACCELS_BFP_OF_REAL(ins_ext_pose.ltp_accel, ned_accel_v);
   struct NedCoor_f ned_accel;
   VECT3_COPY(ned_accel, ned_accel_v);

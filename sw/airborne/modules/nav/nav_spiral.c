@@ -146,7 +146,7 @@ bool nav_spiral_run(void)
         if (dc_cam_tracing) {
           // calculating Cam angle for camera alignment
           nav_spiral.trans_current.z = stateGetPositionUtm_f()->alt - nav_spiral.center.z;
-          dc_cam_angle = atan(nav_spiral.radius_start / nav_spiral.trans_current.z) * 180  / M_PI;
+          dc_cam_angle = DegOfRad(atan(nav_spiral.radius_start / nav_spiral.trans_current.z));
         }
 #endif
       } else {

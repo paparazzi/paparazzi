@@ -25,6 +25,7 @@
  */
 
 #include "actuators_uavcan.h"
+#include "math/pprz_isa.h"
 #include "modules/energy/electrical.h"
 #include "modules/core/abi.h"
 #include "modules/actuators/actuators.h"
@@ -242,7 +243,7 @@ static void actuators_uavcan_esc_status_cb(struct uavcan_iface_t *iface, CanardR
 
   /* Specification says Kelvin, but some are transmitting in Celsius */
   if (telem->temperature > 230.f) {
-    telem->temperature -= 273.15;
+    telem->temperature = CelsiusOfKelvin(telem->temperature);
   }
 
   // Feedback ABI messages
@@ -348,7 +349,7 @@ static void actuators_uavcan_device_temperature_cb(struct uavcan_iface_t *iface,
   // Feedback ABI message (e.g. the temperature of a servo)
   struct act_feedback_t feedback = {0};
   feedback.idx = get_actuator_idx(iface, msg.device_id);
-  feedback.temperature = msg.temperature - 273.15f;
+  feedback.temperature = CelsiusOfKelvin(msg.temperature);
   feedback.set.temperature = !isnan(msg.temperature);
   if (feedback.idx < ACTUATORS_NB) {
     AbiSendMsgACT_FEEDBACK(ACT_FEEDBACK_UAVCAN_ID, &feedback, 1);

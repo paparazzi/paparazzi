@@ -35,13 +35,14 @@ extern "C" {
 #endif
 
 #include "std.h"
+#include "math/pprz_geodetic.h"
 
 /* Computation for the WGS84 geoid only */
 #define E 0.08181919106
 #define K0 0.9996
 #define DELTA_EAST  500000.
 #define DELTA_NORTH 0.
-#define A 6378137.0
+#define A PPRZ_GEODETIC_WGS84_A
 #define N (K0*A)
 
 #define LambdaOfUtmZone(utm_zone) RadOfDeg((utm_zone-1)*6-180+3)
