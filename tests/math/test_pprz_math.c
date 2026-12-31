@@ -30,12 +30,13 @@
 #include "tap.h"
 #include "math/pprz_algebra_int.h"
 #include "math/pprz_algebra_float.h"
+#include "math/pprz_algebra_double.h"
 #include "math/pprz_isa.h"
 
 int main()
 {
   note("running algebra math tests");
-  plan(14); // number of tests in this file to run
+  plan(16); // number of tests in this file to run
 
   /* test int32_vect2_normalize */
   struct Int32Vect2 v = {2300, -4200};
@@ -81,6 +82,24 @@ int main()
 
   uint32_t sqrt_12345 = int32_sqrt(12345);
   ok(sqrt_12345 == 111, "int32_sqrt(12345) == %d (expected 111)", sqrt_12345);
+
+  /* A rotation's inverse is its transpose, including the diagonal. */
+  struct DoubleEulers angles = {0.1, -0.2, 0.3};
+  struct DoubleRMat rotation, inverse = {0};
+  double_rmat_of_eulers(&rotation, &angles);
+  struct DoubleRMat in_place = rotation;
+  double_rmat_inv(&inverse, &rotation);
+  double_rmat_inv(&in_place, &in_place);
+  bool inverse_ok = true;
+  bool in_place_ok = true;
+  for (int i = 0; i < 3; i++) {
+    for (int j = 0; j < 3; j++) {
+      inverse_ok &= RMAT_ELMT(inverse, i, j) == RMAT_ELMT(rotation, j, i);
+      in_place_ok &= RMAT_ELMT(in_place, i, j) == RMAT_ELMT(rotation, j, i);
+    }
+  }
+  ok(inverse_ok, "double_rmat_inv writes all nine entries of the transpose");
+  ok(in_place_ok, "double_rmat_inv transposes in place");
 
   note("running ISA temperature conversion tests");
   ok(fabsf(CelsiusOfKelvin(273.15f)) < 1e-4f, "273.15 K is 0 deg C");
