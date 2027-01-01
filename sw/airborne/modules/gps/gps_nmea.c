@@ -364,8 +364,12 @@ static bool nmea_parse_RMC(void)
   }
   // First read time (ignored)
 
-  // get warning
+  // get status, A = valid, V = no valid fix
   nmea_read_until(&i);
+  if (gps_nmea.msg_buf[i] != 'A') {
+    NMEA_PRINT("p_RMC() - no valid fix\n\r");
+    return false;
+  }
 
   // get lat
   nmea_read_until(&i);
@@ -386,12 +390,30 @@ static bool nmea_parse_RMC(void)
   gps_nmea.state.gspeed = speed * 1.852 * 100 / 3.6;
   NMEA_PRINT("p_RMC() - ground-speed=%f knot = %d cm/s\n\r", speed, gps_nmea.state.gspeed);
 
-  // get course
+  // get course, the field is empty when the receiver has no course (e.g. at standstill)
   nmea_read_until(&i);
-  double course = strtod(&gps_nmea.msg_buf[i], NULL);
-  gps_nmea.state.course = RadOfDeg(course) * 1e7;
-  NMEA_PRINT("p_RMC() - course: %f deg\n\r", course);
-  SetBit(gps_nmea.state.valid_fields, GPS_VALID_COURSE_BIT);
+  bool has_course = (gps_nmea.msg_buf[i] != ',' && gps_nmea.msg_buf[i] != '*' && gps_nmea.msg_buf[i] != 0);
+  double course = 0.;
+  if (has_course) {
+    course = strtod(&gps_nmea.msg_buf[i], NULL);
+    gps_nmea.state.course = RadOfDeg(course) * 1e7;
+    NMEA_PRINT("p_RMC() - course: %f deg\n\r", course);
+    SetBit(gps_nmea.state.valid_fields, GPS_VALID_COURSE_BIT);
+  }
+
+#ifndef NMEA_PARSE_PROP
+  // NED velocity from ground speed and course (RMC has no vertical velocity),
+  // zero without a course. Not with NMEA_PARSE_PROP (Furuno), which gets it from PERDCRV
+  if (has_course) {
+    gps_nmea.state.ned_vel.x = gps_nmea.state.gspeed * cos(RadOfDeg(course));
+    gps_nmea.state.ned_vel.y = gps_nmea.state.gspeed * sin(RadOfDeg(course));
+  } else {
+    gps_nmea.state.ned_vel.x = 0;
+    gps_nmea.state.ned_vel.y = 0;
+  }
+  gps_nmea.state.ned_vel.z = 0;
+  SetBit(gps_nmea.state.valid_fields, GPS_VALID_VEL_NED_H_BIT);
+#endif
 
   /* indicate that msg was valid and gps_nmea.state updated */
   return true;
