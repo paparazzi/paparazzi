@@ -20,6 +20,7 @@ Start conquering the wolrd, by making incredible :doc:`flight_plans`!
     radio
     gcs_graphics
     gvf_viewer
+    imu_rpm_notch
     simulation_main
     directories_structure
     
